@@ -1,50 +1,47 @@
+// Package Connenction Manager
+// Organizes a single target connection over multiple network connections
+// Monitors status of the network connections
+// Receives packets from each network connection
+// Send packets over 1 or more connections (1st available, random, best performing)
+//
+// Authentication
+// To add connection ping
 package connmgr
 
 import (
 	"net"
-	"reflect"
 
 	"github.com/seanmcadam/bufferpool"
-	"github.com/seanmcadam/counter"
-	"github.com/seanmcadam/counter/counterint"
 	"github.com/seanmcadam/ctx"
 	"github.com/seanmcadam/loggy"
 	"github.com/seanmcadam/octovpn/common/status"
-	"github.com/seanmcadam/octovpn/interfaces"
+	"github.com/seanmcadam/octovpn/interfaces/connections"
+	"github.com/seanmcadam/octovpn/interfaces/layers"
 	"github.com/seanmcadam/octovpn/internal/network"
 )
 
+//
 // connmgr
-// Passed a single connection (Client or Server)
-// Opens network connection
-// Relays status
-// Holds all open active connections
 //
 
 type Connmgr struct {
-	serial           counter.Count
-	cx               *ctx.Ctx
-	connectionch     chan interfaces.LayerInterface
-	connections      []interfaces.LayerInterface
-	connectionstatus []status.LayerStatus
-	recvch           chan *bufferpool.Buffer
-	statusch         chan status.LayerStatus
-	status           status.LayerStatus
+	serial       layers.LayerSerial
+	cx           *ctx.Ctx
+	connectionch chan layers.LayerInterface
+	connections  *connections.Connections
+	sendch       chan *bufferpool.Buffer
+	recvch       chan *bufferpool.Buffer
 }
 
-var cnt counterint.CounterStructInt
-
-func init() {
-	cnt = counter.New(ctx.New(), counter.BIT16)
-}
+var tickle struct{}
 
 // Takes a configuration object
 // Converts to network
 // Calls new Network
 // Waits on, and managed connections
 // Multiplexes the connections
-func New(cx *ctx.Ctx, server bool, addr net.Addr) (cm interfaces.LayerInterface, err error) {
-	var ch chan interfaces.LayerInterface
+func New(cx *ctx.Ctx, server bool, addr net.Addr) (ret layers.LayerInterface, err error) {
+	var ch chan layers.LayerInterface
 
 	if server {
 		ch, err = network.Server(cx, addr)
@@ -56,143 +53,130 @@ func New(cx *ctx.Ctx, server bool, addr net.Addr) (cm interfaces.LayerInterface,
 		return nil, err
 	}
 
-	cm = &Connmgr{
-		serial:           cnt.Next(),
-		cx:               cx,
-		connectionch:     ch,
-		connections:      make([]interfaces.LayerInterface, 0),
-		connectionstatus: make([]status.LayerStatus, 0),
-		recvch:           make(chan *bufferpool.Buffer, 5),
-		statusch:         make(chan status.LayerStatus, 1),
-		status:           status.LayerStatusInit,
+	//
+	// New Connections( cx, channel from lower layer ) (layers.LayerInterface, err)
+	// Examine send and recv packets
+	// Move complexity to the connections package
+	//
+	cm := &Connmgr{
+		serial:       layers.NewSerial(),
+		cx:           cx,
+		connectionch: ch,
+		connections:  connections.New(cx, ch),
+		sendch:       make(chan *bufferpool.Buffer, 5),
+		recvch:       make(chan *bufferpool.Buffer, 5),
 	}
 
-	go func(cm *Connmgr) {
-		//
-		// Close down the structure here
-		//
-		defer func() {
-			cm.sendStatus(status.LayerStatusClosed)
-			close(cm.statusch)
-			close(cm.recvch)
-			for i := 0; i < len(cm.connections); i++ {
-				cm.connections[i].Reset()
-			}
-		}()
-
-		for {
-			connlen := len(cm.connections)
-			if connlen == 0 && cm.status != status.LayerStatusDown {
-				cm.updateStatus()
-			}
-
-			//
-			// cx, connectionch, connections = 1 + 1 + n(recv) + n(status)
-			//
-			cases := make([]reflect.SelectCase, 2+connlen)
-			cases[0] = reflect.SelectCase{Dir: reflect.SelectRecv, Chan: reflect.ValueOf(cm.cx.DoneChan())}
-			cases[1] = reflect.SelectCase{Dir: reflect.SelectRecv, Chan: reflect.ValueOf(cm.connectionch)}
-			for i, conn := range cm.connections {
-				cases[i+2] = reflect.SelectCase{Dir: reflect.SelectRecv, Chan: reflect.ValueOf(conn.RecvCh())}
-			}
-			for i, conn := range cm.connections {
-				cases[i+connlen+2] = reflect.SelectCase{Dir: reflect.SelectRecv, Chan: reflect.ValueOf(conn.StatusCh())}
-			}
-
-			i, recv, ok := reflect.Select(cases)
-
-			switch i {
-			case 0: // Context is closed, exit
-				return
-			case 1:
-				if !ok {
-					return
-				}
-				cm.connections = append(cm.connections, recv.Interface().(interfaces.LayerInterface))
-				cm.connectionstatus = append(cm.connectionstatus, status.LayerDown)
-				// cm.updateStatus()
-
-			default:
-				l := len(cm.connections)
-				if !ok {
-					if (i - 2) < l {
-						cm.remove(i - 2)
-					} else {
-						cm.remove(i - (2 + l))
-					}
-				} else {
-					if (i - 2) < l {
-						cm.recvch <- recv.Interface().(*bufferpool.Buffer)
-					} else {
-						cm.connectionstatus[i-(2+l)] = recv.Interface().(status.LayerStatus)
-						cm.updateStatus()
-					}
-				}
-			}
-		}
-	}(cm.(*Connmgr))
+	go cm.goRecv()
+	go cm.goSend()
 
 	return cm, nil
 }
 
 // Send()
 func (cm *Connmgr) Send(b *bufferpool.Buffer) {
-	for i := 0; i < len(cm.connectionstatus); i++ {
-		if cm.connectionstatus[i] == status.LayerUp {
-			cm.connections[i].Send(b)
-			return
-		}
+	if cm == nil {
+		loggy.FatalStack("nill method pointer")
 	}
 
-	loggy.Warnf("Connmgr[%s] Send Drop...", cm.serial.Next())
+	select {
+	case cm.sendch <- b:
+	default:
+		loggy.Errorf("Sendch full, dropping")
 
+	}
 }
 
 // RecvCh()
 func (cm *Connmgr) RecvCh() chan *bufferpool.Buffer {
+	if cm == nil {
+		loggy.FatalStack("nill method pointer")
+	}
+
 	return cm.recvch
 }
 
+// Status()
+func (cm *Connmgr) Status() status.Status {
+	if cm == nil {
+		loggy.FatalStack("nil method pointer")
+	}
+
+	return cm.connections.Status()
+}
+
 // StatusCh()
-func (cm *Connmgr) StatusCh() chan status.LayerStatus {
-	return cm.statusch
+func (cm *Connmgr) StatusCh() chan *status.Status {
+	if cm == nil {
+		loggy.FatalStack("nil method pointer")
+	}
+
+	return cm.connections.StatusCh()
+}
+
+// Close()
+func (cm *Connmgr) Close() {
+	if cm == nil {
+		loggy.FatalStack("nil method pointer")
+	}
+
+	cm.cx.Cancel()
 }
 
 // Reset()
 func (cm *Connmgr) Reset() {
+	if cm == nil {
+		loggy.FatalStack("nil method pointer")
+	}
+
 	cm.cx.Cancel()
 }
 
-// insert()
-func (cm *Connmgr) insert(c interfaces.LayerInterface) {
-	cm.connections = append(cm.connections, c)
-}
-
-// remove()
-func (cm *Connmgr) remove(index int) {
-	cm.connections = append(cm.connections[:index], cm.connections[index+1:]...)
-	cm.connectionstatus = append(cm.connectionstatus[:index], cm.connectionstatus[index+1:]...)
-
-}
-
-// sendStatus()
-func (cm *Connmgr) sendStatus(s status.LayerStatus) {
-	cm.statusch <- s
-}
-
-// updateStatus()
-// If one connection change to up up, send up, otherwise change to down
-func (cm *Connmgr) updateStatus() {
-	status := status.LayerDown
-
-	for i := 0; i < len(cm.connectionstatus); i++ {
-		if cm.connectionstatus[i] == status.LayerUp {
-			status = status.LayerUp
-			break
-		}
+func (cm *Connmgr) Serial() layers.LayerSerial {
+	if cm == nil {
+		loggy.FatalStack("nill method pointer")
 	}
-	if cm.status != status {
-		cm.status = status
-		cm.sendStatus(status)
+
+	return cm.serial
+}
+
+func (cm *Connmgr) goRecv() {
+	if cm == nil {
+		loggy.FatalStack("nill method pointer")
+	}
+
+	connrecv := cm.connections.RecvCh()
+
+	select {
+	case <-cm.cx.DoneChan():
+		return
+	case b := <-connrecv:
+	//
+	// Intercept RecvCh Here if needed
+	//
+		cm.recvch <- b
+	}
+}
+
+// Find the first UP connection and send it
+// @HERE - could optimize this, or randomize, or validate latency and loss
+func (cm *Connmgr) goSend() {
+	if cm == nil {
+		loggy.FatalStack("nill method pointer")
+	}
+
+	for {
+		select {
+		case b := <-cm.sendch:
+			if cm.connections.Status().IsUp() {
+				cm.connections.Send(b)
+			} else {
+				b.ReturnToPool()
+				loggy.Warnf("Connmgr[%d] Send Drop Buf[%d]...", cm.serial, b.Serial())
+			}
+		case <-cm.cx.DoneChan():
+			return
+		}
+
 	}
 }

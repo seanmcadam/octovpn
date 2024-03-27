@@ -6,8 +6,7 @@ import (
 	"github.com/seanmcadam/ctx"
 )
 
-func TestCompile(t *testing.T) {
-}
+func TestCompile(t *testing.T) {}
 
 func TestNew(t *testing.T) {
 

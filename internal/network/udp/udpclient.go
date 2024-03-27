@@ -12,11 +12,11 @@ import (
 )
 
 type UDPClientStruct struct {
-	cx    *ctx.Ctx
-	ch    chan layers.LayerInterface
-	conn  *net.UDPConn
-	raddr *net.UDPAddr
-	status status.LayerStatus
+	cx     *ctx.Ctx
+	ch     chan layers.LayerInterface
+	conn   *net.UDPConn
+	raddr  *net.UDPAddr
+	status *status.StatusStruct
 }
 
 // Client()
@@ -26,10 +26,10 @@ func Client(cx *ctx.Ctx, raddr *net.UDPAddr) (ch chan layers.LayerInterface, err
 
 	ch = make(chan layers.LayerInterface, 1)
 	client := &UDPClientStruct{
-		cx:    cx,
-		ch:    ch,
-		raddr: raddr,
-		status: status.LayerStatusInit,
+		cx:     cx,
+		ch:     ch,
+		raddr:  raddr,
+		status: status.New(cx),
 	}
 	go client.goRecv()
 
@@ -66,7 +66,7 @@ func (uc *UDPClientStruct) goRecv() {
 
 		loggy.Debugf("Dialed() %s", raddrstr)
 
-		connection := NewConnection(uc.cx.WithCancel(), uc.conn, uc.raddr, nil)
+		connection := NewConnection(uc.cx.WithCancel(), uc.conn, uc.raddr)
 		uc.ch <- layers.LayerInterface(connection)
 
 		for !uc.cx.Done() {

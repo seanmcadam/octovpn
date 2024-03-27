@@ -7,27 +7,21 @@ import (
 	"net"
 
 	"github.com/seanmcadam/bufferpool"
-	"github.com/seanmcadam/counter"
 	"github.com/seanmcadam/ctx"
 	"github.com/seanmcadam/loggy"
 	"github.com/seanmcadam/octovpn/common/status"
 	"github.com/seanmcadam/octovpn/interfaces/layers"
 )
 
-var connCount counter.Counter
-
-func init() {
-	connCount = counter.New(ctx.New(), counter.BIT32)
-}
-
 type TCPConnection struct {
-	serial counter.Count
+	serial layers.LayerSerial
 	id     string
 	cx     *ctx.Ctx
-	conn   net.Conn
 	recvch chan *bufferpool.Buffer
 	sendch chan *bufferpool.Buffer
-	status *status.LayerStatusStruct
+	status *status.StatusStruct
+	//
+	conn net.Conn
 }
 
 var pool bufferpool.Pool
@@ -39,7 +33,7 @@ func init() {
 func connection(cx *ctx.Ctx, conn net.Conn) layers.LayerInterface {
 
 	tc := &TCPConnection{
-		serial: connCount.Next(),
+		serial: layers.NewSerial(),
 		cx:     cx,
 		conn:   conn,
 		recvch: make(chan *bufferpool.Buffer, 5),
@@ -47,7 +41,7 @@ func connection(cx *ctx.Ctx, conn net.Conn) layers.LayerInterface {
 		status: status.New(cx),
 	}
 
-	tc.id = fmt.Sprintf("[%d]%s:%s->%s", tc.serial.Uint(), tc.conn.LocalAddr().Network(), tc.conn.LocalAddr().String(), tc.conn.RemoteAddr().String())
+	tc.id = fmt.Sprintf("[%d]%s:%s->%s", tc.serial, tc.conn.LocalAddr().Network(), tc.conn.LocalAddr().String(), tc.conn.RemoteAddr().String())
 
 	loggy.Debugf("%s:connection()", tc.id)
 
@@ -184,19 +178,27 @@ func (tc *TCPConnection) Send(b *bufferpool.Buffer) {
 
 }
 
+func (tc *TCPConnection) Close() {
+	tc.cx.Cancel()
+}
+
 func (tc *TCPConnection) Reset() {
 	tc.cx.Cancel()
+}
+
+func (uc *TCPConnection) Serial() layers.LayerSerial {
+	return uc.serial
 }
 
 func (tc *TCPConnection) RecvCh() (ch chan *bufferpool.Buffer) {
 	return tc.recvch
 }
 
-func (tc *TCPConnection) Status() (status status.LayerStatus) {
+func (tc *TCPConnection) Status() (status status.Status) {
 	return tc.status.Get()
 }
 
-func (tc *TCPConnection) StatusCh() (statusch chan status.LayerStatus) {
+func (tc *TCPConnection) StatusCh() (statusch chan *status.Status) {
 	return tc.status.GetCh()
 }
 

@@ -13,7 +13,7 @@ func TestNew(t *testing.T) {
 	cx := ctx.New()
 	status := New(cx)
 
-	if LayerStatusInit != status.Get() {
+	if StatusInit != status.Get() {
 		t.Errorf("wrong status")
 	}
 
@@ -23,8 +23,8 @@ func TestNew(t *testing.T) {
 	default:
 	}
 
-	checkstatus := func(l LayerStatus) {
-		var s LayerStatus
+	checkstatus := func(l Status) {
+		var s Status
 
 		current := status.Get()
 		status.Set(l)
@@ -35,8 +35,8 @@ func TestNew(t *testing.T) {
 
 		if current != l {
 			select {
-			case s = <-status.GetCh():
-				if s != l {
+			case s := <-status.GetCh():
+				if *s != l {
 					t.Errorf("wrong status: Set:%s GetCh:%s", l, s)
 				}
 			default:
@@ -45,17 +45,17 @@ func TestNew(t *testing.T) {
 		}
 	}
 
-	for _, i := range []LayerStatus{
-		LayerStatusInit,
-		LayerStatusClosed,
-		LayerStatusDown,
-		LayerStatusUp,
+	for _, i := range []Status{
+		StatusInit,
+		StatusClosed,
+		StatusDown,
+		StatusUp,
 	} {
 		checkstatus(i)
 	}
 
-	status.Set(LayerStatusUp)
-	if LayerStatusUp != status.Get() {
+	status.Set(StatusUp)
+	if StatusUp != status.Get() {
 		t.Errorf("wrong status")
 	}
 

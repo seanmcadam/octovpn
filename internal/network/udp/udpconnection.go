@@ -7,34 +7,24 @@ import (
 	"net/netip"
 
 	"github.com/seanmcadam/bufferpool"
-	"github.com/seanmcadam/counter"
 	"github.com/seanmcadam/ctx"
 	"github.com/seanmcadam/loggy"
 	"github.com/seanmcadam/octovpn/common/status"
+	"github.com/seanmcadam/octovpn/interfaces/layers"
 )
 
-var connCount counter.Counter
-
-func init() {
-	connCount = counter.New(ctx.New(), counter.BIT32)
-}
-
-//type ConnectionInterface interface {
-//	Send()
-//	Recv()
-//}
-
 type UDPConnection struct {
-	serial   counter.Count
-	id       string
-	cx       *ctx.Ctx
-	conn     *net.UDPConn
+	serial layers.LayerSerial
+	id     string
+	cx     *ctx.Ctx
+	recvch chan *bufferpool.Buffer
+	sendch chan *bufferpool.Buffer
+	status *status.StatusStruct
+	//
+	conn *net.UDPConn
+	//
 	raddr    *net.UDPAddr
-	addrport netip.AddrPort
-	recvch   chan *bufferpool.Buffer
-	sendch   chan *bufferpool.Buffer
-	status   *status.LayerStatusStruct
-	remove   func(netip.AddrPort)
+	AddrPort netip.AddrPort
 }
 
 var pool bufferpool.Pool
@@ -43,26 +33,25 @@ func init() {
 	pool = *bufferpool.New()
 }
 
-func NewConnection(cx *ctx.Ctx, conn *net.UDPConn, udpport *net.UDPAddr, remove func(netip.AddrPort)) (uc *UDPConnection) {
+func NewConnection(cx *ctx.Ctx, conn *net.UDPConn, udpport *net.UDPAddr) (uc *UDPConnection) {
 
 	uc = &UDPConnection{
-		serial:   connCount.Next(),
+		serial:   layers.NewSerial(),
 		cx:       cx,
 		conn:     conn,
 		raddr:    udpport,
-		addrport: udpport.AddrPort(),
+		AddrPort: udpport.AddrPort(),
 		recvch:   make(chan *bufferpool.Buffer, 5),
 		sendch:   make(chan *bufferpool.Buffer, 5),
 		status:   status.New(cx),
-		remove:   remove,
 	}
 
 	var connType string = "Server"
-	if remove == nil {
+	if conn.RemoteAddr() == nil {
 		connType = "Client"
 	}
 
-	uc.id = fmt.Sprintf("[%s[%d]%s:%s->%s]", connType, uc.serial.Uint(), uc.conn.LocalAddr().Network(), uc.conn.LocalAddr().String(), uc.raddr.String())
+	uc.id = fmt.Sprintf("[%s[%d]%s:%s->%s]", connType, uc.serial, uc.conn.LocalAddr().Network(), uc.conn.LocalAddr().String(), uc.raddr.String())
 
 	loggy.Debugf("%s: connection()", uc.id)
 
@@ -83,9 +72,6 @@ func (uc *UDPConnection) goSend() {
 	defer func() {
 		loggy.Debugf("%s: Defer()", uc.id)
 		uc.cx.Cancel()
-		if uc.remove != nil {
-			uc.remove(uc.addrport)
-		}
 		close(uc.sendch)
 	}()
 
@@ -213,19 +199,27 @@ func (uc *UDPConnection) Send(b *bufferpool.Buffer) {
 
 }
 
+func (uc *UDPConnection) Close() {
+	uc.cx.Cancel()
+}
+
 func (uc *UDPConnection) Reset() {
 	uc.cx.Cancel()
+}
+
+func (uc *UDPConnection) Serial() layers.LayerSerial {
+	return uc.serial
 }
 
 func (uc *UDPConnection) RecvCh() (ch chan *bufferpool.Buffer) {
 	return uc.recvch
 }
 
-func (uc *UDPConnection) Status() (status status.LayerStatus) {
+func (uc *UDPConnection) Status() (status status.Status) {
 	return uc.status.Get()
 }
 
-func (uc *UDPConnection) StatusCh() (statusch chan status.LayerStatus) {
+func (uc *UDPConnection) StatusCh() (statusch chan *status.Status) {
 	return uc.status.GetCh()
 }
 

@@ -5,11 +5,14 @@ import (
 	"github.com/seanmcadam/octovpn/common/status"
 )
 
+type LayerSerial uint64
 type LayerInterface interface {
+	Serial() LayerSerial
 	Send(b *bufferpool.Buffer)
-	Reset() // Closes or restart the layer
+	Close() // Closes down the whole shebang
+	Reset() // Restarts the layer and all of its connections
 	RecvCh() chan *bufferpool.Buffer
-	Status() status.LayerStatus
-	StatusCh() chan status.LayerStatus
+	Status() status.Status
+	StatusCh() chan *status.Status
 	//MtuCh() chan common.MtuType
 }
