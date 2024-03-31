@@ -1,0 +1,24 @@
+
+
+Packet Format (buffer)
+[Signature] 4 Bytes (maybe)
+[packet...]
+[packet...]
+
+[data...] n 
+[Len]     2 Bytes (optional, subtype dependant)
+[TypeSig] Bytes [SubType]
+[TypeSig] Bytes [Type]
+
+
+protocol (tcp, udp)
+counter 8,16,32
+received8 (c, ...)
+ping
+pong
+
+
+Connection mgr
+
+site
+
