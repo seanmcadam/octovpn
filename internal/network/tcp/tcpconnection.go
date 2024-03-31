@@ -5,21 +5,31 @@ import (
 	"fmt"
 	"io"
 	"net"
+	"time"
 
 	"github.com/seanmcadam/bufferpool"
+	"github.com/seanmcadam/counter"
 	"github.com/seanmcadam/ctx"
 	"github.com/seanmcadam/loggy"
 	"github.com/seanmcadam/octovpn/common/status"
+	"github.com/seanmcadam/octovpn/common/tracker"
 	"github.com/seanmcadam/octovpn/interfaces/layers"
+	"github.com/seanmcadam/octovpn/interfaces/packet"
 )
 
 type TCPConnection struct {
-	serial layers.LayerSerial
-	id     string
-	cx     *ctx.Ctx
-	recvch chan *bufferpool.Buffer
-	sendch chan *bufferpool.Buffer
-	status *status.StatusStruct
+	serial     layers.LayerSerial
+	id         string
+	cx         *ctx.Ctx
+	counter    counter.Counter
+	recvch     chan *bufferpool.Buffer
+	sendch     chan *bufferpool.Buffer
+	pongReply  chan *bufferpool.Buffer
+	countReply chan *bufferpool.Buffer
+	pongHandle chan *packet.ProtocolPacketStruct
+	recvHandle chan *packet.ProtocolPacketStruct
+	status     *status.StatusStruct
+	tracker    *tracker.TrackerStruct
 	//
 	conn net.Conn
 }
@@ -33,12 +43,18 @@ func init() {
 func connection(cx *ctx.Ctx, conn net.Conn) layers.LayerInterface {
 
 	tc := &TCPConnection{
-		serial: layers.NewSerial(),
-		cx:     cx,
-		conn:   conn,
-		recvch: make(chan *bufferpool.Buffer, 5),
-		sendch: make(chan *bufferpool.Buffer, 5),
-		status: status.New(cx),
+		serial:     layers.NewSerial(),
+		cx:         cx,
+		conn:       conn,
+		counter:    counter.NewCounter32(cx),
+		recvch:     make(chan *bufferpool.Buffer, 5),
+		sendch:     make(chan *bufferpool.Buffer, 5),
+		status:     status.New(cx),
+		tracker:    tracker.New(cx),
+		pongReply:  make(chan *bufferpool.Buffer, 5),
+		countReply: make(chan *bufferpool.Buffer, 5),
+		pongHandle: make(chan *packet.ProtocolPacketStruct, 5),
+		recvHandle: make(chan *packet.ProtocolPacketStruct, 5),
 	}
 
 	tc.id = fmt.Sprintf("[%d]%s:%s->%s", tc.serial, tc.conn.LocalAddr().Network(), tc.conn.LocalAddr().String(), tc.conn.RemoteAddr().String())
@@ -47,6 +63,8 @@ func connection(cx *ctx.Ctx, conn net.Conn) layers.LayerInterface {
 
 	go tc.goSend()
 	go tc.goRecv()
+	go tc.goPongHandle()
+	go tc.goRecvHandle()
 
 	return layers.LayerInterface(tc)
 }
@@ -55,6 +73,8 @@ func (tc *TCPConnection) goSend() {
 	if tc == nil {
 		loggy.Panicf("nil method pointer")
 	}
+
+	var pm = packet.New()
 
 	defer func() {
 		loggy.Debugf("%s:goSend() Defer()", tc.id)
@@ -76,6 +96,10 @@ func (tc *TCPConnection) goSend() {
 				return
 			}
 
+			pm.SetBuffer(buf)
+			count := tc.tracker.Add(buf, time.Second, func(c uint64, b *bufferpool.Buffer) {})
+			pm.PushCountProtocol(count)
+
 			loggy.Debugf("%s:goSend Send() Buf:%d", tc.id, buf.Serial())
 
 			if buf.Size() > 0 {
@@ -93,15 +117,21 @@ func (tc *TCPConnection) goSend() {
 			} else {
 				loggy.Debugf("%s:goSend ERROR Send() Zero Buf", tc.id)
 			}
-			buf.ReturnToPool()
+
+			pm.UnsetBuffer()
 		}
 	}
 }
 
+// --
+//
+// --
 func (tc *TCPConnection) goRecv() {
 	if tc == nil {
 		loggy.Panicf("nil method pointer")
 	}
+
+	var pm = packet.New()
 
 	defer func() {
 		loggy.Debugf("%s:goRecv Defer()", tc.id)
@@ -135,6 +165,73 @@ INNERLOOP:
 		loggy.Debugf("%s:goRecv Read Size=%d", tc.id, n)
 		buf := pool.Get()
 		buf.Append(b[:n])
+		pm.SetBuffer(buf)
+		if buf != pm.Buf() { loggy.FatalfStack("buffers done match %p %p", buf, pm.Buf())}
+		for pt := pm.NextPacketType(); pt == packet.ProtocolType; pt = pm.NextPacketType() {
+			p := pm.Pop().(*packet.ProtocolPacketStruct)
+
+			switch p.GetSubType() {
+			case packet.Count8SubType:
+				fallthrough
+			case packet.Count16SubType:
+				fallthrough
+			case packet.Count32SubType:
+				fallthrough
+			case packet.Count64SubType:
+				countpm := packet.NewBufSm()
+				countpm.PushRecvProtocol(p.Value())
+				select {
+				case tc.countReply <- countpm.Buf():
+				default:
+					loggy.Printf("drop count")
+				}
+
+			case packet.Recv8SubType:
+				fallthrough
+			case packet.Recv16SubType:
+				fallthrough
+			case packet.Recv32SubType:
+				fallthrough
+			case packet.Recv64SubType:
+				select {
+				case tc.recvHandle <- p:
+				default:
+					loggy.Printf("drop recv")
+				}
+
+			case packet.Ping8SubType:
+				fallthrough
+			case packet.Ping16SubType:
+				fallthrough
+			case packet.Ping32SubType:
+				fallthrough
+			case packet.Ping64SubType:
+				pongpm := packet.NewBufSm()
+				pongpm.PushPongProtocol(p.Value(), p.Time())
+				select {
+				case tc.pongReply <- pongpm.Buf():
+				default:
+					loggy.Printf("drop count")
+				}
+
+			case packet.Pong8SubType:
+				fallthrough
+			case packet.Pong16SubType:
+				fallthrough
+			case packet.Pong32SubType:
+				fallthrough
+			case packet.Pong64SubType:
+				select {
+				case tc.pongHandle <- p:
+				default:
+					loggy.Printf("drop recv")
+				}
+
+			default:
+				loggy.FatalStack("Bad Packet Sub Type")
+			}
+
+		}
 
 		select {
 		case <-tc.cx.DoneChan():
@@ -145,6 +242,28 @@ INNERLOOP:
 		default:
 			loggy.Debugf("%s:goRecv() Failed to send buf()", tc.id)
 			buf.ReturnToPool()
+		}
+	}
+}
+
+func (tc *TCPConnection) goPongHandle() {
+	for {
+		select {
+		case p := <-tc.pongHandle:
+			_ = p
+		case <-tc.cx.DoneChan():
+			return
+		}
+	}
+}
+
+func (tc *TCPConnection) goRecvHandle() {
+	for {
+		select {
+		case p := <-tc.recvHandle:
+			tc.tracker.Remove(p.Value())
+		case <-tc.cx.DoneChan():
+			return
 		}
 	}
 }

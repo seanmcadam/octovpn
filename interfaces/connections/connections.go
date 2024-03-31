@@ -1,7 +1,6 @@
 package connections
 
 import (
-	"reflect"
 	"sync"
 
 	"github.com/seanmcadam/bufferpool"
@@ -19,9 +18,8 @@ type Connections struct {
 	connectionsmx sync.RWMutex
 	sendch        chan *bufferpool.Buffer
 	recvch        chan *bufferpool.Buffer
-	statusch      chan status.Status
-	recvTickle    chan struct{}
-	statusTickle  chan struct{}
+	recvinch      chan *bufferpool.Buffer
+	statusch      chan *status.Status
 	status        *status.StatusStruct
 }
 
@@ -35,21 +33,18 @@ var tickle struct{}
 func New(cx *ctx.Ctx, ch chan layers.LayerInterface) (ret *Connections) {
 
 	cm := &Connections{
-		serial:       layers.NewSerial(),
-		cx:           cx,
-		ch:           ch,
-		connections:  make(map[layers.LayerSerial]layers.LayerInterface, 0),
-		sendch:       make(chan *bufferpool.Buffer, 5),
-		recvch:       make(chan *bufferpool.Buffer, 5),
-		statusch:     make(chan status.Status, 1),
-		recvTickle:   make(chan struct{}, 1),
-		statusTickle: make(chan struct{}, 1),
-		status:       status.New(cx),
+		serial:      layers.NewSerial(),
+		cx:          cx,
+		ch:          ch,
+		connections: make(map[layers.LayerSerial]layers.LayerInterface, 0),
+		sendch:      make(chan *bufferpool.Buffer, 5),
+		recvch:      make(chan *bufferpool.Buffer, 5),
+		recvinch:    make(chan *bufferpool.Buffer, 5),
+		statusch:    make(chan *status.Status, 1),
+		status:      status.New(cx),
 	}
 
-	// NewConnection
 	go cm.goConnection()
-	// Status Change
 	go cm.goStatus()
 	go cm.goRecv()
 	go cm.goSend()
@@ -61,13 +56,16 @@ func New(cx *ctx.Ctx, ch chan layers.LayerInterface) (ret *Connections) {
 // The layer above uses send, and this queues the buffer
 func (cm *Connections) Send(b *bufferpool.Buffer) {
 	if cm == nil {
-		loggy.FatalStack("nill method pointer")
+		loggy.FatalStack("nil method pointer")
 	}
 
 	select {
 	case cm.sendch <- b:
 	default:
-		loggy.Errorf("Sendch full, dropping")
+		go func() {
+			loggy.Debugf("[%d]Send Channel Backed Up, wait to send", cm.Serial())
+			cm.sendch <- b
+		}()
 
 	}
 }
@@ -76,12 +74,7 @@ func (cm *Connections) Send(b *bufferpool.Buffer) {
 // Watches the list of connections for incoming buffer packets
 func (cm *Connections) RecvCh() chan *bufferpool.Buffer {
 	if cm == nil {
-		loggy.FatalStack("nill method pointer")
-	}
-
-	// Need to watch for 0, 1 or many
-	for {
-
+		loggy.FatalStack("nil method pointer")
 	}
 	return cm.recvch
 }
@@ -90,9 +83,8 @@ func (cm *Connections) RecvCh() chan *bufferpool.Buffer {
 // Upper layer can manually get current status
 func (cm *Connections) Status() status.Status {
 	if cm == nil {
-		loggy.FatalStack("nill method pointer")
+		loggy.FatalStack("nil method pointer")
 	}
-
 	return cm.status.Get()
 }
 
@@ -102,7 +94,6 @@ func (cm *Connections) StatusCh() chan *status.Status {
 	if cm == nil {
 		loggy.FatalStack("nil method pointer")
 	}
-
 	return cm.status.GetCh()
 }
 
@@ -113,6 +104,7 @@ func (cm *Connections) Reset() {
 		loggy.FatalStack("nil method pointer")
 	}
 
+	cm.cx.Cancel()
 }
 
 // Close()
@@ -129,16 +121,15 @@ func (cm *Connections) Close() {
 // Gets the Unique Serial number for this layer
 func (cm *Connections) Serial() layers.LayerSerial {
 	if cm == nil {
-		loggy.FatalStack("nill method pointer")
+		loggy.FatalStack("nil method pointer")
 	}
-
 	return cm.serial
 }
 
 // remoteConnection()
 func (cm *Connections) removeConnection(c layers.LayerInterface) {
 	if cm == nil {
-		loggy.FatalStack("nill method pointer")
+		loggy.FatalStack("nil method pointer")
 	}
 
 	cm.connectionsmx.Lock()
@@ -149,7 +140,7 @@ func (cm *Connections) removeConnection(c layers.LayerInterface) {
 // insertConnection()
 func (cm *Connections) insertConnection(c layers.LayerInterface) {
 	if cm == nil {
-		loggy.FatalStack("nill method pointer")
+		loggy.FatalStack("nil method pointer")
 	}
 
 	cm.connectionsmx.Lock()
@@ -158,32 +149,41 @@ func (cm *Connections) insertConnection(c layers.LayerInterface) {
 
 }
 
-// sendStatus()
-func (cm *Connections) sendStatus(s status.Status) {
-	if cm == nil {
-		loggy.FatalStack("nill method pointer")
-	}
-
-	cm.statusch <- s
-}
-
 // goConnection()
 // Monitors for new incoming connections, sets them up, adds them to the connection list, and tickles the connection routines
 func (cm *Connections) goConnection() {
 	if cm == nil {
-		loggy.FatalStack("nill method pointer")
+		loggy.FatalStack("nil method pointer")
 	}
 
 	for {
 		select {
 		case ch := <-cm.ch:
-			if ch != nil {
-				cm.insertConnection(ch)
-				cm.statusTickle <- tickle
-				cm.recvTickle <- tickle
-				continue
+			if ch == nil {
+				return
 			}
-			return
+			loggy.Debugf("New Connection")
+			cm.insertConnection(ch)
+			go func(ch layers.LayerInterface) {
+				for {
+					status := <-ch.StatusCh()
+					if status == nil {
+						cm.removeConnection(ch)
+						return
+					}
+					cm.statusch <- status
+				}
+			}(ch)
+			go func(ch layers.LayerInterface) {
+				for {
+					recv := <-ch.RecvCh()
+					if recv == nil {
+						cm.removeConnection(ch)
+						return
+					}
+					cm.recvch <- recv
+				}
+			}(ch)
 		case <-cm.cx.DoneChan():
 			return
 		}
@@ -194,71 +194,16 @@ func (cm *Connections) goConnection() {
 // Track status change events on channels and calls update status if needed
 func (cm *Connections) goStatus() {
 	if cm == nil {
-		loggy.FatalStack("nill method pointer")
+		loggy.FatalStack("nil method pointer")
 	}
 
-	// charr always has the DoncChan at [0] and the tickel at [1]
-	var charr []<-chan struct{} = make([]<-chan struct{}, 2)
-	var connarr []layers.LayerInterface = make([]layers.LayerInterface, 2)
-
-	charr[0] = cm.cx.DoneChan()
-	charr[1] = cm.statusTickle
-	connarr[0] = nil
-	connarr[1] = nil
-
-	// monitor 0, 1 or many
 	for {
-		var count int = len(cm.connections)
-		charr = charr[:2]
-		connarr = connarr[:2]
 
-		if count == 0 {
-			select {
-			case <-charr[0]:
-				return
-			case <-charr[1]:
-			}
-		} else if count == 1 {
-			cm.connectionsmx.RLock()
-			conn := cm.connections[0]
-			cm.connectionsmx.RUnlock()
-			select {
-			case <-charr[0]:
-				return
-			case <-charr[1]:
-			case recv := <-conn.StatusCh():
-				if recv == nil {
-					cm.removeConnection(conn)
-				}
-				cm.SetOr()
-				cm.recvTickle <- tickle
-			}
-		} else {
-			cm.connectionsmx.RLock()
-			cases := make([]reflect.SelectCase, len(charr))
-			for i, conn := range cm.connections {
-				cases[i+2] = reflect.SelectCase{Dir: reflect.SelectRecv, Chan: reflect.ValueOf(conn.StatusCh())}
-				connarr[i+2] = conn
-			}
-			cm.connectionsmx.RUnlock()
-
-			i, _, ok := reflect.Select(cases)
-			if i == 0 {
-				return
-			}
-			if i == 1 {
-				if !ok {
-					loggy.Fatalf("Closed tickle")
-					return
-				}
-			}
-
-			if !ok {
-				cm.removeConnection(connarr[i])
-			}
-
+		select {
+		case <-cm.statusch:
 			cm.SetOr()
-			cm.recvTickle <- tickle
+		case <-cm.cx.DoneChan():
+			return
 		}
 	}
 }
@@ -266,23 +211,25 @@ func (cm *Connections) goStatus() {
 // goRecv()
 func (cm *Connections) goRecv() {
 	if cm == nil {
-		loggy.FatalStack("nill method pointer")
+		loggy.FatalStack("nil method pointer")
 	}
 
 	for {
 		select {
-		case <-cm.recvTickle:
+		case <-cm.cx.DoneChan():
+			return
+		case recv := <-cm.recvinch:
+			// Have your way with the recv packets here
+			cm.recvch <- recv
 		}
-
 	}
-
 }
 
 // Find the first UP connection and send it
 // @HERE - could optimize this, or randomize, or validate latency and loss
 func (cm *Connections) goSend() {
 	if cm == nil {
-		loggy.FatalStack("nill method pointer")
+		loggy.FatalStack("nil method pointer")
 	}
 
 	for {
@@ -321,11 +268,11 @@ func (cm *Connections) SetOr() {
 	cm.connectionsmx.RUnlock()
 
 	select {
-	case cm.statusch <- s:
+	case cm.statusch <- &s:
 	default:
 		go func() {
-			loggy.Debugf("Status Chan backup")
-			cm.statusch <- s
+			loggy.Debugf("Status Channel Backed Up, wait to send %s", s)
+			cm.statusch <- &s
 		}()
 	}
 }

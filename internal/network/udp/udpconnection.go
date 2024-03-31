@@ -7,6 +7,7 @@ import (
 	"net/netip"
 
 	"github.com/seanmcadam/bufferpool"
+	"github.com/seanmcadam/counter"
 	"github.com/seanmcadam/ctx"
 	"github.com/seanmcadam/loggy"
 	"github.com/seanmcadam/octovpn/common/status"
@@ -14,12 +15,13 @@ import (
 )
 
 type UDPConnection struct {
-	serial layers.LayerSerial
-	id     string
-	cx     *ctx.Ctx
-	recvch chan *bufferpool.Buffer
-	sendch chan *bufferpool.Buffer
-	status *status.StatusStruct
+	serial  layers.LayerSerial
+	id      string
+	cx      *ctx.Ctx
+	counter counter.Counter
+	recvch  chan *bufferpool.Buffer
+	sendch  chan *bufferpool.Buffer
+	status  *status.StatusStruct
 	//
 	conn *net.UDPConn
 	//
@@ -38,6 +40,7 @@ func NewConnection(cx *ctx.Ctx, conn *net.UDPConn, udpport *net.UDPAddr) (uc *UD
 	uc = &UDPConnection{
 		serial:   layers.NewSerial(),
 		cx:       cx,
+		counter:  counter.NewCounter32(cx),
 		conn:     conn,
 		raddr:    udpport,
 		AddrPort: udpport.AddrPort(),

@@ -9,6 +9,7 @@ import (
 	"github.com/seanmcadam/ctx"
 	"github.com/seanmcadam/loggy"
 	"github.com/seanmcadam/octovpn/interfaces/layers"
+	"github.com/seanmcadam/octovpn/interfaces/packet"
 	"github.com/seanmcadam/testlib/netlib"
 )
 
@@ -22,40 +23,40 @@ func TestCompile(t *testing.T) {}
 // Write and read data over the sockets
 func TestConnection(t *testing.T) {
 
-	var pool *bufferpool.Pool
-	pool = bufferpool.New()
+	pm1 := packet.NewBufSm()
+	pm2 := packet.NewBufSm()
+	pm3 := packet.New()
+	pm4 := packet.New()
 
-	b1data := []byte("Hi There Cli")
-	b2data := []byte("Hi There Srv")
+	pm1.PushCountProtocol(0x01)
+	pm2.PushCountProtocol(0x02)
 
 	server, srvconn, cliconn := MakeConnection(t)
 
-	bufcli := pool.Get()
-	bufcli.Append(b1data)
-	bufsrv := pool.Get()
-	bufsrv.Append(b2data)
-
-	srvconn.Send(bufsrv)
-	cliconn.Send(bufcli)
+	srvconn.Send(pm1.Buf())
+	cliconn.Send(pm2.Buf())
 
 	clidata := <-cliconn.RecvCh()
 	if clidata == nil {
 		t.Errorf("Cli RecvCh return nil")
 		return
 	}
+	pm3.SetBuffer(clidata)
 
 	srvdata := <-srvconn.RecvCh()
 	if srvdata == nil {
 		t.Errorf("Srv RecvCh return nil")
 		return
 	}
+	pm4.SetBuffer(srvdata)
 
-	b1 := clidata.Data()
-	if string(b1) != string(b2data) {
+	b1 := pm3.Pop().(*packet.ProtocolPacketStruct)
+	b2 := pm4.Pop().(*packet.ProtocolPacketStruct)
+
+	if b1.Value() != 0x01 {
 		t.Errorf("Cli Read not equal")
 	}
-	b2 := srvdata.Data()
-	if string(b2) != string(b1data) {
+	if b2.Value() != 0x02 {
 		t.Errorf("Srv Read not equal")
 	}
 
