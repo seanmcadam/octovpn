@@ -4,7 +4,6 @@ import "github.com/seanmcadam/loggy"
 
 type PType uint8
 type PSType uint8
-type PacketLength uint16
 
 //
 // Count/Recv 8  [PType] [PSType] [Count0]
@@ -29,35 +28,34 @@ const (
 	TransportType  PType = 0x80
 	ErrorType      PType = 0xFF
 	//
-	Count8SubType  PSType = 0x00 //
-	Count16SubType PSType = 0x02 //
-	Count32SubType PSType = 0x04 //
-	Count64SubType PSType = 0x08 //
-	Recv8SubType   PSType = 0x01 //
-	Recv16SubType  PSType = 0x03 //
-	Recv32SubType  PSType = 0x05 //
-	Recv64SubType  PSType = 0x09 //
-	Ping8SubType   PSType = 0x10 //
-	Ping16SubType  PSType = 0x12 //
-	Ping32SubType  PSType = 0x14 //
-	Ping64SubType  PSType = 0x18 //
-	Pong8SubType   PSType = 0x11 //
-	Pong16SubType  PSType = 0x13 //
-	Pong32SubType  PSType = 0x15 //
-	Pong64SubType  PSType = 0x19 //
-	// TermSubType  - These subtypes terminate the buffer stack
+	Count8SubType    PSType = 0x00 //
+	Count16SubType   PSType = 0x02 //
+	Count32SubType   PSType = 0x04 //
+	Count64SubType   PSType = 0x08 //
+	Recv8SubType     PSType = 0x01 //
+	Recv16SubType    PSType = 0x03 //
+	Recv32SubType    PSType = 0x05 //
+	Recv64SubType    PSType = 0x09 //
+	Ping8SubType     PSType = 0x10 //
+	Ping16SubType    PSType = 0x12 //
+	Ping32SubType    PSType = 0x14 //
+	Ping64SubType    PSType = 0x18 //
+	Pong8SubType     PSType = 0x11 //
+	Pong16SubType    PSType = 0x13 //
+	Pong32SubType    PSType = 0x15 //
+	Pong64SubType    PSType = 0x19 //
 	ChalSubType      PSType = 0x80 // Sends challenge
 	AuthSubType      PSType = 0x81 // Replies with auth
 	AuthAckSubType   PSType = 0x82 // Auth Ack
 	AuthNakSubType   PSType = 0x83 // Auth Nak
 	EncryptedSubType PSType = 0x8F // Buffer data is encrypted (Connections layer) Pop and convert to another buffer packet
-	//
-	SiteIDSubType PSType = 0xE5 // Sends site ID
-	RouteSubType  PSType = 0xE6
-	EthSubType    PSType = 0xF0
-	ArpSubType    PSType = 0xF1
-	IP4SubType    PSType = 0xF2
-	IP6SubType    PSType = 0xF4
+	SiteIDSubType    PSType = 0xE5 // Sends site ID
+	RouteSubType     PSType = 0xE6 //
+	EthSubType       PSType = 0xF0 //
+	ArpSubType       PSType = 0xF1 //
+	IP4SubType       PSType = 0xF2 //
+	IP6SubType       PSType = 0xF4 //
+	RawSubType       PSType = 0xFF //
 )
 
 func (p PType) String() string {

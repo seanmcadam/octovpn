@@ -21,11 +21,14 @@ func TestProtocolPacketStruct(t *testing.T) {
 	}
 
 	p.ToBytes()
+	p.Size()
 	p.GetType()
 	p.GetSubType()
-	p.Size()
-	p.Value()
-	p.Time()
+	p.GetValue()
+	p.GetTime()
+	p.SetSubType(Count8SubType)
+	p.SetTime(time.Now())
+	p.SetValue(0x1)
 
 }
 
@@ -46,7 +49,7 @@ func TestProtocolPop(t *testing.T) {
 		time    time.Time
 	}
 
-	u8 :=  uint64(0x000000000000001F)
+	u8 := uint64(0x000000000000001F)
 	u16 := uint64(0x0000000000002FFF)
 	u32 := uint64(0x00000000003FFFFF)
 	u64 := uint64(0x0000004FFFFFFFFF)
@@ -83,7 +86,7 @@ func TestProtocolPop(t *testing.T) {
 		if p.GetSubType() != x.subtype {
 			t.Errorf("Wrong Protocol Sub Type: %s:%s", p.GetSubType().String(), x.subtype.String())
 		}
-		if p.Value() != x.value {
+		if p.GetValue() != x.value {
 			t.Errorf("Wrong Value:%d", i)
 		}
 		pm.UnsetBuffer()
@@ -99,10 +102,10 @@ func TestProtocolPop(t *testing.T) {
 		if p.GetSubType() != x.subtype {
 			t.Errorf("Wrong Protocol Sub Type: %s", p.GetSubType().String())
 		}
-		if p.Value() != x.value {
+		if p.GetValue() != x.value {
 			t.Errorf("Wrong Value:%d", i)
 		}
-		if 0 == p.Time().Compare(x.time) {
+		if 0 == p.GetTime().Compare(x.time) {
 			t.Errorf("Wrong Time:%d", i)
 		}
 	}

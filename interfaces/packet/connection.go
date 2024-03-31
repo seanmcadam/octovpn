@@ -9,13 +9,12 @@ type ConnectionPacketStruct struct {
 	data    []byte
 }
 
-func (pm *PacketManager) ConnectionPop() (p *ConnectionPacketStruct) {
-	p = &ConnectionPacketStruct{}
-
-	return p
-}
-
-func (p *ConnectionPacketStruct) ToBytes() []byte    { return p.data }
-func (p *ConnectionPacketStruct) GetType() PType     { return ConnectionType }
-func (p *ConnectionPacketStruct) GetSubType() PSType { return p.subtype }
-func (p *ConnectionPacketStruct) Size() int          { return len(p.data) + 2 }
+func (p *ConnectionPacketStruct) ToBytes() []byte       { return p.data }
+func (p *ConnectionPacketStruct) Size() int             { return len(p.data) + 2 }
+func (p *ConnectionPacketStruct) GetType() PType        { return ConnectionType }
+func (p *ConnectionPacketStruct) GetSubType() PSType    { return p.subtype }
+func (p *ConnectionPacketStruct) SetSubType(pst PSType) { p.subtype = pst }
+func (p *ConnectionPacketStruct) GetValue() uint64      { return p.value }
+func (p *ConnectionPacketStruct) SetValue(v uint64)     { p.value = v }
+func (p *ConnectionPacketStruct) GetTime() time.Time    { return p.time }
+func (p *ConnectionPacketStruct) SetTime(t time.Time)   { p.time = t }

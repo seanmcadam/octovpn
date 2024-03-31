@@ -40,7 +40,7 @@ func TestPushPop(t *testing.T) {
 	if proto.GetSubType() != Count16SubType {
 		t.Errorf("Bad packet sub type")
 	}
-	if proto.Value() != uint64(val) {
+	if proto.GetValue() != uint64(val) {
 		t.Errorf("Bad count")
 	}
 
