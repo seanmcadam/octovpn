@@ -14,9 +14,10 @@ import (
 	"github.com/seanmcadam/bufferpool"
 	"github.com/seanmcadam/ctx"
 	"github.com/seanmcadam/loggy"
+	"github.com/seanmcadam/octovpn/common/layers"
 	"github.com/seanmcadam/octovpn/common/status"
+	"github.com/seanmcadam/octovpn/interfaces"
 	"github.com/seanmcadam/octovpn/interfaces/connections"
-	"github.com/seanmcadam/octovpn/interfaces/layers"
 	"github.com/seanmcadam/octovpn/internal/network"
 )
 
@@ -27,7 +28,7 @@ import (
 type Connmgr struct {
 	serial       layers.LayerSerial
 	cx           *ctx.Ctx
-	connectionch chan layers.LayerInterface
+	connectionch chan interfaces.LayerInterface
 	connections  *connections.Connections
 	sendch       chan *bufferpool.Buffer
 	recvch       chan *bufferpool.Buffer
@@ -151,9 +152,9 @@ func (cm *Connmgr) goRecv() {
 	case <-cm.cx.DoneChan():
 		return
 	case b := <-connrecv:
-	//
-	// Intercept RecvCh Here if needed
-	//
+		//
+		// Intercept RecvCh Here if needed
+		//
 		cm.recvch <- b
 	}
 }

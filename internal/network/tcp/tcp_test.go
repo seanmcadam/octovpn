@@ -7,8 +7,10 @@ import (
 
 	"github.com/seanmcadam/ctx"
 	"github.com/seanmcadam/loggy"
+	"github.com/seanmcadam/octovpn/common/buffer"
+	"github.com/seanmcadam/octovpn/common/data"
+	"github.com/seanmcadam/octovpn/common/datatypes"
 	"github.com/seanmcadam/octovpn/interfaces/layers"
-	"github.com/seanmcadam/octovpn/interfaces/packet"
 	"github.com/seanmcadam/testlib/netlib"
 )
 
@@ -22,45 +24,43 @@ func TestCompile(t *testing.T) {}
 // Write and read data over the sockets
 func TestConnection(t *testing.T) {
 
-	pm1 := packet.NewBufSm()
-	pm2 := packet.NewBufSm()
-	pm3 := packet.New()
-	pm4 := packet.New()
-
-	pm1.PushRawEmpty([]byte("rawdata"))
-	pm2.PushRawEmpty([]byte("rawdata"))
-
 	server, srvconn, cliconn := MakeConnection(t)
 
-	srvconn.Send(pm1.Buf())
-	cliconn.Send(pm2.Buf())
+	_ = server
+	_ = srvconn
+	_ = cliconn
+
+}
+
+func TestUseConnection(t *testing.T) {
+
+	b1 := buffer.New()
+	b2 := buffer.New()
+
+	b1.Push(data.NewCount(datatypes.PD_Protocol, 1))
+	b2.Push(data.NewCount(datatypes.PD_Protocol, 2))
+
+	server, srvconn, cliconn := MakeConnection(t)
+	// srvconn.Send(b1)
+	cliconn.Send(b2)
 
 	clidata := <-cliconn.RecvCh()
 	if clidata == nil {
 		t.Errorf("Cli RecvCh return nil")
 		return
 	}
-	if clidata.Size() == 0 {
+	if clidata.GetDest() != datatypes.PD_Protocol {
 		t.Fatalf("clidata is empty")
 	}
-	pm3.SetBuffer(clidata)
 
 	srvdata := <-srvconn.RecvCh()
 	if srvdata == nil {
 		t.Errorf("Srv RecvCh return nil")
 		return
 	}
-	if clidata.Size() == 0 {
+	if srvdata.GetDest() != datatypes.PD_Protocol {
 		t.Fatalf("srvdata is empty")
 	}
-	pm4.SetBuffer(srvdata)
-
-	b1 := pm3.Pop()
-	b2 := pm4.Pop()
-
-	_ = b1
-	_ = b2
-
 	server.Close()
 }
 
@@ -68,11 +68,11 @@ func Test10SecPacketSend(t *testing.T) {
 
 	establishTimeout = time.Minute
 
-	pm1 := packet.NewBufSm()
-	pm2 := packet.NewBufSm()
+	b1 := buffer.New()
+	b2 := buffer.New()
 
-	pm1.PushRawEmpty([]byte("rawdata"))
-	pm2.PushRawEmpty([]byte("rawdata"))
+	b1.Push(data.NewCount(datatypes.PD_Protocol, 1))
+	b2.Push(data.NewCount(datatypes.PD_Protocol, 2))
 
 	server, srvconn, cliconn := MakeConnection(t)
 
@@ -93,8 +93,8 @@ func Test10SecPacketSend(t *testing.T) {
 				break
 			default:
 			}
-			srvconn.Send(pm1.Buf().Copy())
-			cliconn.Send(pm2.Buf().Copy())
+			srvconn.Send(b1.Clone())
+			cliconn.Send(b2.Clone())
 			time.Sleep(time.Millisecond * 1)
 		}
 	}()
@@ -108,7 +108,7 @@ FORREAD:
 				return
 			}
 			loggy.Debug("Select Cli")
-			_ = clidata.Data()
+			_ = clidata
 			clidata.ReturnToPool()
 		case srvdata := <-srvconn.RecvCh():
 			if srvdata == nil {
@@ -116,7 +116,7 @@ FORREAD:
 				return
 			}
 			loggy.Debug("Select Srv")
-			_ = srvdata.Data()
+			_ = srvdata
 			srvdata.ReturnToPool()
 		case <-recvdone:
 			break FORREAD
@@ -148,6 +148,5 @@ func MakeConnection(t *testing.T) (server *TCPServer, srvcomm layers.LayerInterf
 	srvcomm = <-srvch
 	clicomm = <-clich
 
-	//server.Close()
 	return
 }

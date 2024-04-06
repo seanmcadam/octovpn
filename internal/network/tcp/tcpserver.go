@@ -2,11 +2,11 @@ package tcp
 
 import (
 	"net"
-	"time"
 
 	"github.com/seanmcadam/ctx"
 	"github.com/seanmcadam/loggy"
-	"github.com/seanmcadam/octovpn/interfaces/layers"
+	"github.com/seanmcadam/octovpn/interfaces"
+	"github.com/seanmcadam/octovpn/internal/network/connection"
 )
 
 type TCPServer struct {
@@ -14,17 +14,19 @@ type TCPServer struct {
 	listener *net.TCPListener
 }
 
-func Server(cx *ctx.Ctx, addr net.Addr) (ch chan layers.LayerInterface, server *TCPServer, err error) {
+func Server(cx *ctx.Ctx, addr net.Addr) (ch chan interfaces.LayerInterface, server *TCPServer, err error) {
 
 	server = &TCPServer{
 		cx: cx,
 	}
 
-	ch = make(chan layers.LayerInterface, 1)
+	ch = make(chan interfaces.LayerInterface, 1)
 	laddr, err := net.ResolveTCPAddr(addr.Network(), addr.String())
+	if err != nil {
+		return nil, nil, err
+	}
 
 	go func(cx *ctx.Ctx) {
-
 		server.listener, err = net.ListenTCP(addr.Network(), laddr)
 		if err != nil {
 			loggy.FatalfStack("Error net.ListenTCP(%s) Err:%s", addr.String(), err)
@@ -47,20 +49,16 @@ func Server(cx *ctx.Ctx, addr net.Addr) (ch chan layers.LayerInterface, server *
 
 			var conn net.Conn
 			conn, err = server.listener.Accept()
+			if err != nil {
+				loggy.Errorf("TCP Accpet() Error:%s", err)
+				return
 
-			if err == nil {
-				select {
-				case <-cx.DoneChan():
-					return
-				case ch <- connection(cx.WithCancel(), conn):
-				case <-time.After(time.Second):
-					loggy.FatalfStack("Server Accept(%s) Timeout ch %s", addr.String(), conn.RemoteAddr().String())
-					continue
-				}
-				loggy.Debugf("Server Accept(%s) %s", addr.String(), conn.RemoteAddr().String())
-			} else {
-				loggy.Debugf("Error Server Accept(%s) Err:%s", addr.String(), err)
 			}
+
+			clientcx := cx.WithCancel()
+			go func(cx *ctx.Ctx, conn net.Conn) {
+				ch <- connection.New(clientcx, conn, conn.Write, conn.Read)
+			}(clientcx, conn)
 		}
 	}(cx)
 

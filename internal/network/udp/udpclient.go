@@ -4,16 +4,15 @@ import (
 	"net"
 	"time"
 
-	"github.com/seanmcadam/bufferpool"
 	"github.com/seanmcadam/ctx"
 	"github.com/seanmcadam/loggy"
 	"github.com/seanmcadam/octovpn/common/status"
-	"github.com/seanmcadam/octovpn/interfaces/layers"
+	"github.com/seanmcadam/octovpn/interfaces"
 )
 
 type UDPClientStruct struct {
 	cx     *ctx.Ctx
-	ch     chan layers.LayerInterface
+	ch     chan interfaces.LayerInterface
 	conn   *net.UDPConn
 	raddr  *net.UDPAddr
 	status *status.StatusStruct
@@ -22,9 +21,9 @@ type UDPClientStruct struct {
 // Client()
 // Will connect to a target host:port
 // If the connection closes it will reconnect
-func Client(cx *ctx.Ctx, raddr *net.UDPAddr) (ch chan layers.LayerInterface, err error) {
+func Client(cx *ctx.Ctx, raddr *net.UDPAddr) (ch chan interfaces.LayerInterface, err error) {
 
-	ch = make(chan layers.LayerInterface, 1)
+	ch = make(chan interfaces.LayerInterface, 1)
 	client := &UDPClientStruct{
 		cx:     cx,
 		ch:     ch,
@@ -41,8 +40,6 @@ func Client(cx *ctx.Ctx, raddr *net.UDPAddr) (ch chan layers.LayerInterface, err
 // Create the connection()
 // Loop on receive
 func (uc *UDPClientStruct) goRecv() {
-
-	pool := bufferpool.New()
 
 	var raddrstr = uc.raddr.AddrPort().String()
 
@@ -67,7 +64,7 @@ func (uc *UDPClientStruct) goRecv() {
 		loggy.Debugf("Dialed() %s", raddrstr)
 
 		connection := NewConnection(uc.cx.WithCancel(), uc.conn, uc.raddr)
-		uc.ch <- layers.LayerInterface(connection)
+		uc.ch <- interfaces.LayerInterface(connection)
 
 		for !uc.cx.Done() {
 			n, err := uc.conn.Read(buffer)

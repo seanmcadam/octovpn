@@ -3,50 +3,41 @@ package udp
 import (
 	"errors"
 	"fmt"
+	"io"
 	"net"
 	"net/netip"
+	"time"
 
-	"github.com/seanmcadam/bufferpool"
-	"github.com/seanmcadam/counter"
 	"github.com/seanmcadam/ctx"
 	"github.com/seanmcadam/loggy"
-	"github.com/seanmcadam/octovpn/common/status"
+	"github.com/seanmcadam/octovpn/common/buffer"
+	"github.com/seanmcadam/octovpn/common/datatypes"
 	"github.com/seanmcadam/octovpn/interfaces/layers"
+	"github.com/seanmcadam/octovpn/internal/ping"
+	"github.com/seanmcadam/octovpn/internal/status"
+	"github.com/seanmcadam/octovpn/internal/tracker"
 )
 
 type UDPConnection struct {
-	serial  layers.LayerSerial
-	id      string
-	cx      *ctx.Ctx
-	counter counter.Counter
-	recvch  chan *bufferpool.Buffer
-	sendch  chan *bufferpool.Buffer
-	status  *status.StatusStruct
-	//
-	conn *net.UDPConn
-	//
+	layers.LayerStruct
+	id       string
+	conn     *net.UDPConn
 	raddr    *net.UDPAddr
 	AddrPort netip.AddrPort
-}
-
-var pool bufferpool.Pool
-
-func init() {
-	pool = *bufferpool.New()
+	ping     *ping.PingStruct
+	status   *status.StatusStruct
+	tracker  *tracker.TrackerStruct
 }
 
 func NewConnection(cx *ctx.Ctx, conn *net.UDPConn, udpport *net.UDPAddr) (uc *UDPConnection) {
 
 	uc = &UDPConnection{
-		serial:   layers.NewSerial(),
-		cx:       cx,
-		counter:  counter.NewCounter32(cx),
 		conn:     conn,
 		raddr:    udpport,
 		AddrPort: udpport.AddrPort(),
-		recvch:   make(chan *bufferpool.Buffer, 5),
-		sendch:   make(chan *bufferpool.Buffer, 5),
-		status:   status.New(cx),
+		ping:     ping.New(cx, time.Millisecond*300, time.Millisecond*300).(*ping.PingStruct),
+		status:   status.New(cx).(*status.StatusStruct),
+		tracker:  tracker.New(cx, 3, time.Millisecond*200).(*tracker.TrackerStruct),
 	}
 
 	var connType string = "Server"
@@ -54,176 +45,165 @@ func NewConnection(cx *ctx.Ctx, conn *net.UDPConn, udpport *net.UDPAddr) (uc *UD
 		connType = "Client"
 	}
 
-	uc.id = fmt.Sprintf("[%s[%d]%s:%s->%s]", connType, uc.serial, uc.conn.LocalAddr().Network(), uc.conn.LocalAddr().String(), uc.raddr.String())
+	uc.id = fmt.Sprintf("[%s[%d]%s:%s->%s]", connType, uc.Serial, uc.conn.LocalAddr().Network(), uc.conn.LocalAddr().String(), uc.raddr.String())
 
 	loggy.Debugf("%s: connection()", uc.id)
 
-	go uc.goSend()
-	// go uc.goRecv()
+	go uc.goRun()
+	go uc.goRecv()
 
 	return uc
 }
 
-func (uc *UDPConnection) goSend() {
-	if uc == nil {
-		loggy.Panicf("nil method pointer")
-	}
-
-	var n int
-	var err error
-
-	defer func() {
-		loggy.Debugf("%s: Defer()", uc.id)
-		uc.cx.Cancel()
-		close(uc.sendch)
-	}()
-
+func (uc *UDPConnection) goRun() {
 	for {
-		loggy.Debugf("%s: mainloop", uc.id)
-
 		select {
-		case <-uc.cx.DoneChan():
-			loggy.Debugf("%s: DoneChan()", uc.id)
+		case <-uc.Cx.DoneChan():
 			return
-		case buf := <-uc.sendch:
-			if buf == nil {
-				loggy.Debugf("%s: sendch closed", uc.id)
-				return
-			}
-
-			loggy.Debugf("%s: Send() Buf:%d", uc.id, buf.Serial())
-
-			if uc.conn.RemoteAddr() == nil {
-				n, err = uc.conn.WriteToUDP(buf.Data(), uc.raddr)
-				if err != nil {
-					loggy.FatalfStack("%s: WriteToUDP() Error:%s", uc.id, err)
-				}
-				loggy.Debugf("%s: WriteToUDP() Buf:%d", uc.id, buf.Serial())
-			} else {
-				n, err = uc.conn.Write(buf.Data())
-				if err != nil {
-					loggy.FatalfStack("%s: Write() Error:%s", uc.id, err)
-				}
-				loggy.Debugf("%s: Write() Buf:%d", uc.id, buf.Serial())
-			}
-			if n != buf.Size() {
-				loggy.FatalfStack("%s: WriteToUDP() Size Error:%d/%d", uc.id, n, buf.Size())
-			}
-
-			if buf.Used() == false {
-				loggy.ErrorfStack("%s: Buf Used = false", uc.id)
-			}
-
-			buf.ReturnToPool()
+		case b := <-uc.Sendch:
+			// Handle Parent Input
+			uc.sendhandle(b)
+		case b := <-uc.ping.RecvCh():
+			uc.send(b)
+		case b := <-uc.tracker.RecvCh():
+			uc.send(b)
+		case b := <-uc.status.RecvCh():
+			uc.send(b)
 		}
 	}
 }
 
+func (uc *UDPConnection) sendhandle(b *buffer.Buffer) {
+	if uc == nil {
+		loggy.Panicf("nil method pointer")
+	}
+
+	// Pop data from stack until empty or sent to parent
+	for size := b.Len(); size < 0; size = b.Len() {
+		pdest := b.GetDest()
+		switch pdest {
+		case datatypes.PD_Local:
+			// Pop status, ping, tracker
+			name := b.GetPName()
+			switch name {
+			case datatypes.PN_Ping:
+				b.SetDest(datatypes.PD_Protocol)
+				uc.send(b)
+			case datatypes.PN_Status:
+				uc.status.Send(b)
+			case datatypes.PN_Recv:
+				uc.status.Send(b)
+			default:
+				loggy.FatalfStack("")
+			}
+		case datatypes.PD_Protocol:
+			// Pop Recv, Pong
+			name := b.GetPName()
+			switch name {
+			case datatypes.PN_Ping:
+				fallthrough
+			case datatypes.PN_Pong:
+				uc.ping.Send(b)
+			case datatypes.PN_Recv:
+				uc.tracker.Send(b)
+			case datatypes.PN_Status:
+				uc.status.Send(b)
+			default:
+				uc.SendToParent(b)
+				return
+			}
+		case datatypes.PD_Parent:
+			uc.SendToParent(b)
+		default:
+			loggy.FatalStack("")
+		}
+	}
+}
+
+func (uc *UDPConnection) send(b *buffer.Buffer) {
+	if uc == nil {
+		loggy.Panicf("nil method pointer")
+	}
+
+	if b.Len() == 0 {
+		loggy.FatalStack("")
+	}
+
+	var resend = false
+	var count *data.DataCountStruct
+
+	if b.GetDest() == datatypes.PD_Protocol && b.GetPName() == datatypes.PN_Count {
+		resend = true
+	} else {
+		count = data.NewCount(datatypes.PD_Protocol, uc.GetCount())
+		b.Push(count)
+	}
+
+	var n int
+	if uc.conn.RemoteAddr() == nil {
+		n, err = uc.conn.WriteToUDP(buf.Data(), uc.raddr)
+	} else {
+		n, err = uc.conn.Write(buf.Data())
+	}
+
+	if err != nil {
+		loggy.Debugf("%s:goSend() ERROR Send() Write %s", uc.id, err)
+		b.ReturnToPool()
+		return
+	}
+	if n != b.Len() {
+		loggy.Debugf("%s:goSend() ERROR Send() Size mismatch %s", uc.id, b.Len(), n)
+		b.ReturnToPool()
+		return
+	}
+
+	if !resend {
+		uc.tracker.Send(b)
+	}
+}
+
+// --
+//
+// --
 func (uc *UDPConnection) goRecv() {
 	if uc == nil {
 		loggy.Panicf("nil method pointer")
 	}
 
-	defer func() {
-		loggy.Debugf("%s: Defer()", uc.id)
-		uc.cx.Cancel()
-	}()
-
+INNERLOOP:
 	for {
-		loggy.Debugf("%s: for loop", uc.id)
-		var buf *bufferpool.Buffer = nil
-		select {
-		case buf = <-uc.recvch:
-		case <-uc.cx.DoneChan():
-			loggy.Debugf("%s: DoneCh()", uc.id)
+		loggy.Debugf("%s:goRecv mainloop", uc.id)
+		//
+		// Load the receive buffer
+		//
+		buf := buffer.Pool.Get()
+		b := make([]byte, 2048)
+		n, err := uc.conn.Read(b)
+
+		if err != nil {
+			if err == io.EOF || isNetClosingError(err) {
+				loggy.Debugf("%s:goRecv Read Close Error %s", uc.id, err)
+			} else {
+				loggy.FatalfStack("%s:Read() Error:%s", uc.id, err)
+			}
+			loggy.Debugf("%s:goRecv Read Error %s", uc.id, err)
 			return
 		}
 
-		if buf == nil {
-			loggy.Debugf("%s: NIL Buf", uc.id)
+		if n == 0 {
+			loggy.Debugf("%s:goRecv() Read Zero", uc.id)
+			continue INNERLOOP
 		}
 
-		select {
-		case uc.recvch <- buf:
-		case <-uc.cx.DoneChan():
-			loggy.Debugf("%s: DoneCh()", uc.id)
-			return
+		loggy.Debugf("%s:goRecv Read Size=%d", uc.id, n)
+		m, err := buf.Write(b[:n])
+		if err != nil {
+			loggy.FatalStack("")
+		}
+		if n != m {
+			loggy.FatalStack("")
 		}
 	}
-
-}
-
-func (uc *UDPConnection) PushRecv(b *bufferpool.Buffer) {
-	if uc == nil {
-		loggy.Panicf("nil method pointer")
-	}
-	if b == nil {
-		loggy.Panicf("nil data pointer")
-	}
-
-	// loggy.Debugf("%s: Buf[%d] %v", uc.id, b.Serial(), b)
-	select {
-	case uc.recvch <- b:
-	case <-uc.cx.DoneChan():
-		loggy.Debugf("%s: DoneChan()", uc.id)
-		b.ReturnToPool()
-	default:
-		loggy.Errorf("%s: Dropped Buf[%d]", uc.id, b.Serial())
-		b.ReturnToPool()
-	}
-}
-
-func (uc *UDPConnection) Send(b *bufferpool.Buffer) {
-	if uc == nil {
-		loggy.Panicf("nil method pointer")
-	}
-	if b == nil {
-		loggy.Panicf("nil data pointer")
-	}
-
-	loggy.Debugf("%s: Buf[%d]", uc.id, b.Serial())
-	select {
-
-	case <-uc.cx.DoneChan():
-		loggy.Debugf("%s: DoneChan()", uc.id)
-		return
-	default:
-	}
-
-	select {
-	case <-uc.cx.DoneChan():
-		loggy.Debugf("%s: DoneCh", uc.id)
-		return
-	case uc.sendch <- b:
-	default:
-		loggy.Debugf("%s: Failed to send to sendch", uc.id)
-		b.ReturnToPool()
-	}
-
-}
-
-func (uc *UDPConnection) Close() {
-	uc.cx.Cancel()
-}
-
-func (uc *UDPConnection) Reset() {
-	uc.cx.Cancel()
-}
-
-func (uc *UDPConnection) Serial() layers.LayerSerial {
-	return uc.serial
-}
-
-func (uc *UDPConnection) RecvCh() (ch chan *bufferpool.Buffer) {
-	return uc.recvch
-}
-
-func (uc *UDPConnection) Status() (status status.Status) {
-	return uc.status.Get()
-}
-
-func (uc *UDPConnection) StatusCh() (statusch chan *status.Status) {
-	return uc.status.GetCh()
 }
 
 func isNetClosingError(err error) bool {

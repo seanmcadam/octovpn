@@ -1,0 +1,99 @@
+package data
+
+import (
+	"github.com/seanmcadam/loggy"
+	"github.com/seanmcadam/octovpn/common/dataconv"
+	"github.com/seanmcadam/octovpn/common/datatypes"
+)
+
+type DataCountStruct struct {
+	Pdest datatypes.PDest
+	Ptype datatypes.PType
+	Count uint64
+}
+
+func (d *Data) CountPop() (dsc *DataCountStruct) {
+	dsc = &DataCountStruct{
+		Pdest: datatypes.PDest(d.TrimLastBytes(1)[0]),
+		Ptype: datatypes.PType(d.TrimLastBytes(1)[0]),
+	}
+	plen := datatypes.PLen(dsc.Ptype & 0x0F)
+	switch plen {
+	case datatypes.PL_8:
+		dsc.Count = uint64(dataconv.BytesToUint8BigEndian(d.TrimLastBytes(1)))
+	case datatypes.PL_16:
+		dsc.Count = uint64(dataconv.BytesToUint16BigEndian(d.TrimLastBytes(2)))
+	case datatypes.PL_32:
+		dsc.Count = uint64(dataconv.BytesToUint32BigEndian(d.TrimLastBytes(4)))
+	case datatypes.PL_64:
+		dsc.Count = uint64(dataconv.BytesToUint64BigEndian(d.TrimLastBytes(8)))
+	default:
+		loggy.FatalfStack("%s", dsc.Ptype)
+	}
+	return dsc
+}
+
+func (d *Data) CountPopCopy() (dsc *DataCountStruct) {
+	dsc = &DataCountStruct{
+		Pdest: datatypes.PDest(d.PeekLastBytes(1)[0]),
+		Ptype: datatypes.PType(d.PeekLastBytes(2)[0]),
+	}
+	plen := datatypes.PLen(dsc.Ptype & 0x0F)
+	switch plen {
+	case datatypes.PL_8:
+		dsc.Count = uint64(dataconv.BytesToUint8BigEndian(d.PeekLastBytes(3)))
+	case datatypes.PL_16:
+		dsc.Count = uint64(dataconv.BytesToUint16BigEndian(d.PeekLastBytes(4)))
+	case datatypes.PL_32:
+		dsc.Count = uint64(dataconv.BytesToUint32BigEndian(d.PeekLastBytes(6)))
+	case datatypes.PL_64:
+		dsc.Count = uint64(dataconv.BytesToUint64BigEndian(d.PeekLastBytes(10)))
+	default:
+		loggy.FatalfStack("%s", dsc.Ptype)
+	}
+	return dsc
+}
+
+func NewCount(pdest datatypes.PDest, count uint64) (dsc *DataCountStruct) {
+	dsc = &DataCountStruct{
+		Pdest: pdest,
+		Count: count,
+	}
+	if count < 0x0100 {
+		dsc.Ptype = datatypes.PT_Count8
+	} else if count < 0x00010000 {
+		dsc.Ptype = datatypes.PT_Count16
+	} else if count < 0x0000000100000000 {
+		dsc.Ptype = datatypes.PT_Count32
+	} else {
+		dsc.Ptype = datatypes.PT_Count64
+	}
+
+	return dsc
+}
+
+func (c DataCountStruct) GetDest() datatypes.PDest  { return c.Pdest }
+func (c DataCountStruct) GetPType() datatypes.PType { return c.Ptype }
+func (c DataCountStruct) GetCount() uint64          { return c.Count }
+func (c DataCountStruct) ToByte() []byte {
+	var b []byte
+
+	plen := datatypes.PLen(c.Ptype & 0x0F)
+	switch plen {
+	case datatypes.PL_8:
+		b = append(b, dataconv.Uint8BigEndianToBytes(uint8(c.Count))...)
+	case datatypes.PL_16:
+		b = append(b, dataconv.Uint16BigEndianToBytes(uint16(c.Count))...)
+	case datatypes.PL_32:
+		b = append(b, dataconv.Uint32BigEndianToBytes(uint32(c.Count))...)
+	case datatypes.PL_64:
+		b = append(b, dataconv.Uint64BigEndianToBytes(uint64(c.Count))...)
+	default:
+		loggy.FatalfStack("%s", c.Ptype)
+	}
+
+	b = append(b, byte(c.Ptype))
+	b = append(b, byte(c.Pdest))
+
+	return b
+}

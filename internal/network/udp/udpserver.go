@@ -9,12 +9,12 @@ import (
 	"github.com/seanmcadam/bufferpool"
 	"github.com/seanmcadam/ctx"
 	"github.com/seanmcadam/loggy"
-	"github.com/seanmcadam/octovpn/interfaces/layers"
+	"github.com/seanmcadam/octovpn/interfaces"
 )
 
 type UDPServerStruct struct {
 	cx            *ctx.Ctx
-	ch            chan layers.LayerInterface
+	ch            chan interfaces.LayerInterface
 	laddr         *net.UDPAddr
 	conn          *net.UDPConn
 	connections   map[netip.AddrPort]*UDPConnection
@@ -29,7 +29,7 @@ type UDPServerStruct struct {
 //
 //
 
-func Server(cx *ctx.Ctx, laddr *net.UDPAddr) (ch chan layers.LayerInterface, server *UDPServerStruct, err error) {
+func Server(cx *ctx.Ctx, laddr *net.UDPAddr) (ch chan interfaces.LayerInterface, server *UDPServerStruct, err error) {
 
 	laddr, err = net.ResolveUDPAddr(laddr.Network(), laddr.String())
 	if err != nil {
@@ -44,7 +44,7 @@ func Server(cx *ctx.Ctx, laddr *net.UDPAddr) (ch chan layers.LayerInterface, ser
 
 	loggy.Debugf("Listening %s", laddr)
 
-	ch = make(chan layers.LayerInterface, 1)
+	ch = make(chan interfaces.LayerInterface, 1)
 	server = &UDPServerStruct{
 		cx:          cx,
 		ch:          ch,
@@ -83,7 +83,7 @@ func (u *UDPServerStruct) goRecv() {
 
 		if !ok {
 			u.addConnection(clientAddr)
-			u.ch <- layers.LayerInterface(u.connections[addrPort])
+			u.ch <- interfaces.LayerInterface(u.connections[addrPort])
 		}
 
 		u.connectionsmx.RLock()

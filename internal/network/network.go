@@ -15,7 +15,7 @@ import (
 	"github.com/seanmcadam/octovpn/internal/network/udp"
 )
 
-func Client(cx *ctx.Ctx, addr net.Addr) (chan layers.LayerInterface, error) {
+func Client(cx *ctx.Ctx, addr net.Addr) (chan interfaces.LayerInterface, error) {
 	switch addr.Network() {
 	case "tcp":
 		fallthrough
@@ -40,7 +40,7 @@ func Client(cx *ctx.Ctx, addr net.Addr) (chan layers.LayerInterface, error) {
 	return nil, nil
 }
 
-func Server(cx *ctx.Ctx, addr net.Addr) (ch chan layers.LayerInterface, err error) {
+func Server(cx *ctx.Ctx, addr net.Addr) (ch chan interfaces.LayerInterface, err error) {
 	switch addr.Network() {
 	case "tcp":
 		fallthrough
