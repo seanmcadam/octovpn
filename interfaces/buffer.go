@@ -7,15 +7,15 @@ import (
 type BufferInterface interface {
 	Bytes() []byte
 	Len() int
-	Clone() BufferInterface
 	GetDest() datatypes.PDest
 	SetDest(datatypes.PDest)
-	GetPName() datatypes.PName
+	GetName() datatypes.PName
+	SetName(datatypes.PName)
 	GetType() datatypes.PType
 	PopCopy() DataInterface
 	Pop() DataInterface
 	Push(DataInterface)
+	Truncate()
 	Write(buf []byte) (int, error)
-	ReturnToPool()
 	String() string
 }

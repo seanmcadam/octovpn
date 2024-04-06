@@ -18,6 +18,7 @@ const (
 	PD_Router     PDest = 0x08
 	PD_Transport  PDest = 0x80
 	PD_Parent     PDest = 0xF0
+	PD_Any        PDest = 0x0F
 	PD_Error      PDest = 0xFF
 )
 
@@ -30,9 +31,10 @@ const (
 )
 
 const (
-	PS_Down PStatus = 0x00
-	PS_Up   PStatus = 0x01
-	PS_Loss PStatus = 0x02
+	PS_Down    PStatus = 0x00
+	PS_Up      PStatus = 0x01
+	PS_Loss    PStatus = 0x02
+	PS_Latency PStatus = 0x03
 )
 
 const (
@@ -68,38 +70,39 @@ const (
 	PN_Error     PName = 0xF0 // no lower nibble
 )
 const (
-	PT_Count8     = PType(PN_Count) | PType(PL_8)
-	PT_Count16    = PType(PN_Count) | PType(PL_16)
-	PT_Count32    = PType(PN_Count) | PType(PL_32)
-	PT_Count64    = PType(PN_Count) | PType(PL_64)
-	PT_Recv8      = PType(PN_Recv) | PType(PL_8)
-	PT_Recv16     = PType(PN_Recv) | PType(PL_16)
-	PT_Recv32     = PType(PN_Recv) | PType(PL_32)
-	PT_Recv64     = PType(PN_Recv) | PType(PL_64)
-	PT_Ping8      = PType(PN_Ping) | PType(PL_8)
-	PT_Ping16     = PType(PN_Ping) | PType(PL_16)
-	PT_Ping32     = PType(PN_Ping) | PType(PL_32)
-	PT_Ping64     = PType(PN_Ping) | PType(PL_64)
-	PT_Pong8      = PType(PN_Pong) | PType(PL_8)
-	PT_Pong16     = PType(PN_Pong) | PType(PL_16)
-	PT_Pong32     = PType(PN_Pong) | PType(PL_32)
-	PT_Pong64     = PType(PN_Pong) | PType(PL_64)
-	PT_StatusDown = PType(PN_Status) | PType(PS_Down)
-	PT_StatusUp   = PType(PN_Status) | PType(PS_Up)
-	PT_StatusLoss = PType(PN_Status) | PType(PS_Loss)
-	PT_Chal       = PType(PN_Challenge) | PType(PC_Chal)
-	PT_Auth       = PType(PN_Challenge) | PType(PC_Auth)
-	PT_AuthAck    = PType(PN_Challenge) | PType(PC_Ack)
-	PT_AuthNak    = PType(PN_Challenge) | PType(PC_Nak)
-	PT_Site       = PType(PN_Site)
-	PT_Route      = PType(PN_Router)
-	PT_Ether      = PType(PN_Transport) | PType(PE_Ether)
-	PT_IP4        = PType(PN_Transport) | PType(PE_IP4)
-	PT_IP6        = PType(PN_Transport) | PType(PE_IP6)
-	PT_Arp        = PType(PN_Transport) | PType(PE_Arp)
-	PT_Encrypted  = PType(PN_Encrypted)
-	PT_Raw        = PType(PN_Raw)
-	PT_Error      = PType(PN_Error)
+	PT_Count8        = PType(PN_Count) | PType(PL_8)
+	PT_Count16       = PType(PN_Count) | PType(PL_16)
+	PT_Count32       = PType(PN_Count) | PType(PL_32)
+	PT_Count64       = PType(PN_Count) | PType(PL_64)
+	PT_Recv8         = PType(PN_Recv) | PType(PL_8)
+	PT_Recv16        = PType(PN_Recv) | PType(PL_16)
+	PT_Recv32        = PType(PN_Recv) | PType(PL_32)
+	PT_Recv64        = PType(PN_Recv) | PType(PL_64)
+	PT_Ping8         = PType(PN_Ping) | PType(PL_8)
+	PT_Ping16        = PType(PN_Ping) | PType(PL_16)
+	PT_Ping32        = PType(PN_Ping) | PType(PL_32)
+	PT_Ping64        = PType(PN_Ping) | PType(PL_64)
+	PT_Pong8         = PType(PN_Pong) | PType(PL_8)
+	PT_Pong16        = PType(PN_Pong) | PType(PL_16)
+	PT_Pong32        = PType(PN_Pong) | PType(PL_32)
+	PT_Pong64        = PType(PN_Pong) | PType(PL_64)
+	PT_StatusDown    = PType(PN_Status) | PType(PS_Down)
+	PT_StatusUp      = PType(PN_Status) | PType(PS_Up)
+	PT_StatusLoss    = PType(PN_Status) | PType(PS_Loss)
+	PT_StatusLatency = PType(PN_Status) | PType(PS_Latency)
+	PT_Chal          = PType(PN_Challenge) | PType(PC_Chal)
+	PT_Auth          = PType(PN_Challenge) | PType(PC_Auth)
+	PT_AuthAck       = PType(PN_Challenge) | PType(PC_Ack)
+	PT_AuthNak       = PType(PN_Challenge) | PType(PC_Nak)
+	PT_Site          = PType(PN_Site)
+	PT_Route         = PType(PN_Router)
+	PT_Ether         = PType(PN_Transport) | PType(PE_Ether)
+	PT_IP4           = PType(PN_Transport) | PType(PE_IP4)
+	PT_IP6           = PType(PN_Transport) | PType(PE_IP6)
+	PT_Arp           = PType(PN_Transport) | PType(PE_Arp)
+	PT_Encrypted     = PType(PN_Encrypted)
+	PT_Raw           = PType(PN_Raw)
+	PT_Error         = PType(PN_Error)
 )
 
 func (pt PType) usn() PType {
@@ -267,6 +270,8 @@ func (s PStatus) String() string {
 		return "Up"
 	case PS_Loss:
 		return "Loss"
+	case PS_Latency:
+		return "Latency"
 	default:
 		loggy.FatalStack("PS")
 	}

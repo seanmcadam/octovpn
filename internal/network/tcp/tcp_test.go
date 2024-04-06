@@ -7,10 +7,10 @@ import (
 
 	"github.com/seanmcadam/ctx"
 	"github.com/seanmcadam/loggy"
-	"github.com/seanmcadam/octovpn/common/buffer"
+	"github.com/seanmcadam/octovpn/common/bufpool"
 	"github.com/seanmcadam/octovpn/common/data"
 	"github.com/seanmcadam/octovpn/common/datatypes"
-	"github.com/seanmcadam/octovpn/interfaces/layers"
+	"github.com/seanmcadam/octovpn/interfaces"
 	"github.com/seanmcadam/testlib/netlib"
 )
 
@@ -34,8 +34,8 @@ func TestConnection(t *testing.T) {
 
 func TestUseConnection(t *testing.T) {
 
-	b1 := buffer.New()
-	b2 := buffer.New()
+	b1 := bufpool.Pool.Get()
+	b2 := bufpool.Pool.Get()
 
 	b1.Push(data.NewCount(datatypes.PD_Protocol, 1))
 	b2.Push(data.NewCount(datatypes.PD_Protocol, 2))
@@ -68,8 +68,8 @@ func Test10SecPacketSend(t *testing.T) {
 
 	establishTimeout = time.Minute
 
-	b1 := buffer.New()
-	b2 := buffer.New()
+	b1 := bufpool.Pool.Get()
+	b2 := bufpool.Pool.Get()
 
 	b1.Push(data.NewCount(datatypes.PD_Protocol, 1))
 	b2.Push(data.NewCount(datatypes.PD_Protocol, 2))
@@ -93,8 +93,8 @@ func Test10SecPacketSend(t *testing.T) {
 				break
 			default:
 			}
-			srvconn.Send(b1.Clone())
-			cliconn.Send(b2.Clone())
+			srvconn.Send(bufpool.Pool.Clone(b1))
+			cliconn.Send(bufpool.Pool.Clone(b2))
 			time.Sleep(time.Millisecond * 1)
 		}
 	}()
@@ -109,7 +109,7 @@ FORREAD:
 			}
 			loggy.Debug("Select Cli")
 			_ = clidata
-			clidata.ReturnToPool()
+			bufpool.Pool.Return(clidata)
 		case srvdata := <-srvconn.RecvCh():
 			if srvdata == nil {
 				t.Errorf("Srv RecvCh return nil")
@@ -117,7 +117,7 @@ FORREAD:
 			}
 			loggy.Debug("Select Srv")
 			_ = srvdata
-			srvdata.ReturnToPool()
+			bufpool.Pool.Return(srvdata)
 		case <-recvdone:
 			break FORREAD
 		}
@@ -126,7 +126,7 @@ FORREAD:
 	server.Close()
 }
 
-func MakeConnection(t *testing.T) (server *TCPServer, srvcomm layers.LayerInterface, clicomm layers.LayerInterface) {
+func MakeConnection(t *testing.T) (server *TCPServer, srvcomm interfaces.LayerInterface, clicomm interfaces.LayerInterface) {
 
 	cx := ctx.New()
 	ip := net.IPv4(127, 0, 0, 1)

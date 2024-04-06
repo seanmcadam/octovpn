@@ -31,12 +31,6 @@ func New() (newb *Buffer) {
 func (b *Buffer) Bytes() []byte { return b.buffer.Bytes() }
 func (b *Buffer) Len() int      { return b.buffer.Len() }
 
-func (b *Buffer) Clone() (bclone *Buffer) {
-	bclone = Pool.Get()
-	bclone.Write(b.buffer.Bytes())
-	return bclone
-}
-
 func (b *Buffer) GetDest() datatypes.PDest {
 	return b.buffer.GetDest()
 }
@@ -45,8 +39,12 @@ func (b *Buffer) SetDest(d datatypes.PDest) {
 	b.buffer.SetDest(d)
 }
 
-func (b *Buffer) GetPName() datatypes.PName {
-	return b.buffer.GetPName()
+func (b *Buffer) GetName() datatypes.PName {
+	return b.buffer.GetName()
+}
+
+func (b *Buffer) SetName(n datatypes.PName) {
+	b.buffer.SetName(n)
 }
 
 func (b *Buffer) GetType() datatypes.PType {
@@ -63,14 +61,12 @@ func (b *Buffer) Pop() (di interfaces.DataInterface) {
 func (b *Buffer) Push(di interfaces.DataInterface) {
 	b.buffer.Write(di.ToByte())
 }
+func (b *Buffer) Truncate() {
+	b.buffer.Truncate(0)
+}
 
 func (b *Buffer) Write(buf []byte) (int, error) {
 	return b.buffer.Write(buf)
-}
-
-func (b *Buffer) ReturnToPool() {
-	b.buffer.Truncate(0)
-	Pool.Put(b)
 }
 
 func (b *Buffer) String() string {

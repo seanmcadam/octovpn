@@ -3,17 +3,23 @@ package layers
 import (
 	"github.com/seanmcadam/counter"
 	"github.com/seanmcadam/ctx"
-	"github.com/seanmcadam/octovpn/common/buffer"
+	"github.com/seanmcadam/loggy"
+	"github.com/seanmcadam/octovpn/common/bufpool"
+	"github.com/seanmcadam/octovpn/common/datatypes"
+	"github.com/seanmcadam/octovpn/interfaces"
 )
 
 type LayerSerial uint64
 
 type LayerStruct struct {
-	Cx     *ctx.Ctx
-	S      LayerSerial
-	C      counter.Counter
-	Sendch chan *buffer.Buffer
-	recvch chan *buffer.Buffer
+	Cx         *ctx.Ctx
+	S          LayerSerial
+	C          counter.Counter
+	sendch     chan interfaces.BufferInterface
+	recvch     chan interfaces.BufferInterface
+	parentch   chan interfaces.BufferInterface
+	sendmatrix *Matrix
+	recvmatrix *Matrix
 }
 
 var serial counter.Counter
@@ -26,53 +32,123 @@ func (l *LayerStruct) LayerInit(cx *ctx.Ctx) {
 	l.Cx = cx
 	l.S = LayerSerial(serial.Next().Uint())
 	l.C = counter.NewCounter64(cx)
-	l.Sendch = make(chan *buffer.Buffer, 5)
-	l.recvch = make(chan *buffer.Buffer, 5)
-	go l.goLayer()
+	l.sendch = make(chan interfaces.BufferInterface, 5)
+	l.recvch = make(chan interfaces.BufferInterface, 5)
+	l.sendmatrix = NewMatrix()
+	l.recvmatrix = NewMatrix()
+	l.sendmatrix.AddDefault(nodefault)
+	l.recvmatrix.AddDefault(nodefault)
+	// Move this
+	go l.GoRunLayer()
 }
 
-func (l *LayerStruct) GetCount() uint64 {
+func nodefault(b interfaces.BufferInterface) {
+	loggy.FatalfStack("No Default Defined, Buffer:%s", b)
+}
+
+func (l *LayerStruct) NextCount() uint64 {
 	return l.C.Next().Uint()
+}
+
+func (l *LayerStruct) AddSendDefault(f func(interfaces.BufferInterface)) {
+	if f == nil {
+		loggy.FatalfStack("Default Handler nil")
+	}
+	l.sendmatrix.AddDefault(f)
+}
+
+func (l *LayerStruct) AddRecvDefault(f func(interfaces.BufferInterface)) {
+	if f == nil {
+		loggy.FatalfStack("Default Handler nil")
+	}
+	l.recvmatrix.AddDefault(f)
+}
+
+func (l *LayerStruct) AddSendDestNameHandle(d datatypes.PDest, n datatypes.PName, f func(interfaces.BufferInterface)) {
+	if f == nil {
+		loggy.FatalfStack("Dest:%s Name:%s", d, n)
+	}
+	l.sendmatrix.AddDestNameHandle(d, n, f)
+}
+
+func (l *LayerStruct) AddSendDestHandle(d datatypes.PDest, f func(interfaces.BufferInterface)) {
+	if f == nil {
+		loggy.FatalfStack("Dest:%s", d)
+	}
+	l.sendmatrix.AddDestHandle(d, f)
+}
+
+func (l *LayerStruct) AddRecvDestNameHandle(d datatypes.PDest, n datatypes.PName, f func(interfaces.BufferInterface)) {
+	if f == nil {
+		loggy.FatalfStack("Dest:%s Name:%s", d, n)
+	}
+	l.recvmatrix.AddDestNameHandle(d, n, f)
+}
+
+func (l *LayerStruct) AddRecvDestHandle(d datatypes.PDest, f func(interfaces.BufferInterface)) {
+	if f == nil {
+		loggy.FatalfStack("Dest:%s", d)
+	}
+	l.recvmatrix.AddDestHandle(d, f)
 }
 
 func (l *LayerStruct) Serial() uint64 {
 	return uint64(l.S)
 }
 
-func (l *LayerStruct) RecvCh() chan *buffer.Buffer {
-	return l.recvch
+func (l *LayerStruct) RecvCh() chan interfaces.BufferInterface {
+	return l.parentch
 }
 
-func (l *LayerStruct) SendToParent(b *buffer.Buffer) {
+func (l *LayerStruct) SendToParent(b interfaces.BufferInterface) {
 	select {
 	case <-l.Cx.DoneChan():
-	case l.recvch <- b:
+	case l.parentch <- b:
 	default:
 		go func() {
 			select {
 			case <-l.Cx.DoneChan():
-				b.ReturnToPool()
-			case l.recvch <- b:
+				bufpool.Pool.Return(b)
+			case l.parentch <- b:
 			}
 		}()
 	}
 }
 
-func (l *LayerStruct) Send(b *buffer.Buffer) {
+func (l *LayerStruct) Recv(b interfaces.BufferInterface) {
 
 	if l.Cx.Done() {
-		b.ReturnToPool()
+		bufpool.Pool.Return(b)
 		return
 	}
 
 	select {
-	case l.Sendch <- b:
+	case l.recvch <- b:
 	default:
 		go func() {
 			select {
 			case <-l.Cx.DoneChan():
-				b.ReturnToPool()
-			case l.Sendch <- b:
+				bufpool.Pool.Return(b)
+			case l.recvch <- b:
+			}
+		}()
+	}
+}
+func (l *LayerStruct) Send(b interfaces.BufferInterface) {
+
+	if l.Cx.Done() {
+		bufpool.Pool.Return(b)
+		return
+	}
+
+	select {
+	case l.sendch <- b:
+	default:
+		go func() {
+			select {
+			case <-l.Cx.DoneChan():
+				bufpool.Pool.Return(b)
+			case l.sendch <- b:
 			}
 		}()
 	}
@@ -82,10 +158,17 @@ func (l *LayerStruct) Close() {
 	l.Cx.Cancel()
 }
 
-func (l *LayerStruct) goLayer() {
-	defer close(l.Sendch)
+func (l *LayerStruct) GoRunLayer() {
+	defer close(l.sendch)
 	defer close(l.recvch)
 
-	<-l.Cx.DoneChan()
+	select {
+	case <-l.Cx.DoneChan():
+		return
+	case b := <-l.sendch:
+		l.sendmatrix.HandleBuffer(b)
+	case b := <-l.recvch:
+		l.recvmatrix.HandleBuffer(b)
+	}
 
 }

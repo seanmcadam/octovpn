@@ -48,9 +48,39 @@ func (d *Data) SetDest(pdest datatypes.PDest) {
 	d.SetLastByte(1, byte(pdest))
 }
 
-func (d *Data) GetPName() datatypes.PName {
+func (d *Data) GetName() datatypes.PName {
 	ptype := datatypes.PType(d.PeekLastBytes(2)[0])
 	return datatypes.PName(ptype & 0xF0)
+}
+
+//
+// SetName sets the upper nibble of the PType
+//
+func (d *Data) SetName(pname datatypes.PName) {
+	ptype := datatypes.PType(d.PeekLastBytes(2)[0])
+
+	// Sanity check
+	switch pname {
+	case datatypes.PN_Auth:
+	case datatypes.PN_Challenge:
+	case datatypes.PN_Count:
+	case datatypes.PN_Empty:
+	case datatypes.PN_Encrypted:
+	case datatypes.PN_Error:
+	case datatypes.PN_Ping:
+	case datatypes.PN_Pong:
+	case datatypes.PN_Raw:
+	case datatypes.PN_Recv:
+	case datatypes.PN_Router:
+	case datatypes.PN_Site:
+	case datatypes.PN_Status:
+	case datatypes.PN_Transport:
+	default:
+		loggy.FatalfStack("Unknown PName:%x", pname)
+	}
+
+	new := datatypes.PType(pname) & datatypes.PType(ptype&0x0F)
+	d.SetLastByte(1, byte(new))
 }
 
 func (d *Data) GetPType() datatypes.PType {
