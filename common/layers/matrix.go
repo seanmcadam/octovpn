@@ -83,6 +83,7 @@ func (m *Matrix) HandleBuffer(b interfaces.BufferInterface) {
 	// Dest/Name
 	if nmap, ok := m.destNameHandler[d]; ok {
 		if f, ok := nmap[n]; ok {
+			//loggy.Debugf(" Dest:%s Name:%s buf:%s", d, n, b.String())
 			f(b)
 			return
 		}
@@ -90,6 +91,7 @@ func (m *Matrix) HandleBuffer(b interfaces.BufferInterface) {
 
 	// Dest
 	if f, ok := m.destHandler[d]; ok {
+		//loggy.Debugf(" Dest Only:%s buf:%s", d, b.String())
 		f(b)
 		return
 	}
@@ -97,6 +99,7 @@ func (m *Matrix) HandleBuffer(b interfaces.BufferInterface) {
 	// Any/Name
 	if nmap, ok := m.destNameHandler[datatypes.PD_Any]; ok {
 		if f, ok := nmap[n]; ok {
+			//loggy.Debugf(" Dest:Any Name:%s buf:%s", n, b.String())
 			f(b)
 			return
 		}
@@ -105,12 +108,14 @@ func (m *Matrix) HandleBuffer(b interfaces.BufferInterface) {
 	// Error/Error
 	if nmap, ok := m.destNameHandler[datatypes.PD_Error]; ok {
 		if f, ok := nmap[datatypes.PN_Error]; ok {
+			//loggy.Debugf(" Dest:ERROR Name:ERROR buf:%s", b.String())
 			f(b)
 			return
 		}
 	}
 
 	// Default
+	loggy.Debugf(" DEFAULT buf:%s", b.String())
 	m.defaultfunc(b)
 }
 

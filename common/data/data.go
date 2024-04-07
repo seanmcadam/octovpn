@@ -14,6 +14,7 @@ type Data struct {
 }
 
 func (d *Data) GetDest() datatypes.PDest {
+	d.checkmethodfornil()
 	pdest := datatypes.PDest(d.PeekLastBytes(1)[0])
 	// Sanity check
 	switch pdest {
@@ -32,6 +33,7 @@ func (d *Data) GetDest() datatypes.PDest {
 }
 
 func (d *Data) SetDest(pdest datatypes.PDest) {
+	d.checkmethodfornil()
 	// Sanity check
 	switch pdest {
 	case datatypes.PD_Local:
@@ -49,14 +51,14 @@ func (d *Data) SetDest(pdest datatypes.PDest) {
 }
 
 func (d *Data) GetName() datatypes.PName {
+	d.checkmethodfornil()
 	ptype := datatypes.PType(d.PeekLastBytes(2)[0])
 	return datatypes.PName(ptype & 0xF0)
 }
 
-//
 // SetName sets the upper nibble of the PType
-//
 func (d *Data) SetName(pname datatypes.PName) {
+	d.checkmethodfornil()
 	ptype := datatypes.PType(d.PeekLastBytes(2)[0])
 
 	// Sanity check
@@ -84,6 +86,7 @@ func (d *Data) SetName(pname datatypes.PName) {
 }
 
 func (d *Data) GetPType() datatypes.PType {
+	d.checkmethodfornil()
 	ptype := datatypes.PType(d.PeekLastBytes(2)[0])
 	// Sanity check
 	switch ptype {
@@ -111,6 +114,7 @@ func (d *Data) GetPType() datatypes.PType {
 }
 
 func (d *Data) PopCopy() interfaces.DataInterface {
+	d.checkmethodfornil()
 	pname := (datatypes.PName(d.PeekLastBytes(2)[0]) & 0xF0)
 	switch pname {
 	case datatypes.PN_Count:
@@ -129,6 +133,7 @@ func (d *Data) PopCopy() interfaces.DataInterface {
 }
 
 func (d *Data) Pop() interfaces.DataInterface {
+	d.checkmethodfornil()
 	pname := (datatypes.PName(d.PeekLastBytes(2)[0]) & 0xF0)
 	switch pname {
 	case datatypes.PN_Count:
@@ -147,6 +152,7 @@ func (d *Data) Pop() interfaces.DataInterface {
 }
 
 func (d *Data) String() string {
+	d.checkmethodfornil()
 	pname := (datatypes.PName(d.PeekLastBytes(2)[0]) & 0xF0)
 	switch pname {
 	case datatypes.PN_Count:
@@ -170,16 +176,45 @@ func (d *Data) String() string {
 
 // Peek At the last byte
 func (d *Data) TrimLastBytes(i int) (b []byte) {
+	d.checkmethodfornil()
+	d.checkneglen(i)
 	l := d.Len() - i
+	if l < 0 {
+		loggy.Errorf("i:%d > len:%d", i, l)
+		return nil
+	}
+
 	b = d.Bytes()[l:]
 	d.Truncate(l)
 	return b
 }
 func (d *Data) PeekLastBytes(i int) []byte {
+	d.checkmethodfornil()
+	d.checkneglen(i)
 	l := d.Len() - i
+	if l < 0 {
+		loggy.Errorf("i:%d > len:%d", i, l)
+		return nil
+	}
+
 	return d.Bytes()[l:]
 }
 func (d *Data) SetLastByte(i int, b byte) {
+	d.checkmethodfornil()
+	d.checkneglen(i)
 	l := d.Len() - i
+	d.checkneglen(l)
 	d.Bytes()[l] = b
+}
+
+func (d *Data) checkneglen(i int) {
+	if i < 0 {
+		loggy.FatalStack("*Data: Negative Length")
+	}
+}
+
+func (d *Data) checkmethodfornil() {
+	if d == nil {
+		loggy.FatalStack("*Data Nil Method")
+	}
 }

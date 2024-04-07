@@ -44,7 +44,7 @@ func New(cx *ctx.Ctx, pingfreq time.Duration, pingtimeout time.Duration) (ping i
 		buf.Write(data.NewPing(datatypes.PD_Local, c).ToByte())
 		ps.PutRecv(buf)
 		ps.pingtimer.Reset(ps.pingfreq)
-		loggy.Debugf("[%d] PING(%d) -> ", ps.Serial(), c)
+		//loggy.Debugf("[%d] PING(%d) -> ", ps.Serial(), c)
 	}
 	ps.pingtimer = time.AfterFunc(pingfreq, f)
 
@@ -63,6 +63,8 @@ func New(cx *ctx.Ctx, pingfreq time.Duration, pingtimeout time.Duration) (ping i
 
 // Send Pong back
 func (ps *PingStruct) handleping(b interfaces.BufferInterface) {
+	ps.Checkmethodfornil()
+	ps.Checkbufferfornil(b)
 	b.SetName(datatypes.PN_Pong)
 	b.SetDest(datatypes.PD_Local)
 	ps.PutRecv(b)
@@ -72,6 +74,8 @@ func (ps *PingStruct) handleping(b interfaces.BufferInterface) {
 }
 
 func (ps *PingStruct) handlepong(b interfaces.BufferInterface) {
+	ps.Checkmethodfornil()
+	ps.Checkbufferfornil(b)
 	pong := b.PopCopy().(*data.DataPongStruct)
 	c := pong.GetCount()
 	if pt := ps.pings.Delete(c); pt != nil {
@@ -88,6 +92,7 @@ func (ps *PingStruct) handlepong(b interfaces.BufferInterface) {
 
 // Timeout Function, which puts the count on to the timeoutchan
 func (ps *PingStruct) timeout(c uint64) {
+	ps.Checkmethodfornil()
 	if pt := ps.pings.Delete(c); pt != nil {
 		buf := bufpool.Pool.Get()
 		buf.Write(data.NewStatus(datatypes.PD_Local, datatypes.PS_Loss).ToByte())
@@ -99,6 +104,7 @@ func (ps *PingStruct) timeout(c uint64) {
 }
 
 func (ps *PingStruct) newTimer(c uint64) *time.Timer {
+	ps.Checkmethodfornil()
 	f := func() {
 		ps.timeout(c)
 	}

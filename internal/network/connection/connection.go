@@ -83,29 +83,38 @@ func New(cx *ctx.Ctx, conn net.Conn, rw ...func([]byte) (int, error)) interfaces
 		cs.id = fmt.Sprintf("[%d]no net info", cs.Serial())
 	}
 
-	loggy.Debugf("%s:connection()", cs.id)
+	loggy.Debugf("%s: New Connection", cs.id)
 
 	go cs.GoRunLayer()
-
 	go cs.goRecv()
 
 	return interfaces.LayerInterface(cs)
 }
 
 func (cs *ConnectionStruct) sendSetDestProto(b interfaces.BufferInterface) {
+	cs.Checkmethodfornil()
+	cs.Checkbufferfornil(b)
 	b.SetDest(datatypes.PD_Protocol)
 	cs.SendToChild(b)
 }
+
 func (cs *ConnectionStruct) sendAddCount(b interfaces.BufferInterface) {
+	cs.Checkmethodfornil()
+	cs.Checkbufferfornil(b)
 	b.Write(data.NewCount(datatypes.PD_Protocol, cs.C.Next().Uint()).ToByte())
 	cs.tracker.Send(bufpool.Pool.Clone(b))
 	cs.SendToChild(b)
 }
 
 func (cs *ConnectionStruct) sendDefaultHandler(b interfaces.BufferInterface) {
+	cs.Checkmethodfornil()
+	cs.Checkbufferfornil(b)
 	loggy.ErrorfStack("send Default Buf:%s", b)
 }
+
 func (cs *ConnectionStruct) recvDefaultHandler(b interfaces.BufferInterface) {
+	cs.Checkmethodfornil()
+	cs.Checkbufferfornil(b)
 	loggy.ErrorfStack("send Default Buf:%s", b)
 }
 
@@ -117,9 +126,8 @@ func (cs *ConnectionStruct) recvDefaultHandler(b interfaces.BufferInterface) {
 //
 
 func (cs *ConnectionStruct) SendToChild(b interfaces.BufferInterface) {
-	if cs == nil {
-		loggy.Panicf("nil method pointer")
-	}
+	cs.Checkmethodfornil()
+	cs.Checkbufferfornil(b)
 
 	defer bufpool.Pool.Return(b)
 
@@ -127,7 +135,7 @@ func (cs *ConnectionStruct) SendToChild(b interfaces.BufferInterface) {
 		loggy.FatalStack("")
 	}
 
-	loggy.Debugf("[%s]:%s", cs.id, b.String())
+	loggy.Debugf("[%s]write() :%s", cs.id, b.String())
 	n, err := cs.write(b.Bytes())
 	if err != nil {
 		loggy.Errorf("%s:goSend() ERROR Send() Write %s", cs.id, err)
@@ -143,9 +151,7 @@ func (cs *ConnectionStruct) SendToChild(b interfaces.BufferInterface) {
 //
 // --
 func (cs *ConnectionStruct) goRecv() {
-	if cs == nil {
-		loggy.Panicf("nil method pointer")
-	}
+	cs.Checkmethodfornil()
 
 	if cs.read == nil {
 		return
@@ -153,7 +159,7 @@ func (cs *ConnectionStruct) goRecv() {
 
 INNERLOOP:
 	for {
-		// loggy.Debugf("%s:goRecv mainloop", cs.id)
+		loggy.Debugf("[%s]:goRecv() mainloop", cs.id)
 
 		//
 		// Load the receive buffer
@@ -161,6 +167,8 @@ INNERLOOP:
 		buf := bufpool.Pool.Get()
 		b := make([]byte, 2048)
 		n, err := cs.read(b)
+
+		loggy.Debugf("[%s]:goRecv() read() n:%d, err:%s", cs.id, n, err)
 
 		if err != nil {
 			if err == io.EOF || isNetClosingError(err) {

@@ -13,6 +13,7 @@ type DataCountStruct struct {
 }
 
 func (d *Data) CountPop() (dsc *DataCountStruct) {
+	d.checkmethodfornil()
 	dsc = &DataCountStruct{
 		Pdest: datatypes.PDest(d.TrimLastBytes(1)[0]),
 		Ptype: datatypes.PType(d.TrimLastBytes(1)[0]),
@@ -34,6 +35,7 @@ func (d *Data) CountPop() (dsc *DataCountStruct) {
 }
 
 func (d *Data) CountPopCopy() (dsc *DataCountStruct) {
+	d.checkmethodfornil()
 	dsc = &DataCountStruct{
 		Pdest: datatypes.PDest(d.PeekLastBytes(1)[0]),
 		Ptype: datatypes.PType(d.PeekLastBytes(2)[0]),
@@ -72,10 +74,21 @@ func NewCount(pdest datatypes.PDest, count uint64) (dsc *DataCountStruct) {
 	return dsc
 }
 
-func (c DataCountStruct) GetDest() datatypes.PDest  { return c.Pdest }
-func (c DataCountStruct) GetPType() datatypes.PType { return c.Ptype }
-func (c DataCountStruct) GetCount() uint64          { return c.Count }
+func (c DataCountStruct) GetDest() datatypes.PDest {
+	c.checkmethodfornil()
+	return c.Pdest
+}
+
+func (c DataCountStruct) GetPType() datatypes.PType {
+	c.checkmethodfornil()
+	return c.Ptype
+}
+func (c DataCountStruct) GetCount() uint64 {
+	c.checkmethodfornil()
+	return c.Count
+}
 func (c DataCountStruct) ToByte() []byte {
+	c.checkmethodfornil()
 	var b []byte
 
 	plen := datatypes.PLen(c.Ptype & 0x0F)
@@ -96,4 +109,10 @@ func (c DataCountStruct) ToByte() []byte {
 	b = append(b, byte(c.Pdest))
 
 	return b
+}
+
+func (c *DataCountStruct) checkmethodfornil() {
+	if c == nil {
+		loggy.FatalStack("*Data Nil Method")
+	}
 }

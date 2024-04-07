@@ -35,10 +35,14 @@ func New(cx *ctx.Ctx) (status interfaces.LayerInterface) {
 }
 
 func (ss *StatusStruct) defaulthandler(b interfaces.BufferInterface) {
+	ss.Checkmethodfornil()
+	ss.Checkbufferfornil(b)
 	loggy.FatalStack("")
 }
 
 func (ss *StatusStruct) handlestatus(b interfaces.BufferInterface) {
+	ss.Checkmethodfornil()
+	ss.Checkbufferfornil(b)
 	t := b.GetType()
 
 	if ss.Cx.Done() {

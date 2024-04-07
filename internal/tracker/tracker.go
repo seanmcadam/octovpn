@@ -53,25 +53,29 @@ func New(cx *ctx.Ctx, retrycount uint8, retrytime time.Duration) (pst interfaces
 	return ts
 }
 
-func (p *TrackerStruct) handlecount(b interfaces.BufferInterface) {
+func (ts *TrackerStruct) handlecount(b interfaces.BufferInterface) {
+	ts.Checkmethodfornil()
+	ts.Checkbufferfornil(b)
 	count := b.PopCopy().GetCount()
-	if pt := p.packetmap.Get(count); pt == nil {
+	if pt := ts.packetmap.Get(count); pt == nil {
 		f := func() {
-			p.timeout(count)
+			ts.timeout(count)
 		}
-		p.packetmap.Add(count, &packetTracker{
+		ts.packetmap.Add(count, &packetTracker{
 			retry:   0,
 			buf:     b,
-			timeout: time.AfterFunc(p.retrytime, f),
+			timeout: time.AfterFunc(ts.retrytime, f),
 		})
 		return
 	}
 	bufpool.Pool.Return(b)
 }
 
-func (p *TrackerStruct) handlerecv(b interfaces.BufferInterface) {
+func (ts *TrackerStruct) handlerecv(b interfaces.BufferInterface) {
+	ts.Checkmethodfornil()
+	ts.Checkbufferfornil(b)
 	count := b.PopCopy().GetCount()
-	if pt := p.packetmap.Delete(count); pt != nil {
+	if pt := ts.packetmap.Delete(count); pt != nil {
 		pt.timeout.Stop()
 		bufpool.Pool.Return(pt.buf)
 	}
@@ -79,15 +83,16 @@ func (p *TrackerStruct) handlerecv(b interfaces.BufferInterface) {
 }
 
 // Timeout Function, which puts the count on to the timeoutchan
-func (p *TrackerStruct) timeout(c uint64) {
-	if pt := p.packetmap.Get(c); pt != nil {
+func (ts *TrackerStruct) timeout(c uint64) {
+	ts.Checkmethodfornil()
+	if pt := ts.packetmap.Get(c); pt != nil {
 		pt.retry++
-		if pt.retry < p.retrycount {
-			pt.timeout.Reset(p.retrytime)
-			p.PutRecv(bufpool.Pool.Clone(pt.buf))
+		if pt.retry < ts.retrycount {
+			pt.timeout.Reset(ts.retrytime)
+			ts.PutRecv(bufpool.Pool.Clone(pt.buf))
 		} else {
-			p.PutRecv(pt.buf)
-			p.packetmap.Delete(c)
+			ts.PutRecv(pt.buf)
+			ts.packetmap.Delete(c)
 		}
 	}
 }

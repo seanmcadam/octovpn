@@ -13,6 +13,7 @@ type DataRecvStruct struct {
 }
 
 func (d *Data) RecvPop() (drc *DataRecvStruct) {
+	d.checkmethodfornil()
 	drc = &DataRecvStruct{
 		Pdest: datatypes.PDest(d.TrimLastBytes(1)[0]),
 		Ptype: datatypes.PType(d.TrimLastBytes(1)[0]),
@@ -34,6 +35,7 @@ func (d *Data) RecvPop() (drc *DataRecvStruct) {
 	return drc
 }
 func (d *Data) RecvPopCopy() (drc *DataRecvStruct) {
+	d.checkmethodfornil()
 	drc = &DataRecvStruct{
 		Pdest: datatypes.PDest(d.PeekLastBytes(1)[0]),
 		Ptype: datatypes.PType(d.PeekLastBytes(2)[0]),
@@ -72,10 +74,20 @@ func NewRecv(pdest datatypes.PDest, count uint64) (dr *DataRecvStruct) {
 
 	return dr
 }
-func (r DataRecvStruct) GetDest() datatypes.PDest  { return r.Pdest }
-func (r DataRecvStruct) GetPType() datatypes.PType { return r.Ptype }
-func (r DataRecvStruct) GetCount() uint64       { return r.Count }
+func (r DataRecvStruct) GetDest() datatypes.PDest {
+	r.checkmethodfornil()
+	return r.Pdest
+}
+func (r DataRecvStruct) GetPType() datatypes.PType {
+	r.checkmethodfornil()
+	return r.Ptype
+}
+func (r DataRecvStruct) GetCount() uint64 {
+	r.checkmethodfornil()
+	return r.Count
+}
 func (r DataRecvStruct) ToByte() []byte {
+	r.checkmethodfornil()
 	var b []byte
 
 	plen := datatypes.PLen(r.Ptype & 0x0F)
@@ -96,4 +108,10 @@ func (r DataRecvStruct) ToByte() []byte {
 	b = append(b, byte(r.Pdest))
 
 	return b
+}
+
+func (p *DataRecvStruct) checkmethodfornil() {
+	if p == nil {
+		loggy.FatalStack("*Data Nil Method")
+	}
 }

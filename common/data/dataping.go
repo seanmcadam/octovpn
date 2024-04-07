@@ -16,6 +16,7 @@ type DataPingStruct struct {
 }
 
 func (d *Data) PingPop() (dp *DataPingStruct) {
+	d.checkmethodfornil()
 	dp = &DataPingStruct{
 		Pdest: datatypes.PDest(d.TrimLastBytes(1)[0]),
 		Ptype: datatypes.PType(d.TrimLastBytes(1)[0]),
@@ -39,6 +40,7 @@ func (d *Data) PingPop() (dp *DataPingStruct) {
 }
 
 func (d *Data) PingPopCopy() (dp *DataPingStruct) {
+	d.checkmethodfornil()
 	dp = &DataPingStruct{
 		Pdest: datatypes.PDest(d.PeekLastBytes(1)[0]),
 		Ptype: datatypes.PType(d.PeekLastBytes(2)[0]),
@@ -47,16 +49,19 @@ func (d *Data) PingPopCopy() (dp *DataPingStruct) {
 	switch plen {
 	case datatypes.PL_8:
 		dp.Count = uint64(dataconv.BytesToUint8BigEndian(d.PeekLastBytes(3)))
+		dp.Time = dataconv.BytesToTime(d.PeekLastBytes(11))
 	case datatypes.PL_16:
 		dp.Count = uint64(dataconv.BytesToUint16BigEndian(d.PeekLastBytes(4)))
+		dp.Time = dataconv.BytesToTime(d.PeekLastBytes(12))
 	case datatypes.PL_32:
 		dp.Count = uint64(dataconv.BytesToUint32BigEndian(d.PeekLastBytes(6)))
+		dp.Time = dataconv.BytesToTime(d.PeekLastBytes(14))
 	case datatypes.PL_64:
 		dp.Count = uint64(dataconv.BytesToUint64BigEndian(d.PeekLastBytes(10)))
+		dp.Time = dataconv.BytesToTime(d.PeekLastBytes(18))
 	default:
 		loggy.FatalfStack("%s", dp.Ptype)
 	}
-	dp.Time = dataconv.BytesToTime(d.PeekLastBytes(18))
 
 	return dp
 }
@@ -80,11 +85,24 @@ func NewPing(pdest datatypes.PDest, count uint64) (dp *DataPingStruct) {
 	return dp
 }
 
-func (p DataPingStruct) GetDest() datatypes.PDest  { return p.Pdest }
-func (p DataPingStruct) GetPType() datatypes.PType { return p.Ptype }
-func (p DataPingStruct) GetCount() uint64          { return p.Count }
-func (p DataPingStruct) GetTime() time.Time        { return p.Time }
-func (c DataPingStruct) ToByte() []byte {
+func (p *DataPingStruct) GetDest() datatypes.PDest {
+	p.checkmethodfornil()
+	return p.Pdest
+}
+func (p *DataPingStruct) GetPType() datatypes.PType {
+	p.checkmethodfornil()
+	return p.Ptype
+}
+func (p *DataPingStruct) GetCount() uint64 {
+	p.checkmethodfornil()
+	return p.Count
+}
+func (p *DataPingStruct) GetTime() time.Time {
+	p.checkmethodfornil()
+	return p.Time
+}
+func (c *DataPingStruct) ToByte() []byte {
+	c.checkmethodfornil()
 	var b []byte
 
 	b = append(b, dataconv.TimeToBytes(c.Time)...)
@@ -107,4 +125,10 @@ func (c DataPingStruct) ToByte() []byte {
 	b = append(b, byte(c.Pdest))
 
 	return b
+}
+
+func (p *DataPingStruct) checkmethodfornil() {
+	if p == nil {
+		loggy.FatalStack("*Data Nil Method")
+	}
 }
