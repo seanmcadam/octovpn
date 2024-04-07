@@ -12,7 +12,7 @@ import (
 	"github.com/seanmcadam/octovpn/common/bufpool"
 	"github.com/seanmcadam/octovpn/common/datatypes"
 	"github.com/seanmcadam/octovpn/common/layers"
-	"github.com/seanmcadam/octovpn/common/mapmgr"
+	"github.com/seanmcadam/octovpn/common/lockmgr"
 	"github.com/seanmcadam/octovpn/interfaces"
 )
 
@@ -26,7 +26,7 @@ type packetTracker struct {
 
 type TrackerStruct struct {
 	layers.LayerStruct
-	packetmap  mapmgr.MapUint[packetTracker]
+	packetmap  lockmgr.MapUint[packetTracker]
 	retrytime  time.Duration
 	retrycount uint8
 }

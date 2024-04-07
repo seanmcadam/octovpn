@@ -1,4 +1,4 @@
-package mapmgr
+package lockmgr
 
 import (
 	"sync"

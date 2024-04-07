@@ -10,7 +10,7 @@ import (
 	"github.com/seanmcadam/octovpn/common/data"
 	"github.com/seanmcadam/octovpn/common/datatypes"
 	"github.com/seanmcadam/octovpn/common/layers"
-	"github.com/seanmcadam/octovpn/common/mapmgr"
+	"github.com/seanmcadam/octovpn/common/lockmgr"
 	"github.com/seanmcadam/octovpn/interfaces"
 )
 
@@ -22,7 +22,7 @@ type pingTracker struct {
 type PingStruct struct {
 	layers.LayerStruct
 	counter     counter.Counter
-	pings       mapmgr.MapUint[pingTracker]
+	pings       lockmgr.MapUint[pingTracker]
 	pingtimeout time.Duration
 	pingfreq    time.Duration
 	pingtimer   *time.Timer

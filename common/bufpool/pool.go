@@ -1,19 +1,17 @@
 package bufpool
 
 import (
-	"sync"
-
 	"github.com/seanmcadam/counter"
 	"github.com/seanmcadam/ctx"
 	"github.com/seanmcadam/octovpn/common/buffer"
+	"github.com/seanmcadam/octovpn/common/lockmgr"
 	"github.com/seanmcadam/octovpn/interfaces"
 )
 
 type pool struct {
-	serial   counter.Counter
-	buffermx sync.Mutex
-	buffers  []interfaces.BufferInterface
-	getch    chan interfaces.BufferInterface
+	serial  counter.Counter
+	buffers lockmgr.Lifo[interfaces.BufferInterface]
+	getch   chan interfaces.BufferInterface
 }
 
 var Pool *pool
@@ -32,7 +30,7 @@ func (p *pool) Get() interfaces.BufferInterface {
 
 func (p *pool) Return(b interfaces.BufferInterface) {
 	b.Truncate()
-	p.put(b)
+	p.put(&b)
 }
 
 func (p *pool) Clone(b interfaces.BufferInterface) (clone interfaces.BufferInterface) {
@@ -41,34 +39,27 @@ func (p *pool) Clone(b interfaces.BufferInterface) (clone interfaces.BufferInter
 	return clone
 }
 
-func (p *pool) get() (b interfaces.BufferInterface) {
-	p.buffermx.Lock()
-	defer p.buffermx.Unlock()
-	if len(p.buffers) > 0 {
-		l := len(p.buffers)
-		b = p.buffers[l-1]
-		p.buffers = p.buffers[:l-1]
-	} else {
-		b = interfaces.BufferInterface(buffer.New())
+func (p *pool) get() (b *interfaces.BufferInterface) {
+	b = p.buffers.Pop()
+	if b == nil {
+		c := interfaces.BufferInterface(buffer.New())
+		b = &c
 	}
-
 	return b
 }
 
-func (p *pool) put(b interfaces.BufferInterface) {
-	p.buffermx.Lock()
-	defer p.buffermx.Unlock()
-	p.buffers = append(p.buffers, b)
+func (p *pool) put(b *interfaces.BufferInterface) {
+	p.buffers.Push(b)
 }
 
 func (p *pool) goPool() {
 	for {
-		p.getch <- p.get()
+		p.getch <- *p.get()
 	}
 }
 
 func NewBuffer(data []byte) (b interfaces.BufferInterface) {
-	b = Pool.get()
+	b = *Pool.get()
 	b.Write(data)
 	return b
 }
