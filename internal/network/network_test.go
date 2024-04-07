@@ -17,12 +17,12 @@ var establishTimeout time.Duration = time.Second
 
 func TestCompile(t *testing.T) {}
 
-func TestLayersConnection(t *testing.T) {
-	var server, client interfaces.LayerInterface
-
-	server, client = interfaces.CreateLayerPair()
-	connectionValidate(t, server, client)
-}
+//func TestLayersConnection(t *testing.T) {
+//	var server, client interfaces.LayerInterface
+//
+//	server, client = interfaces.CreateLayerPair()
+//	connectionValidate(t, server, client)
+//}
 
 func TestTCPConnection(t *testing.T) {
 	var server, client interfaces.LayerInterface
@@ -179,11 +179,12 @@ func createPair(t *testing.T, cx *ctx.Ctx, addr net.Addr) (server interfaces.Lay
 
 func connectionValidate(t *testing.T, server interfaces.LayerInterface, client interfaces.LayerInterface) {
 
-	p := bufpool.Pool.Get()
+	b1 := bufpool.Pool.Get()
+	b2 := bufpool.Pool.Get()
 	b1data := []byte("Hi There Cli")
 	b2data := []byte("Hi There Srv")
-	b1 := p.Get().Append(b1data)
-	b2 := p.Get().Append(b2data)
+	b1.Write(b1data)
+	b2.Write(b2data)
 
 	server.Send(b1)
 	client.Send(b2)

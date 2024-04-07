@@ -6,8 +6,8 @@ import (
 
 	"github.com/seanmcadam/ctx"
 	"github.com/seanmcadam/loggy"
-	"github.com/seanmcadam/octovpn/common/bufpool"
 	"github.com/seanmcadam/octovpn/interfaces"
+	"github.com/seanmcadam/octovpn/internal/network/connection"
 )
 
 type UDPClientStruct struct {
@@ -47,7 +47,6 @@ func (uc *UDPClientStruct) goRecv() {
 	}()
 
 	for {
-		var buffer = make([]byte, 2048)
 		var err error
 
 		loggy.Debugf("Dialing() %s", raddrstr)
@@ -61,17 +60,11 @@ func (uc *UDPClientStruct) goRecv() {
 
 		loggy.Debugf("Dialed() %s", raddrstr)
 
-		connection := NewConnection(uc.cx.WithCancel(), uc.conn, uc.raddr)
-		uc.ch <- interfaces.LayerInterface(connection)
+		clientcx := uc.cx.WithCancel()
+		uc.ch <- connection.New(clientcx, uc.conn, uc.conn.Write, uc.conn.Read)
 
-		for !uc.cx.Done() {
-			n, err := uc.conn.Read(buffer)
-			if err != nil {
-				loggy.Fatalf("Err:%s", err)
-			}
-			b := bufpool.Pool.Get()
-			b.Write(buffer[:n])
-			connection.SendToParent(b)
+		select {
+		case <-clientcx.DoneChan():
 		}
 	}
 }

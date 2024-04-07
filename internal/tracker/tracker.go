@@ -26,7 +26,7 @@ type packetTracker struct {
 
 type TrackerStruct struct {
 	layers.LayerStruct
-	packetmap  lockmgr.MapUint[packetTracker]
+	packetmap  lockmgr.MapUint[uint64, packetTracker]
 	retrytime  time.Duration
 	retrycount uint8
 }
@@ -84,9 +84,9 @@ func (p *TrackerStruct) timeout(c uint64) {
 		pt.retry++
 		if pt.retry < p.retrycount {
 			pt.timeout.Reset(p.retrytime)
-			p.Recv(bufpool.Pool.Clone(pt.buf))
+			p.PutRecv(bufpool.Pool.Clone(pt.buf))
 		} else {
-			p.Recv(pt.buf)
+			p.PutRecv(pt.buf)
 			p.packetmap.Delete(c)
 		}
 	}

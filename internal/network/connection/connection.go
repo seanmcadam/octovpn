@@ -30,7 +30,7 @@ type ConnectionStruct struct {
 	read    func([]byte) (int, error)
 }
 
-func New(cx *ctx.Ctx, conn net.Conn, write func([]byte) (int, error), read func([]byte) (int, error)) interfaces.LayerInterface {
+func New(cx *ctx.Ctx, conn net.Conn, rw ...func([]byte) (int, error)) interfaces.LayerInterface {
 	if cx == nil {
 		loggy.FatalStack("nil CTX")
 	}
@@ -40,9 +40,17 @@ func New(cx *ctx.Ctx, conn net.Conn, write func([]byte) (int, error), read func(
 		ping:    ping.New(cx, time.Millisecond*300, time.Millisecond*300).(*ping.PingStruct),
 		status:  status.New(cx).(*status.StatusStruct),
 		tracker: tracker.New(cx, 3, time.Millisecond*200).(*tracker.TrackerStruct),
-		write:   write,
-		read:    read,
+		write:   nil,
+		read:    nil,
 	}
+
+	if len(rw) > 0 {
+		cs.write = rw[0]
+		if len(rw) > 1 {
+			cs.read = rw[1]
+		}
+	}
+
 	cs.LayerInit(cx)
 	// Send from Parent, or support layers
 	cs.AddSendDestNameHandle(datatypes.PD_Local, datatypes.PN_Recv, cs.sendSetDestProto)
@@ -78,6 +86,7 @@ func New(cx *ctx.Ctx, conn net.Conn, write func([]byte) (int, error), read func(
 	loggy.Debugf("%s:connection()", cs.id)
 
 	go cs.GoRunLayer()
+
 	go cs.goRecv()
 
 	return interfaces.LayerInterface(cs)
@@ -138,6 +147,10 @@ func (cs *ConnectionStruct) goRecv() {
 		loggy.Panicf("nil method pointer")
 	}
 
+	if cs.read == nil {
+		return
+	}
+
 INNERLOOP:
 	for {
 		// loggy.Debugf("%s:goRecv mainloop", cs.id)
@@ -173,7 +186,7 @@ INNERLOOP:
 			loggy.FatalStack("")
 		}
 		loggy.Printf("%s:goRecv Buffer(%d) %s", cs.id, m, buf.String())
-		cs.RecvCh() <- buf
+		cs.PutRecv(buf)
 	}
 }
 

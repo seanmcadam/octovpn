@@ -50,12 +50,12 @@ func (ss *StatusStruct) handlestatus(b interfaces.BufferInterface) {
 		ss.up = true
 		b := bufpool.Pool.Get()
 		b.Write(data.NewStatus(datatypes.PD_Parent, datatypes.PS_Up).ToByte())
-		ss.Recv(b)
+		ss.PutRecv(b)
 	case datatypes.PT_StatusDown:
 		ss.up = false
 		b := bufpool.Pool.Get()
 		b.Write(data.NewStatus(datatypes.PD_Parent, datatypes.PS_Down).ToByte())
-		ss.Recv(b)
+		ss.PutRecv(b)
 	case datatypes.PT_StatusLoss:
 		// @HERE
 	case datatypes.PT_StatusLatency:

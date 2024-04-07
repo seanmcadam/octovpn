@@ -119,6 +119,7 @@ func (l *LayerStruct) RecvCh() chan interfaces.BufferInterface {
 
 func (l *LayerStruct) SendToParent(b interfaces.BufferInterface) {
 	l.checkmethodfornil()
+	l.checkbufferfornil(b)
 	select {
 	case <-l.Cx.DoneChan():
 	case l.parentch <- b:
@@ -133,8 +134,19 @@ func (l *LayerStruct) SendToParent(b interfaces.BufferInterface) {
 	}
 }
 
-func (l *LayerStruct) Recv(b interfaces.BufferInterface) {
+func (l *LayerStruct) GetRecv() (b interfaces.BufferInterface) {
 	l.checkmethodfornil()
+	select {
+	case b = <-l.RecvCh():
+		return b
+	default:
+	}
+	return nil
+}
+
+func (l *LayerStruct) PutRecv(b interfaces.BufferInterface) {
+	l.checkmethodfornil()
+	l.checkbufferfornil(b)
 
 	if l.Cx.Done() {
 		bufpool.Pool.Return(b)
@@ -142,6 +154,8 @@ func (l *LayerStruct) Recv(b interfaces.BufferInterface) {
 	}
 
 	select {
+	case <-l.Cx.DoneChan():
+		bufpool.Pool.Return(b)
 	case l.recvch <- b:
 	default:
 		go func() {
@@ -156,6 +170,7 @@ func (l *LayerStruct) Recv(b interfaces.BufferInterface) {
 
 func (l *LayerStruct) Send(b interfaces.BufferInterface) {
 	l.checkmethodfornil()
+	l.checkbufferfornil(b)
 
 	if l.Cx.Done() {
 		bufpool.Pool.Return(b)
@@ -185,18 +200,34 @@ func (l *LayerStruct) GoRunLayer() {
 	defer close(l.sendch)
 	defer close(l.recvch)
 
-	select {
-	case <-l.Cx.DoneChan():
-		return
-	case b := <-l.sendch:
-		l.sendmatrix.HandleBuffer(b)
-	case b := <-l.recvch:
-		l.recvmatrix.HandleBuffer(b)
+	for {
+		select {
+		case <-l.Cx.DoneChan():
+			return
+		case b := <-l.sendch:
+			if b == nil {
+				return
+			}
+			l.sendmatrix.HandleBuffer(b)
+		case b := <-l.recvch:
+			if b == nil {
+				return
+			}
+			l.recvmatrix.HandleBuffer(b)
+		}
 	}
-
 }
 
-func (l *LayerStruct) checkfuncfornil(any) {
+func (l *LayerStruct) DoneChan() <-chan struct{} {
+	return l.Cx.DoneChan()
+}
+
+func (l *LayerStruct) checkbufferfornil(b interfaces.BufferInterface) {
+	if b == nil {
+		loggy.FatalStack("nil buffer")
+	}
+}
+func (l *LayerStruct) checkfuncfornil(f any) {
 	if l == nil {
 		loggy.FatalStack("nil function")
 	}

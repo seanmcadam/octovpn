@@ -22,6 +22,8 @@ func NewMatrix() (m *Matrix) {
 }
 
 func (m *Matrix) AddDestNameHandle(d datatypes.PDest, n datatypes.PName, f func(interfaces.BufferInterface)) {
+	m.checkmethodfornil()
+	m.checkfuncfornil(f)
 	if m == nil {
 		loggy.FatalfStack("nil method")
 	}
@@ -35,6 +37,8 @@ func (m *Matrix) AddDestNameHandle(d datatypes.PDest, n datatypes.PName, f func(
 	m.destNameHandler[d][n] = f
 }
 func (m *Matrix) AddDestHandle(d datatypes.PDest, f func(interfaces.BufferInterface)) {
+	m.checkmethodfornil()
+	m.checkfuncfornil(f)
 	if m == nil {
 		loggy.FatalfStack("nil method")
 	}
@@ -44,6 +48,8 @@ func (m *Matrix) AddDestHandle(d datatypes.PDest, f func(interfaces.BufferInterf
 	m.destHandler[d] = f
 }
 func (m *Matrix) AddDefault(f func(interfaces.BufferInterface)) {
+	m.checkmethodfornil()
+	m.checkfuncfornil(f)
 	if m == nil {
 		loggy.FatalfStack("nil method")
 	}
@@ -62,9 +68,15 @@ func (m *Matrix) AddDefault(f func(interfaces.BufferInterface)) {
 // >> default Function of last resort (Drops packet typically)
 // --
 func (m *Matrix) HandleBuffer(b interfaces.BufferInterface) {
+	m.checkmethodfornil()
+	m.checkbufferfornil(b)
 	if m == nil {
 		loggy.FatalfStack("nil method")
 	}
+	if b == nil {
+		loggy.FatalfStack("nil buffer")
+	}
+
 	d := b.GetDest()
 	n := b.GetName()
 
@@ -100,4 +112,20 @@ func (m *Matrix) HandleBuffer(b interfaces.BufferInterface) {
 
 	// Default
 	m.defaultfunc(b)
+}
+
+func (m *Matrix) checkbufferfornil(b interfaces.BufferInterface) {
+	if b == nil {
+		loggy.FatalStack("nil buffer")
+	}
+}
+func (m *Matrix) checkfuncfornil(f any) {
+	if f == nil {
+		loggy.FatalStack("nil function")
+	}
+}
+func (m *Matrix) checkmethodfornil() {
+	if m == nil {
+		loggy.FatalStack("nil method")
+	}
 }

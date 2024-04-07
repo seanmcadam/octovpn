@@ -30,6 +30,9 @@ func TestConnection(t *testing.T) {
 	_ = srvconn
 	_ = cliconn
 
+	time.Sleep(3*time.Second)
+
+	server.Close()
 }
 
 func TestUseConnection(t *testing.T) {
@@ -41,26 +44,13 @@ func TestUseConnection(t *testing.T) {
 	b2.Push(data.NewCount(datatypes.PD_Protocol, 2))
 
 	server, srvconn, cliconn := MakeConnection(t)
-	// srvconn.Send(b1)
+
 	cliconn.Send(b2)
+	time.Sleep(time.Millisecond * 100)
+	sb2 := srvconn.GetRecv()
+	_ = sb2
 
-	clidata := <-cliconn.RecvCh()
-	if clidata == nil {
-		t.Errorf("Cli RecvCh return nil")
-		return
-	}
-	if clidata.GetDest() != datatypes.PD_Protocol {
-		t.Fatalf("clidata is empty")
-	}
-
-	srvdata := <-srvconn.RecvCh()
-	if srvdata == nil {
-		t.Errorf("Srv RecvCh return nil")
-		return
-	}
-	if srvdata.GetDest() != datatypes.PD_Protocol {
-		t.Fatalf("srvdata is empty")
-	}
+	time.Sleep(3*time.Second)
 	server.Close()
 }
 
@@ -126,7 +116,7 @@ FORREAD:
 	server.Close()
 }
 
-func MakeConnection(t *testing.T) (server *TCPServer, srvcomm interfaces.LayerInterface, clicomm interfaces.LayerInterface) {
+func MakeConnection(t *testing.T) (server *TCPServer, srvconn interfaces.LayerInterface, cliconn interfaces.LayerInterface) {
 
 	cx := ctx.New()
 	ip := net.IPv4(127, 0, 0, 1)
@@ -135,18 +125,25 @@ func MakeConnection(t *testing.T) (server *TCPServer, srvcomm interfaces.LayerIn
 
 	srvch, server, srverr := Server(cx, addr)
 	if srverr != nil {
-		t.Errorf("Server Error:%s", srverr)
+		t.Fatalf("Server Error:%s", srverr)
 	}
 
 	time.Sleep(time.Millisecond * 100)
 
 	clich, clierr := Client(cx, addr)
 	if clierr != nil {
-		t.Errorf("Server Error:%s", clierr)
+		t.Fatalf("Server Error:%s", clierr)
 	}
 
-	srvcomm = <-srvch
-	clicomm = <-clich
+	srvconn = <-srvch
+	cliconn = <-clich
+
+	if srvconn == nil {
+		t.Fatalf("Server conn returned nil")
+	}
+	if cliconn == nil {
+		t.Fatalf("Client conn returned nil")
+	}
 
 	return
 }

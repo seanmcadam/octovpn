@@ -1,19 +1,20 @@
 package lockmgr
 
 import (
+	"reflect"
 	"sync"
 )
 
-type MapUint[T any] struct {
+type MapUint[K uint64, T any] struct {
 	sync.RWMutex
-	m map[uint64]*T
+	m map[K]*T
 }
 
-func (mu *MapUint[T]) InitMap() {
-	mu.m = make(map[uint64]*T)
+func (mu *MapUint[K, T]) InitMap() {
+	mu.m = make(map[K]*T)
 }
 
-func (mu *MapUint[T]) Get(i uint64) *T {
+func (mu *MapUint[K, T]) Get(i K) *T {
 	mu.RLock()
 	defer mu.RUnlock()
 
@@ -24,13 +25,13 @@ func (mu *MapUint[T]) Get(i uint64) *T {
 	return u
 }
 
-func (mu *MapUint[T]) Add(i uint64, new *T) {
+func (mu *MapUint[K, T]) Add(i K, new *T) {
 	mu.Lock()
 	defer mu.Unlock()
 	mu.m[i] = new
 }
 
-func (mu *MapUint[T]) Delete(i uint64) *T {
+func (mu *MapUint[K, T]) Delete(i K) *T {
 	mu.Lock()
 	defer mu.Unlock()
 
@@ -39,4 +40,51 @@ func (mu *MapUint[T]) Delete(i uint64) *T {
 		return pt
 	}
 	return nil
+}
+
+// --
+//
+// --
+
+type MapString[K string, T any] struct {
+	sync.RWMutex
+	m map[K]T
+	e T
+}
+
+func (mu *MapString[K, T]) InitMap() {
+	mu.m = make(map[K]T)
+}
+
+func (mu *MapString[K, T]) Get(i K) (t T) {
+	mu.RLock()
+	defer mu.RUnlock()
+	ok := false
+
+	if t, ok = mu.m[i]; ok {
+		return t
+	}
+	return t
+}
+
+func (mu *MapString[K, T]) Add(i K, t T) {
+	mu.Lock()
+	defer mu.Unlock()
+	mu.m[i] = t
+}
+
+func (mu *MapString[K, T]) Delete(i K) (t T) {
+	mu.Lock()
+	defer mu.Unlock()
+	ok := false
+
+	if t, ok = mu.m[i]; ok {
+		delete(mu.m, i)
+		return t
+	}
+	return t
+}
+
+func (mu *MapString[K, T]) Empty(t T) bool {
+	return reflect.TypeOf(t) == reflect.TypeOf(interface{}(nil))
 }

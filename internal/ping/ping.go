@@ -22,7 +22,7 @@ type pingTracker struct {
 type PingStruct struct {
 	layers.LayerStruct
 	counter     counter.Counter
-	pings       lockmgr.MapUint[pingTracker]
+	pings       lockmgr.MapUint[uint64, pingTracker]
 	pingtimeout time.Duration
 	pingfreq    time.Duration
 	pingtimer   *time.Timer
@@ -37,8 +37,17 @@ func New(cx *ctx.Ctx, pingfreq time.Duration, pingtimeout time.Duration) (ping i
 		counter:     counter.NewCounter64(cx),
 		pingtimeout: pingtimeout,
 		pingfreq:    pingfreq,
-		pingtimer:   time.NewTimer(pingfreq),
 	}
+	f := func() {
+		c := ps.C.Next().Uint()
+		buf := bufpool.Pool.Get()
+		buf.Write(data.NewPing(datatypes.PD_Local, c).ToByte())
+		ps.PutRecv(buf)
+		ps.pingtimer.Reset(ps.pingfreq)
+		loggy.Debugf("[%d] PING(%d) -> ", ps.Serial(), c)
+	}
+	ps.pingtimer = time.AfterFunc(pingfreq, f)
+
 	ps.pings.InitMap()
 	ps.LayerInit(cx)
 	ps.AddSendDestNameHandle(datatypes.PD_Any, datatypes.PN_Ping, ps.handleping)     // Send a Pong
@@ -56,7 +65,10 @@ func New(cx *ctx.Ctx, pingfreq time.Duration, pingtimeout time.Duration) (ping i
 func (ps *PingStruct) handleping(b interfaces.BufferInterface) {
 	b.SetName(datatypes.PN_Pong)
 	b.SetDest(datatypes.PD_Local)
-	ps.Recv(b)
+	ps.PutRecv(b)
+
+	c := b.PopCopy().GetCount()
+	loggy.Debug("[%d] PING(%d) -> PONG", ps.Serial(), c)
 }
 
 func (ps *PingStruct) handlepong(b interfaces.BufferInterface) {
@@ -71,6 +83,7 @@ func (ps *PingStruct) handlepong(b interfaces.BufferInterface) {
 		loggy.Errorf("Ping[%c] already tracked", c)
 	}
 	bufpool.Pool.Return(b)
+	loggy.Debug("[%d] -> PONG(%d)", ps.Serial(), c)
 }
 
 // Timeout Function, which puts the count on to the timeoutchan
@@ -78,15 +91,16 @@ func (ps *PingStruct) timeout(c uint64) {
 	if pt := ps.pings.Delete(c); pt != nil {
 		buf := bufpool.Pool.Get()
 		buf.Write(data.NewStatus(datatypes.PD_Local, datatypes.PS_Loss).ToByte())
-		ps.Recv(buf)
+		ps.PutRecv(buf)
+		loggy.Debug("[%d] PING(%d) Timeout ", ps.Serial(), c)
 	} else {
 		loggy.Debugf("ping count:%d does not exists", c)
 	}
 }
 
-func (p *PingStruct) newTimer(c uint64) *time.Timer {
+func (ps *PingStruct) newTimer(c uint64) *time.Timer {
 	f := func() {
-		p.timeout(c)
+		ps.timeout(c)
 	}
-	return time.AfterFunc(p.pingtimeout, f)
+	return time.AfterFunc(ps.pingtimeout, f)
 }
