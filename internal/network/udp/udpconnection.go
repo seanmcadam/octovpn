@@ -12,7 +12,7 @@ import (
 	"github.com/seanmcadam/loggy"
 	"github.com/seanmcadam/octovpn/common/buffer"
 	"github.com/seanmcadam/octovpn/common/datatypes"
-	"github.com/seanmcadam/octovpn/interfaces/layers"
+	"github.com/seanmcadam/octovpn/common/layers"
 	"github.com/seanmcadam/octovpn/internal/ping"
 	"github.com/seanmcadam/octovpn/internal/status"
 	"github.com/seanmcadam/octovpn/internal/tracker"

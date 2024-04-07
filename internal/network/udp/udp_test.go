@@ -1,15 +1,8 @@
 package udp
 
 import (
-	"net"
 	"testing"
 	"time"
-
-	"github.com/seanmcadam/bufferpool"
-	"github.com/seanmcadam/ctx"
-	"github.com/seanmcadam/loggy"
-	"github.com/seanmcadam/octovpn/interfaces/layers"
-	"github.com/seanmcadam/testlib/netlib"
 )
 
 // Used for debugging, set high for manual, low for automated

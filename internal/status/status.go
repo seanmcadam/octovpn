@@ -27,7 +27,7 @@ func New(cx *ctx.Ctx) (status interfaces.LayerInterface) {
 	ss.LayerInit(cx)
 	ss.AddSendDestNameHandle(datatypes.PD_Any, datatypes.PN_Status, ss.handlestatus) // Send a Pong
 	ss.AddSendDefault(ss.defaulthandler)                                             // Send a Pong
-	ss.AddRecvDefault(ss.defaulthandler)                                             // Send a Pong
+	ss.AddRecvDefault(ss.SendToParent)                                             // Send a Pong
 
 	go ss.GoRunLayer()
 	return ss
@@ -50,12 +50,12 @@ func (ss *StatusStruct) handlestatus(b interfaces.BufferInterface) {
 		ss.up = true
 		b := bufpool.Pool.Get()
 		b.Write(data.NewStatus(datatypes.PD_Parent, datatypes.PS_Up).ToByte())
-		ss.SendToParent(b)
+		ss.Recv(b)
 	case datatypes.PT_StatusDown:
 		ss.up = false
 		b := bufpool.Pool.Get()
 		b.Write(data.NewStatus(datatypes.PD_Parent, datatypes.PS_Down).ToByte())
-		ss.SendToParent(b)
+		ss.Recv(b)
 	case datatypes.PT_StatusLoss:
 		// @HERE
 	case datatypes.PT_StatusLatency:

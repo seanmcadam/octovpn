@@ -29,6 +29,7 @@ func init() {
 }
 
 func (l *LayerStruct) LayerInit(cx *ctx.Ctx) {
+	l.checkmethodfornil()
 	l.Cx = cx
 	l.S = LayerSerial(serial.Next().Uint())
 	l.C = counter.NewCounter64(cx)
@@ -44,13 +45,20 @@ func (l *LayerStruct) LayerInit(cx *ctx.Ctx) {
 
 func nodefault(b interfaces.BufferInterface) {
 	loggy.FatalfStack("No Default Defined, Buffer:%s", b)
+	// bufpool.Pool.Return(b)
 }
 
+// -
+// Layer Counter
+// -
 func (l *LayerStruct) NextCount() uint64 {
+	l.checkmethodfornil()
 	return l.C.Next().Uint()
 }
 
 func (l *LayerStruct) AddSendDefault(f func(interfaces.BufferInterface)) {
+	l.checkmethodfornil()
+	l.checkfuncfornil(f)
 	if f == nil {
 		loggy.FatalfStack("Default Handler nil")
 	}
@@ -58,6 +66,8 @@ func (l *LayerStruct) AddSendDefault(f func(interfaces.BufferInterface)) {
 }
 
 func (l *LayerStruct) AddRecvDefault(f func(interfaces.BufferInterface)) {
+	l.checkmethodfornil()
+	l.checkfuncfornil(f)
 	if f == nil {
 		loggy.FatalfStack("Default Handler nil")
 	}
@@ -65,13 +75,14 @@ func (l *LayerStruct) AddRecvDefault(f func(interfaces.BufferInterface)) {
 }
 
 func (l *LayerStruct) AddSendDestNameHandle(d datatypes.PDest, n datatypes.PName, f func(interfaces.BufferInterface)) {
-	if f == nil {
-		loggy.FatalfStack("Dest:%s Name:%s", d, n)
-	}
+	l.checkmethodfornil()
+	l.checkfuncfornil(f)
 	l.sendmatrix.AddDestNameHandle(d, n, f)
 }
 
 func (l *LayerStruct) AddSendDestHandle(d datatypes.PDest, f func(interfaces.BufferInterface)) {
+	l.checkmethodfornil()
+	l.checkfuncfornil(f)
 	if f == nil {
 		loggy.FatalfStack("Dest:%s", d)
 	}
@@ -79,6 +90,8 @@ func (l *LayerStruct) AddSendDestHandle(d datatypes.PDest, f func(interfaces.Buf
 }
 
 func (l *LayerStruct) AddRecvDestNameHandle(d datatypes.PDest, n datatypes.PName, f func(interfaces.BufferInterface)) {
+	l.checkmethodfornil()
+	l.checkfuncfornil(f)
 	if f == nil {
 		loggy.FatalfStack("Dest:%s Name:%s", d, n)
 	}
@@ -86,6 +99,8 @@ func (l *LayerStruct) AddRecvDestNameHandle(d datatypes.PDest, n datatypes.PName
 }
 
 func (l *LayerStruct) AddRecvDestHandle(d datatypes.PDest, f func(interfaces.BufferInterface)) {
+	l.checkmethodfornil()
+	l.checkfuncfornil(f)
 	if f == nil {
 		loggy.FatalfStack("Dest:%s", d)
 	}
@@ -93,14 +108,17 @@ func (l *LayerStruct) AddRecvDestHandle(d datatypes.PDest, f func(interfaces.Buf
 }
 
 func (l *LayerStruct) Serial() uint64 {
+	l.checkmethodfornil()
 	return uint64(l.S)
 }
 
 func (l *LayerStruct) RecvCh() chan interfaces.BufferInterface {
+	l.checkmethodfornil()
 	return l.parentch
 }
 
 func (l *LayerStruct) SendToParent(b interfaces.BufferInterface) {
+	l.checkmethodfornil()
 	select {
 	case <-l.Cx.DoneChan():
 	case l.parentch <- b:
@@ -116,6 +134,7 @@ func (l *LayerStruct) SendToParent(b interfaces.BufferInterface) {
 }
 
 func (l *LayerStruct) Recv(b interfaces.BufferInterface) {
+	l.checkmethodfornil()
 
 	if l.Cx.Done() {
 		bufpool.Pool.Return(b)
@@ -134,7 +153,9 @@ func (l *LayerStruct) Recv(b interfaces.BufferInterface) {
 		}()
 	}
 }
+
 func (l *LayerStruct) Send(b interfaces.BufferInterface) {
+	l.checkmethodfornil()
 
 	if l.Cx.Done() {
 		bufpool.Pool.Return(b)
@@ -155,10 +176,12 @@ func (l *LayerStruct) Send(b interfaces.BufferInterface) {
 }
 
 func (l *LayerStruct) Close() {
+	l.checkmethodfornil()
 	l.Cx.Cancel()
 }
 
 func (l *LayerStruct) GoRunLayer() {
+	l.checkmethodfornil()
 	defer close(l.sendch)
 	defer close(l.recvch)
 
@@ -171,4 +194,15 @@ func (l *LayerStruct) GoRunLayer() {
 		l.recvmatrix.HandleBuffer(b)
 	}
 
+}
+
+func (l *LayerStruct) checkfuncfornil(any) {
+	if l == nil {
+		loggy.FatalStack("nil function")
+	}
+}
+func (l *LayerStruct) checkmethodfornil() {
+	if l == nil {
+		loggy.FatalStack("nil method")
+	}
 }

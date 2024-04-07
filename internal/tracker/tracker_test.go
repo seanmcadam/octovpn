@@ -5,10 +5,6 @@ import (
 	"time"
 
 	"github.com/seanmcadam/ctx"
-	"github.com/seanmcadam/loggy"
-	"github.com/seanmcadam/octovpn/common/buffer"
-	"github.com/seanmcadam/octovpn/common/data"
-	"github.com/seanmcadam/octovpn/common/datatypes"
 )
 
 func TestCompile(t *testing.T) {}

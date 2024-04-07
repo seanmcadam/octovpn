@@ -6,16 +6,15 @@ import (
 
 	"github.com/seanmcadam/ctx"
 	"github.com/seanmcadam/loggy"
-	"github.com/seanmcadam/octovpn/common/status"
+	"github.com/seanmcadam/octovpn/common/bufpool"
 	"github.com/seanmcadam/octovpn/interfaces"
 )
 
 type UDPClientStruct struct {
-	cx     *ctx.Ctx
-	ch     chan interfaces.LayerInterface
-	conn   *net.UDPConn
-	raddr  *net.UDPAddr
-	status *status.StatusStruct
+	cx    *ctx.Ctx
+	ch    chan interfaces.LayerInterface
+	conn  *net.UDPConn
+	raddr *net.UDPAddr
 }
 
 // Client()
@@ -25,10 +24,9 @@ func Client(cx *ctx.Ctx, raddr *net.UDPAddr) (ch chan interfaces.LayerInterface,
 
 	ch = make(chan interfaces.LayerInterface, 1)
 	client := &UDPClientStruct{
-		cx:     cx,
-		ch:     ch,
-		raddr:  raddr,
-		status: status.New(cx),
+		cx:    cx,
+		ch:    ch,
+		raddr: raddr,
 	}
 	go client.goRecv()
 
@@ -71,8 +69,9 @@ func (uc *UDPClientStruct) goRecv() {
 			if err != nil {
 				loggy.Fatalf("Err:%s", err)
 			}
-			b := pool.Get().Append(buffer[:n])
-			connection.PushRecv(b)
+			b := bufpool.Pool.Get()
+			b.Write(buffer[:n])
+			connection.SendToParent(b)
 		}
 	}
 }

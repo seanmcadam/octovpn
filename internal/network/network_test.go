@@ -6,9 +6,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/seanmcadam/bufferpool"
 	"github.com/seanmcadam/ctx"
-	"github.com/seanmcadam/octovpn/interfaces/layers"
+	"github.com/seanmcadam/octovpn/common/bufpool"
+	"github.com/seanmcadam/octovpn/interfaces"
 	"github.com/seanmcadam/testlib/netlib"
 )
 
@@ -18,14 +18,14 @@ var establishTimeout time.Duration = time.Second
 func TestCompile(t *testing.T) {}
 
 func TestLayersConnection(t *testing.T) {
-	var server, client layers.LayerInterface
+	var server, client interfaces.LayerInterface
 
-	server, client = layers.CreateLayerPair()
+	server, client = interfaces.CreateLayerPair()
 	connectionValidate(t, server, client)
 }
 
 func TestTCPConnection(t *testing.T) {
-	var server, client layers.LayerInterface
+	var server, client interfaces.LayerInterface
 	var err error
 
 	server, client, err = createTCPPair(t)
@@ -38,7 +38,7 @@ func TestTCPConnection(t *testing.T) {
 }
 
 func TestUDPConnection(t *testing.T) {
-	var server, client layers.LayerInterface
+	var server, client interfaces.LayerInterface
 	var err error
 
 	server, client, err = createUDPPair(t)
@@ -122,7 +122,7 @@ func TestUDPConnection(t *testing.T) {
 //	server.Close()
 //}
 
-func createTCPPair(t *testing.T) (server layers.LayerInterface, client layers.LayerInterface, err error) {
+func createTCPPair(t *testing.T) (server interfaces.LayerInterface, client interfaces.LayerInterface, err error) {
 	cx := ctx.New()
 	ip := net.IPv4(127, 0, 0, 1)
 	port := int(netlib.GetRandomNetworkPort())
@@ -131,7 +131,7 @@ func createTCPPair(t *testing.T) (server layers.LayerInterface, client layers.La
 	return createPair(t, cx, addr)
 }
 
-func createUDPPair(t *testing.T) (server layers.LayerInterface, client layers.LayerInterface, err error) {
+func createUDPPair(t *testing.T) (server interfaces.LayerInterface, client interfaces.LayerInterface, err error) {
 	cx := ctx.New()
 	ip := net.IPv4(127, 0, 0, 1)
 	port := int(netlib.GetRandomNetworkPort())
@@ -140,7 +140,7 @@ func createUDPPair(t *testing.T) (server layers.LayerInterface, client layers.La
 	return createPair(t, cx, addr)
 }
 
-func createPair(t *testing.T, cx *ctx.Ctx, addr net.Addr) (server layers.LayerInterface, client layers.LayerInterface, err error) {
+func createPair(t *testing.T, cx *ctx.Ctx, addr net.Addr) (server interfaces.LayerInterface, client interfaces.LayerInterface, err error) {
 	serverch, err := Server(cx, addr)
 	if err != nil {
 		t.Errorf("Server Err:%s", err)
@@ -177,9 +177,9 @@ func createPair(t *testing.T, cx *ctx.Ctx, addr net.Addr) (server layers.LayerIn
 	return server, client, err
 }
 
-func connectionValidate(t *testing.T, server layers.LayerInterface, client layers.LayerInterface) {
+func connectionValidate(t *testing.T, server interfaces.LayerInterface, client interfaces.LayerInterface) {
 
-	p := bufferpool.New()
+	p := bufpool.Pool.Get()
 	b1data := []byte("Hi There Cli")
 	b2data := []byte("Hi There Srv")
 	b1 := p.Get().Append(b1data)

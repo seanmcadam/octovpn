@@ -13,10 +13,10 @@ import (
 
 	"github.com/seanmcadam/ctx"
 	"github.com/seanmcadam/octovpn/common/layers"
-	"github.com/seanmcadam/octovpn/common/ping"
-	"github.com/seanmcadam/octovpn/common/status"
 	"github.com/seanmcadam/octovpn/interfaces"
 	"github.com/seanmcadam/octovpn/internal/network"
+	"github.com/seanmcadam/octovpn/internal/ping"
+	"github.com/seanmcadam/octovpn/internal/status"
 )
 
 //

@@ -1,7 +1,5 @@
-// 
 // network package allows for generic access to the underlying protocols (TCP and UDP for now)
 // It returns layer interfaces, to seemlessly integrate with the above layers
-//
 package network
 
 import (
@@ -9,8 +7,7 @@ import (
 
 	"github.com/seanmcadam/ctx"
 	"github.com/seanmcadam/loggy"
-	log "github.com/seanmcadam/loggy"
-	"github.com/seanmcadam/octovpn/interfaces/layers"
+	"github.com/seanmcadam/octovpn/interfaces"
 	"github.com/seanmcadam/octovpn/internal/network/tcp"
 	"github.com/seanmcadam/octovpn/internal/network/udp"
 )
@@ -34,7 +31,7 @@ func Client(cx *ctx.Ctx, addr net.Addr) (chan interfaces.LayerInterface, error) 
 		}
 		return udp.Client(cx, udpAddr)
 	default:
-		log.Panic()
+		loggy.Panic()
 	}
 
 	return nil, nil
@@ -59,7 +56,7 @@ func Server(cx *ctx.Ctx, addr net.Addr) (ch chan interfaces.LayerInterface, err 
 		}
 		return udp.Client(cx, udpAddr)
 	default:
-		log.Panic()
+		loggy.Panic()
 	}
 
 	return
