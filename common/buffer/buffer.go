@@ -3,29 +3,28 @@ package buffer
 import (
 	"fmt"
 
-	"github.com/seanmcadam/counter"
-	"github.com/seanmcadam/counter/common"
 	"github.com/seanmcadam/ctx"
 	"github.com/seanmcadam/loggy"
+	"github.com/seanmcadam/octovpn/common/counter"
 	"github.com/seanmcadam/octovpn/common/data"
 	"github.com/seanmcadam/octovpn/common/datatypes"
 	"github.com/seanmcadam/octovpn/interfaces"
 )
 
-var serial counter.Counter
+var serial *counter.CounterStruct[uint32]
 
 func init() {
-	serial = counter.New(ctx.New(), common.BIT8)
+	serial = counter.New32(ctx.New())
 }
 
 type Buffer struct {
-	serial counter.Count
+	serial uint32
 	buffer data.Data
 }
 
 func New() (newb *Buffer) {
 	newb = &Buffer{
-		serial: serial.Next(),
+		serial: serial.Next().Uint(),
 	}
 	return newb
 }
@@ -89,7 +88,7 @@ func (b *Buffer) Write(buf []byte) (int, error) {
 
 func (b *Buffer) String() string {
 	b.checkmethodfornil()
-	return fmt.Sprintf("Buffer[%d]%s", b.serial.Uint(), b.buffer.String())
+	return fmt.Sprintf("Buffer[%d]%s", b.serial, b.buffer.String())
 }
 
 func (b *Buffer) checkmethodfornil() {

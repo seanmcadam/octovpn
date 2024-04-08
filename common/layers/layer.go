@@ -1,11 +1,10 @@
 package layers
 
 import (
-	"github.com/seanmcadam/counter"
-	"github.com/seanmcadam/counter/common"
 	"github.com/seanmcadam/ctx"
 	"github.com/seanmcadam/loggy"
 	"github.com/seanmcadam/octovpn/common/bufpool"
+	"github.com/seanmcadam/octovpn/common/counter"
 	"github.com/seanmcadam/octovpn/common/datatypes"
 	"github.com/seanmcadam/octovpn/interfaces"
 )
@@ -15,7 +14,7 @@ type LayerSerial uint64
 type LayerStruct struct {
 	Cx         *ctx.Ctx
 	S          LayerSerial
-	C          counter.Counter
+	C          *counter.CounterStruct[uint64]
 	sendch     chan interfaces.BufferInterface
 	recvch     chan interfaces.BufferInterface
 	parentch   chan interfaces.BufferInterface
@@ -23,17 +22,17 @@ type LayerStruct struct {
 	recvmatrix *Matrix
 }
 
-var serial counter.Counter
+var serial *counter.CounterStruct[uint64]
 
 func init() {
-	serial = counter.New(ctx.New(), common.BIT32)
+	serial = counter.New64(ctx.New())
 }
 
 func (l *LayerStruct) LayerInit(cx *ctx.Ctx) {
 	l.Checkmethodfornil()
 	l.Cx = cx
 	l.S = LayerSerial(serial.Next().Uint())
-	l.C = counter.New(cx,common.BIT64)
+	l.C = counter.New64(cx)
 	l.sendch = make(chan interfaces.BufferInterface, 5)
 	l.recvch = make(chan interfaces.BufferInterface, 5)
 	l.parentch = make(chan interfaces.BufferInterface, 5)

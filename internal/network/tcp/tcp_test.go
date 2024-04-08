@@ -30,7 +30,7 @@ func TestConnection(t *testing.T) {
 	_ = srvconn
 	_ = cliconn
 
-	time.Sleep(3*time.Second)
+	time.Sleep(3 * time.Second)
 
 	server.Close()
 }
@@ -50,7 +50,7 @@ func TestUseConnection(t *testing.T) {
 	sb2 := srvconn.GetRecv()
 	_ = sb2
 
-	time.Sleep(3*time.Second)
+	time.Sleep(3 * time.Second)
 	server.Close()
 }
 

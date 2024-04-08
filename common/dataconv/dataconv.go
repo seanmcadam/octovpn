@@ -4,7 +4,10 @@ import (
 	"time"
 
 	"github.com/seanmcadam/loggy"
+	"golang.org/x/exp/constraints"
 )
+
+type Uint[T constraints.Unsigned] uint
 
 func BytesToUint8BigEndian(b []byte) uint8 {
 	if len(b) < 1 {

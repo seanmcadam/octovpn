@@ -25,9 +25,9 @@ func New(cx *ctx.Ctx) (status interfaces.LayerInterface) {
 	}
 
 	ss.LayerInit(cx)
-	ss.AddSendDestNameHandle(datatypes.PD_Any, datatypes.PN_Status, ss.handlestatus) // Send a Pong
-	ss.AddSendDefault(ss.defaulthandler)                                             // Send a Pong
-	ss.AddRecvDefault(ss.SendToParent)                                             // Send a Pong
+	ss.AddSendDestNameHandle(datatypes.PD_Any, datatypes.PN_Status, ss.handlestatus) 
+	ss.AddSendDefault(ss.defaulthandler)                                             
+	ss.AddRecvDefault(ss.SendToParent)                                             
 
 	go ss.GoRunLayer()
 	return ss

@@ -3,11 +3,10 @@ package ping
 import (
 	"time"
 
-	"github.com/seanmcadam/counter"
-	"github.com/seanmcadam/counter/common"
 	"github.com/seanmcadam/ctx"
 	"github.com/seanmcadam/loggy"
 	"github.com/seanmcadam/octovpn/common/bufpool"
+	"github.com/seanmcadam/octovpn/common/counter"
 	"github.com/seanmcadam/octovpn/common/data"
 	"github.com/seanmcadam/octovpn/common/datatypes"
 	"github.com/seanmcadam/octovpn/common/layers"
@@ -22,7 +21,7 @@ type pingTracker struct {
 
 type PingStruct struct {
 	layers.LayerStruct
-	counter     counter.Counter
+	counter     *counter.CounterStruct[uint64]
 	pings       lockmgr.MapUint[uint64, pingTracker]
 	pingtimeout time.Duration
 	pingfreq    time.Duration
@@ -35,16 +34,10 @@ func New(cx *ctx.Ctx, pingfreq time.Duration, pingtimeout time.Duration) (ping i
 	}
 
 	ps := &PingStruct{
-		counter:     counter.New(cx, common.BIT64),
+		counter:     counter.New64(cx),
 		pingtimeout: pingtimeout,
 		pingfreq:    pingfreq,
 	}
-
-	f := func() {
-		ps.pingTimer()
-	}
-
-	ps.pingtimer = time.AfterFunc(pingfreq, f)
 
 	ps.pings.InitMap()
 	ps.LayerInit(cx)
@@ -55,6 +48,10 @@ func New(cx *ctx.Ctx, pingfreq time.Duration, pingtimeout time.Duration) (ping i
 	ps.AddRecvDefault(ps.SendToParent)                                               // Send a Pong
 
 	go ps.GoRunLayer()
+
+	// Start pining one second
+	ps.pingtimer = time.AfterFunc(time.Second, func() { ps.pingTimer() })
+
 	return ps
 
 }
@@ -111,8 +108,7 @@ func (ps *PingStruct) newTimer(c uint64) *time.Timer {
 
 func (ps *PingStruct) pingTimer() {
 	ps.Checkmethodfornil()
-	n := ps.C.Next()
-	c := n.Uint()
+	c := ps.C.Next().Uint()
 	buf := bufpool.Pool.Get()
 	buf.Write(data.NewPing(datatypes.PD_Local, c).ToByte())
 	ps.PutRecv(buf)

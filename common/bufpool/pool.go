@@ -1,16 +1,15 @@
 package bufpool
 
 import (
-	"github.com/seanmcadam/counter"
-	"github.com/seanmcadam/counter/common"
 	"github.com/seanmcadam/ctx"
 	"github.com/seanmcadam/octovpn/common/buffer"
+	"github.com/seanmcadam/octovpn/common/counter"
 	"github.com/seanmcadam/octovpn/common/lockmgr"
 	"github.com/seanmcadam/octovpn/interfaces"
 )
 
 type pool struct {
-	serial  counter.Counter
+	serial  *counter.CounterStruct[uint8]
 	buffers lockmgr.Lifo[interfaces.BufferInterface]
 	getch   chan interfaces.BufferInterface
 }
@@ -19,7 +18,7 @@ var Pool *pool
 
 func init() {
 	Pool = &pool{
-		serial: counter.New(ctx.New(), common.BIT32),
+		serial: counter.New8(ctx.New()),
 		getch:  make(chan interfaces.BufferInterface, 10),
 	}
 	go Pool.goPool()

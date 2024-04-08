@@ -1,8 +1,8 @@
-github.com/seanmcadam/counter v1.0.5 h1:7ECWzm3niulGdJnRAovXirHYVtQZDTLgDRgRxqghwOQ=
-github.com/seanmcadam/counter v1.0.5/go.mod h1:lmjP1ugtxknakoSOmBAuXMHtvqnYyOfPgtVgpNt6VKs=
 github.com/seanmcadam/ctx v1.0.0 h1:JhNJpMXoPXIU1lh+t08yHQQGPdquRnY9Io46JMw4DL8=
 github.com/seanmcadam/ctx v1.0.0/go.mod h1:N3ARM65sVBGFMZuo7XBs1Wuu5Wog/PrQIjm3pX36R2s=
 github.com/seanmcadam/loggy v1.0.0 h1:rKvlCoerBWg0wR/JAXNqYv6d5RICYHHRHbJ2cFHws/M=
 github.com/seanmcadam/loggy v1.0.0/go.mod h1:No3SEUbhuHiwJSNGG/UBR3fpC+qUPZyCWrue8MKBZJ0=
 github.com/seanmcadam/testlib v0.0.0-20240318015540-79f53e66dde6 h1:lyMM58D7nCtdSfKTXV5qJrfB750gbAMvMQMP7k8Ofis=
 github.com/seanmcadam/testlib v0.0.0-20240318015540-79f53e66dde6/go.mod h1:4TYEvofQgDFluKR64HIdDhz6yOicLvCUxo66bsUfIuw=
+golang.org/x/exp v0.0.0-20240404231335-c0f41cb1a7a0 h1:985EYyeCOxTpcgOTJpflJUwOeEz0CQOdPt73OzpE9F8=
+golang.org/x/exp v0.0.0-20240404231335-c0f41cb1a7a0/go.mod h1:/lliqkxwWAhPjf5oSOIJup2XcqJaw8RGS6k3TGEc7GI=
