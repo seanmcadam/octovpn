@@ -4,6 +4,7 @@ import (
 	"fmt"
 
 	"github.com/seanmcadam/counter"
+	"github.com/seanmcadam/counter/common"
 	"github.com/seanmcadam/ctx"
 	"github.com/seanmcadam/loggy"
 	"github.com/seanmcadam/octovpn/common/data"
@@ -14,7 +15,7 @@ import (
 var serial counter.Counter
 
 func init() {
-	serial = counter.NewCounter8(ctx.New())
+	serial = counter.New(ctx.New(), common.BIT8)
 }
 
 type Buffer struct {

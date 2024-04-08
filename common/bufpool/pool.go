@@ -2,6 +2,7 @@ package bufpool
 
 import (
 	"github.com/seanmcadam/counter"
+	"github.com/seanmcadam/counter/common"
 	"github.com/seanmcadam/ctx"
 	"github.com/seanmcadam/octovpn/common/buffer"
 	"github.com/seanmcadam/octovpn/common/lockmgr"
@@ -18,7 +19,7 @@ var Pool *pool
 
 func init() {
 	Pool = &pool{
-		serial: counter.NewCounter32(ctx.New()),
+		serial: counter.New(ctx.New(), common.BIT32),
 		getch:  make(chan interfaces.BufferInterface, 10),
 	}
 	go Pool.goPool()

@@ -89,7 +89,7 @@ func (u *UDPServerStruct) goRecv() {
 			}(con, addr)
 		}
 
-		con.Recv(buf)
+		con.PutRecv(buf)
 
 	}
 }

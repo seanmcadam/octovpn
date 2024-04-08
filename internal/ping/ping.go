@@ -4,6 +4,7 @@ import (
 	"time"
 
 	"github.com/seanmcadam/counter"
+	"github.com/seanmcadam/counter/common"
 	"github.com/seanmcadam/ctx"
 	"github.com/seanmcadam/loggy"
 	"github.com/seanmcadam/octovpn/common/bufpool"
@@ -34,18 +35,15 @@ func New(cx *ctx.Ctx, pingfreq time.Duration, pingtimeout time.Duration) (ping i
 	}
 
 	ps := &PingStruct{
-		counter:     counter.NewCounter64(cx),
+		counter:     counter.New(cx, common.BIT64),
 		pingtimeout: pingtimeout,
 		pingfreq:    pingfreq,
 	}
+
 	f := func() {
-		c := ps.C.Next().Uint()
-		buf := bufpool.Pool.Get()
-		buf.Write(data.NewPing(datatypes.PD_Local, c).ToByte())
-		ps.PutRecv(buf)
-		ps.pingtimer.Reset(ps.pingfreq)
-		//loggy.Debugf("[%d] PING(%d) -> ", ps.Serial(), c)
+		ps.pingTimer()
 	}
+
 	ps.pingtimer = time.AfterFunc(pingfreq, f)
 
 	ps.pings.InitMap()
@@ -109,4 +107,15 @@ func (ps *PingStruct) newTimer(c uint64) *time.Timer {
 		ps.timeout(c)
 	}
 	return time.AfterFunc(ps.pingtimeout, f)
+}
+
+func (ps *PingStruct) pingTimer() {
+	ps.Checkmethodfornil()
+	n := ps.C.Next()
+	c := n.Uint()
+	buf := bufpool.Pool.Get()
+	buf.Write(data.NewPing(datatypes.PD_Local, c).ToByte())
+	ps.PutRecv(buf)
+	ps.pingtimer.Reset(ps.pingfreq)
+	//loggy.Debugf("[%d] PING(%d) -> ", ps.Serial(), c)
 }

@@ -2,6 +2,7 @@ package layers
 
 import (
 	"github.com/seanmcadam/counter"
+	"github.com/seanmcadam/counter/common"
 	"github.com/seanmcadam/ctx"
 	"github.com/seanmcadam/loggy"
 	"github.com/seanmcadam/octovpn/common/bufpool"
@@ -25,14 +26,14 @@ type LayerStruct struct {
 var serial counter.Counter
 
 func init() {
-	serial = counter.NewCounter32(ctx.New())
+	serial = counter.New(ctx.New(), common.BIT32)
 }
 
 func (l *LayerStruct) LayerInit(cx *ctx.Ctx) {
 	l.Checkmethodfornil()
 	l.Cx = cx
 	l.S = LayerSerial(serial.Next().Uint())
-	l.C = counter.NewCounter64(cx)
+	l.C = counter.New(cx,common.BIT64)
 	l.sendch = make(chan interfaces.BufferInterface, 5)
 	l.recvch = make(chan interfaces.BufferInterface, 5)
 	l.parentch = make(chan interfaces.BufferInterface, 5)
