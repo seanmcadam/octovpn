@@ -64,6 +64,7 @@ func New(cx *ctx.Ctx, conn net.Conn, rw ...func([]byte) (int, error)) interfaces
 	cs.AddSendDestNameHandle(datatypes.PD_Error, datatypes.PN_Error, cs.SendToParent)
 	cs.AddSendDefault(cs.sendDefaultHandler)
 	// Recv (up from child)
+	cs.AddRecvDestNameHandle(datatypes.PD_Any, datatypes.PN_Empty, cs.Discard)
 	cs.AddRecvDestNameHandle(datatypes.PD_Protocol, datatypes.PN_Count, cs.tracker.Send)
 	cs.AddRecvDestNameHandle(datatypes.PD_Protocol, datatypes.PN_Recv, cs.tracker.Send)
 	cs.AddRecvDestNameHandle(datatypes.PD_Protocol, datatypes.PN_Ping, cs.ping.Send)
@@ -78,7 +79,13 @@ func New(cx *ctx.Ctx, conn net.Conn, rw ...func([]byte) (int, error)) interfaces
 	cs.AddRecvDefault(cs.recvDefaultHandler)
 
 	if conn != nil {
-		cs.id = fmt.Sprintf("[%d]%s:%s->%s", cs.Serial(), cs.conn.LocalAddr().Network(), cs.conn.LocalAddr().String(), cs.conn.RemoteAddr().String())
+		s := cs.Serial()
+		p := cs.conn.LocalAddr().Network()
+		l := cs.conn.LocalAddr().String()
+		// r := cs.conn.RemoteAddr().String()
+		r := "remote"
+
+		cs.id = fmt.Sprintf("[%d]%s:%s->%s", s, p, l, r)
 	} else {
 		cs.id = fmt.Sprintf("[%d]no net info", cs.Serial())
 	}
@@ -87,6 +94,15 @@ func New(cx *ctx.Ctx, conn net.Conn, rw ...func([]byte) (int, error)) interfaces
 
 	go cs.GoRunLayer()
 	go cs.goRecv()
+
+	//
+	// For Network Connections Immediatly send PD_Any, PN_Empty -> so it can be discarded
+	// On UDP connections is forces the client to send and establish a connection
+	// It is just a bonus on TCP connections
+	//
+	b := bufpool.Pool.Get()
+	b.Write(data.NewEmpty(datatypes.PD_Any).ToByte())
+	cs.Send(b)
 
 	return interfaces.LayerInterface(cs)
 }
@@ -109,13 +125,13 @@ func (cs *ConnectionStruct) sendAddCount(b interfaces.BufferInterface) {
 func (cs *ConnectionStruct) sendDefaultHandler(b interfaces.BufferInterface) {
 	cs.Checkmethodfornil()
 	cs.Checkbufferfornil(b)
-	loggy.ErrorfStack("send Default Buf:%s", b)
+	loggy.ErrorfStack("SEND Default Buf:%s", b)
 }
 
 func (cs *ConnectionStruct) recvDefaultHandler(b interfaces.BufferInterface) {
 	cs.Checkmethodfornil()
 	cs.Checkbufferfornil(b)
-	loggy.ErrorfStack("send Default Buf:%s", b)
+	loggy.ErrorfStack("RECV Default Buf:%s", b)
 }
 
 // -

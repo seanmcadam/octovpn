@@ -1,22 +1,29 @@
 package udp
 
 import (
+	"bytes"
+	"fmt"
 	"net"
 
 	"github.com/seanmcadam/ctx"
 	"github.com/seanmcadam/loggy"
-	"github.com/seanmcadam/octovpn/common/bufpool"
 	"github.com/seanmcadam/octovpn/common/lockmgr"
 	"github.com/seanmcadam/octovpn/interfaces"
 	"github.com/seanmcadam/octovpn/internal/network/connection"
 )
+
+type connStruct struct {
+	conn interfaces.LayerInterface
+	ch   chan *bytes.Buffer
+}
 
 type UDPServerStruct struct {
 	cx          *ctx.Ctx
 	ch          chan interfaces.LayerInterface
 	laddr       *net.UDPAddr
 	conn        *net.UDPConn
-	connections lockmgr.MapString[string, interfaces.LayerInterface]
+	connections lockmgr.MapString[string, *connStruct]
+	buffers     lockmgr.Lifo[bytes.Buffer]
 }
 
 //
@@ -40,7 +47,7 @@ func Server(cx *ctx.Ctx, laddr *net.UDPAddr) (ch chan interfaces.LayerInterface,
 		return
 	}
 
-	loggy.Debugf("Listening %s", laddr)
+	loggy.Debugf("Server Listening %s", laddr)
 
 	ch = make(chan interfaces.LayerInterface, 1)
 	server = &UDPServerStruct{
@@ -61,39 +68,82 @@ func (u *UDPServerStruct) goRecv() {
 		loggy.Debugf("goRecv() Defer() called %s", u.laddr)
 	}(u)
 
+	var buffer []byte = make([]byte, 0, 2048)
 	for !u.cx.Done() {
-		var buffer = make([]byte, 2048)
+		b := u.get()
 		n, clientAddr, err := u.conn.ReadFromUDP(buffer)
 		if err != nil {
 			loggy.Fatalf("Err:%s", err)
 		}
 
-		buf := bufpool.Pool.Get()
-		buf.Write(buffer[:n-1])
-		addr := clientAddr.String()
-
-		// Validate Buffer here
+		if n > 0 {
+			b.Write(buffer[:n-1])
+			buffer = buffer[:0]
+		}
 
 		loggy.Debugf("%s->%s ReadFromUDP()", u.laddr.String(), clientAddr.String())
 
+		addr := clientAddr.String()
 		con := u.connections.Get(addr)
 		if con == nil {
-			con := connection.New(u.cx.WithCancel(), u.conn, u.conn.Write)
+			con := &connStruct{
+				ch: make(chan *bytes.Buffer, 5),
+			}
+			// --
+			// Read()
+			// Assumed that Dst has capacity, and is zeroed out already
+			// --
+			read := func(dst []byte) (n int, err error) {
+				select {
+				case <-u.cx.DoneChan():
+					n = 0
+				case src := <-con.ch:
+					defer u.put(src)
+					if src == nil {
+						return 0, fmt.Errorf("No Data to return")
+					}
+					ls := src.Len()
+					cd := cap(dst)
+					if ls > cd {
+						return 0, fmt.Errorf("Dst to small")
+					}
+					dst = append(dst, src.Bytes()...)
+					n = len(dst)
+				}
+				return n, err
+			}
+			con.conn = connection.New(u.cx.WithCancel(), u.conn, u.conn.Write, read)
 			u.connections.Add(addr, con)
+
 			// Clear the connection when Done()
 			go func(con interfaces.LayerInterface, addr string) {
-				select {
-				case <-con.DoneChan():
-					u.connections.Delete(addr)
-				}
-			}(con, addr)
+				<-con.DoneChan()
+				u.connections.Delete(addr)
+			}(con.conn, addr)
+
+			u.ch <- con.conn
 		}
 
-		con.PutRecv(buf)
-
+		if n > 0 {
+			con.ch <- b
+		}
 	}
 }
 
 func (u *UDPServerStruct) Close() {
 	u.cx.Cancel()
+}
+
+func (u *UDPServerStruct) put(buf *bytes.Buffer) {
+	buf.Truncate(0)
+	u.buffers.Push(buf)
+
+}
+func (u *UDPServerStruct) get() (buf *bytes.Buffer) {
+	buf = u.buffers.Pop()
+	if buf == nil {
+		var b *bytes.Buffer
+		buf = b
+	}
+	return buf
 }

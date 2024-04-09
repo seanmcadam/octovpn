@@ -20,6 +20,7 @@ type LayerStruct struct {
 	parentch   chan interfaces.BufferInterface
 	sendmatrix *Matrix
 	recvmatrix *Matrix
+	debug      bool
 }
 
 var serial *counter.CounterStruct[uint64]
@@ -28,7 +29,11 @@ func init() {
 	serial = counter.New64(ctx.New())
 }
 
-func (l *LayerStruct) LayerInit(cx *ctx.Ctx) {
+func (l *LayerStruct) LayerInit(cx *ctx.Ctx, debug ...bool) {
+	if len(debug) > 0 {
+		l.debug = true
+	}
+
 	l.Checkmethodfornil()
 	l.Cx = cx
 	l.S = LayerSerial(serial.Next().Uint())
@@ -40,7 +45,6 @@ func (l *LayerStruct) LayerInit(cx *ctx.Ctx) {
 	l.recvmatrix = NewMatrix()
 	l.sendmatrix.AddDefault(nodefault)
 	l.recvmatrix.AddDefault(nodefault)
-	// Move this
 	go l.GoRunLayer()
 	go l.goClose()
 }
@@ -104,11 +108,17 @@ func (l *LayerStruct) RecvCh() chan interfaces.BufferInterface {
 	return l.parentch
 }
 
+func (l *LayerStruct) Discard(b interfaces.BufferInterface) {
+	loggy.Debugf("DISCARD:%s", b)
+}
+
 func (l *LayerStruct) SendToParent(b interfaces.BufferInterface) {
 	l.Checkmethodfornil()
 	l.Checkbufferfornil(b)
 
-	// loggy.Debugf("SendToParent: %s", b.String())
+	if l.debug {
+		loggy.Debugf("SendToParent: %s", b.String())
+	}
 
 	if l.Cx.Done() {
 		bufpool.Pool.Return(b)
@@ -201,13 +211,17 @@ func (l *LayerStruct) GoRunLayer() {
 			if b == nil {
 				return
 			}
-			// loggy.Debugf("send buf:%s", b.String())
+			if l.debug {
+				loggy.Debugf("send buf:%s", b.String())
+			}
 			l.sendmatrix.HandleBuffer(b)
 		case b := <-l.recvch:
 			if b == nil {
 				return
 			}
-			// loggy.Debugf("recv buf:%s", b.String())
+			if l.debug {
+				loggy.Debugf("recv buf:%s", b.String())
+			}
 			l.recvmatrix.HandleBuffer(b)
 		}
 	}
@@ -219,6 +233,9 @@ func (l *LayerStruct) DoneChan() <-chan struct{} {
 
 func (l *LayerStruct) goClose() {
 	<-l.Cx.DoneChan()
+	if l.debug {
+		loggy.Debugf("Layer Closing")
+	}
 	close(l.sendch)
 	close(l.recvch)
 	close(l.parentch)

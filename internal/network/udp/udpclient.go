@@ -58,6 +58,16 @@ func (uc *UDPClientStruct) goRecv() {
 			continue
 		}
 
+		n, err := uc.conn.Write([]byte(StartConnectionString))
+		if err != nil || n != len(StartConnectionString) {
+			if err != nil {
+				loggy.Errorf("UDP Client[%s] Err:%s", raddrstr, err)
+			} else {
+				loggy.Errorf("UDP Client[%s] n:%d Len:%d", raddrstr, n, len(StartConnectionString))
+			}
+			return
+		}
+
 		loggy.Debugf("Dialed() %s", raddrstr)
 
 		clientcx := uc.cx.WithCancel()

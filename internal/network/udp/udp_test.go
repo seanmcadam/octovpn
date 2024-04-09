@@ -1,19 +1,39 @@
 package udp
 
 import (
+	"net"
 	"testing"
 	"time"
+
+	"github.com/seanmcadam/ctx"
+	"github.com/seanmcadam/octovpn/common/bufpool"
+	"github.com/seanmcadam/octovpn/common/data"
+	"github.com/seanmcadam/octovpn/common/datatypes"
+	"github.com/seanmcadam/octovpn/interfaces"
+	"github.com/seanmcadam/testlib/netlib"
 )
 
 // Used for debugging, set high for manual, low for automated
-var establishTimeout time.Duration = time.Second
+var establishTimeout time.Duration = time.Second * 25
 
 func TestCompile(t *testing.T) {}
 
-//func TestMakeConnection(t *testing.T) {
-//	//establishTimeout = time.Minute
-//	_, _, _ = MakeConnection(t)
-//}
+func TestMakeConnection(t *testing.T) {
+	bufsrv := bufpool.Pool.Get()
+	bufcli := bufpool.Pool.Get()
+
+	bufsrv.Write(data.NewCount(datatypes.PD_Any, 1).ToByte())
+	bufsrv.Write(data.NewCount(datatypes.PD_Any, 2).ToByte())
+
+	server, srvlayer, clilayer := MakeConnection(t)
+
+	_ = server
+	srvlayer.Send(bufsrv)
+	clilayer.Send(bufcli)
+
+	select {}
+}
+
 //
 //// Setup a listen socket
 //// Create a client to connect to listen socket
@@ -135,46 +155,43 @@ func TestCompile(t *testing.T) {}
 //
 //	server.Close()
 //}
-//
-//func MakeConnection(t *testing.T) (server *UDPServerStruct, srvlayer layers.LayerInterface, clilayer layers.LayerInterface) {
-//
-//	pool := bufferpool.New()
-//
-//	cx := ctx.New()
-//	ip := net.IPv4(127, 0, 0, 1)
-//	port := int(netlib.GetRandomNetworkPort())
-//	addr := &net.UDPAddr{IP: ip, Port: port}
-//
-//	srvch, server, srverr := Server(cx, addr)
-//	if srverr != nil {
-//		t.Errorf("Server Error:%s", srverr)
-//	}
-//
-//	time.Sleep(time.Millisecond * 100)
-//
-//	clich, clierr := Client(cx, addr)
-//	if clierr != nil {
-//		t.Errorf("Server Error:%s", clierr)
-//	}
-//
-//	select {
-//	case clilayer = <-clich:
-//	case <-time.After(establishTimeout):
-//		t.Fatalf("SRVCH timeout")
-//	}
-//
-//	// Send Empty buffer to jump start the connection
-//	b := pool.Get()
-//	clilayer.Send(b)
-//	select {
-//	case srvlayer = <-srvch:
-//	case <-time.After(establishTimeout):
-//		t.Fatalf("SRVCH timeout")
-//	}
-//
-//	bsrv := <-srvlayer.RecvCh()
-//	_ = bsrv
-//
-//	return server, srvlayer, clilayer
-//}
-//
+
+func MakeConnection(t *testing.T) (server *UDPServerStruct, srvlayer interfaces.LayerInterface, clilayer interfaces.LayerInterface) {
+
+	cx := ctx.New()
+	ip := net.IPv4(127, 0, 0, 1)
+	port := int(netlib.GetRandomNetworkPort())
+	addr := &net.UDPAddr{IP: ip, Port: port}
+
+	srvch, server, srverr := Server(cx, addr)
+	if srverr != nil {
+		t.Errorf("Server Error:%s", srverr)
+	}
+
+	time.Sleep(time.Millisecond * 50)
+
+	clich, clierr := Client(cx, addr)
+	if clierr != nil {
+		t.Errorf("Server Error:%s", clierr)
+	}
+
+	select {
+	case clilayer = <-clich:
+		if clilayer == nil {
+			t.Fatal("Nil Client")
+		}
+	case <-time.After(establishTimeout):
+		t.Fatalf("Client timeout")
+	}
+
+	select {
+	case srvlayer = <-srvch:
+		if srvlayer == nil {
+			t.Fatal("Nil Server")
+		}
+	case <-time.After(establishTimeout):
+		t.Fatalf("Server timeout")
+	}
+
+	return server, srvlayer, clilayer
+}
