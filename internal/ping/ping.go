@@ -90,7 +90,7 @@ func (ps *PingStruct) timeout(c uint64) {
 	ps.Checkmethodfornil()
 	if pt := ps.pings.Delete(c); pt != nil {
 		buf := bufpool.Pool.Get()
-		buf.Write(data.NewStatus(datatypes.PD_Local, datatypes.PS_Loss).ToByte())
+		buf.Push(data.NewStatus(datatypes.PD_Local, datatypes.PS_Loss))
 		ps.PutRecv(buf)
 		loggy.Debug("[%d] PING(%d) Timeout ", ps.Serial(), c)
 	} else {
@@ -110,7 +110,7 @@ func (ps *PingStruct) pingTimer() {
 	ps.Checkmethodfornil()
 	c := ps.C.Next().Uint()
 	buf := bufpool.Pool.Get()
-	buf.Write(data.NewPing(datatypes.PD_Local, c).ToByte())
+	buf.Push(data.NewPing(datatypes.PD_Local, c))
 	ps.PutRecv(buf)
 	ps.pingtimer.Reset(ps.pingfreq)
 	//loggy.Debugf("[%d] PING(%d) -> ", ps.Serial(), c)

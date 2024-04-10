@@ -9,4 +9,5 @@ type DataInterface interface {
 	GetDest() datatypes.PDest
 	GetPType() datatypes.PType
 	ToByte() []byte
+	Length() uint16
 }

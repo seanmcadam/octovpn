@@ -35,7 +35,7 @@ func (p *pool) Return(b interfaces.BufferInterface) {
 
 func (p *pool) Clone(b interfaces.BufferInterface) (clone interfaces.BufferInterface) {
 	clone = <-p.getch
-	clone.Write(b.Bytes())
+	clone.WriteRaw(b.ReadRaw())
 	return clone
 }
 
@@ -58,8 +58,8 @@ func (p *pool) goPool() {
 	}
 }
 
-func NewBuffer(data []byte) (b interfaces.BufferInterface) {
-	b = *Pool.get()
-	b.Write(data)
-	return b
-}
+//func NewBuffer(data []byte) (b interfaces.BufferInterface) {
+//	b = *Pool.get()
+//	b.Write(data)
+//	return b
+//}

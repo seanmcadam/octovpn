@@ -7,27 +7,37 @@ import (
 )
 
 type DataCountStruct struct {
-	Pdest datatypes.PDest
-	Ptype datatypes.PType
-	Count uint64
+	Pdest  datatypes.PDest
+	Ptype  datatypes.PType
+	Count  uint64
+	length uint16
+}
+
+func (d *DataCountStruct) Length() uint16 {
+	return d.length
 }
 
 func (d *Data) CountPop() (dsc *DataCountStruct) {
 	d.checkmethodfornil()
 	dsc = &DataCountStruct{
-		Pdest: datatypes.PDest(d.TrimLastBytes(1)[0]),
-		Ptype: datatypes.PType(d.TrimLastBytes(1)[0]),
+		Pdest:  datatypes.PDest(d.TrimLastBytes(1)[0]),
+		Ptype:  datatypes.PType(d.TrimLastBytes(1)[0]),
+		length: 2,
 	}
 	plen := datatypes.PLen(dsc.Ptype & 0x0F)
 	switch plen {
 	case datatypes.PL_8:
 		dsc.Count = uint64(dataconv.BytesToUint8BigEndian(d.TrimLastBytes(1)))
+		dsc.length += 1
 	case datatypes.PL_16:
 		dsc.Count = uint64(dataconv.BytesToUint16BigEndian(d.TrimLastBytes(2)))
+		dsc.length += 2
 	case datatypes.PL_32:
 		dsc.Count = uint64(dataconv.BytesToUint32BigEndian(d.TrimLastBytes(4)))
+		dsc.length += 4
 	case datatypes.PL_64:
 		dsc.Count = uint64(dataconv.BytesToUint64BigEndian(d.TrimLastBytes(8)))
+		dsc.length += 8
 	default:
 		loggy.FatalfStack("%s", dsc.Ptype)
 	}
@@ -37,19 +47,24 @@ func (d *Data) CountPop() (dsc *DataCountStruct) {
 func (d *Data) CountPopCopy() (dsc *DataCountStruct) {
 	d.checkmethodfornil()
 	dsc = &DataCountStruct{
-		Pdest: datatypes.PDest(d.PeekLastBytes(1)[0]),
-		Ptype: datatypes.PType(d.PeekLastBytes(2)[0]),
+		Pdest:  datatypes.PDest(d.PeekLastBytes(1)[0]),
+		Ptype:  datatypes.PType(d.PeekLastBytes(2)[0]),
+		length: 2,
 	}
 	plen := datatypes.PLen(dsc.Ptype & 0x0F)
 	switch plen {
 	case datatypes.PL_8:
 		dsc.Count = uint64(dataconv.BytesToUint8BigEndian(d.PeekLastBytes(3)))
+		dsc.length += 1
 	case datatypes.PL_16:
 		dsc.Count = uint64(dataconv.BytesToUint16BigEndian(d.PeekLastBytes(4)))
+		dsc.length += 2
 	case datatypes.PL_32:
 		dsc.Count = uint64(dataconv.BytesToUint32BigEndian(d.PeekLastBytes(6)))
+		dsc.length += 4
 	case datatypes.PL_64:
 		dsc.Count = uint64(dataconv.BytesToUint64BigEndian(d.PeekLastBytes(10)))
+		dsc.length += 8
 	default:
 		loggy.FatalfStack("%s", dsc.Ptype)
 	}
@@ -60,15 +75,20 @@ func NewCount(pdest datatypes.PDest, count uint64) (dsc *DataCountStruct) {
 	dsc = &DataCountStruct{
 		Pdest: pdest,
 		Count: count,
+		length: 2,
 	}
 	if count < 0x0100 {
 		dsc.Ptype = datatypes.PT_Count8
+		dsc.length+=1
 	} else if count < 0x00010000 {
 		dsc.Ptype = datatypes.PT_Count16
+		dsc.length+=2
 	} else if count < 0x0000000100000000 {
 		dsc.Ptype = datatypes.PT_Count32
+		dsc.length+=4
 	} else {
 		dsc.Ptype = datatypes.PT_Count64
+		dsc.length+=8
 	}
 
 	return dsc

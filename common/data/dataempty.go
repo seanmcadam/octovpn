@@ -10,6 +10,10 @@ type DataEmptyStruct struct {
 	Ptype datatypes.PType
 }
 
+func (d *DataEmptyStruct) Length() uint16 {
+	return 0
+}
+
 func (d *Data) EmptyPop() (dse *DataEmptyStruct) {
 	d.checkmethodfornil()
 	dse = &DataEmptyStruct{

@@ -101,7 +101,7 @@ func New(cx *ctx.Ctx, conn net.Conn, rw ...func([]byte) (int, error)) interfaces
 	// It is just a bonus on TCP connections
 	//
 	b := bufpool.Pool.Get()
-	b.Write(data.NewEmpty(datatypes.PD_Any).ToByte())
+	b.Push(data.NewEmpty(datatypes.PD_Any))
 	cs.Send(b)
 
 	return interfaces.LayerInterface(cs)
@@ -117,7 +117,7 @@ func (cs *ConnectionStruct) sendSetDestProto(b interfaces.BufferInterface) {
 func (cs *ConnectionStruct) sendAddCount(b interfaces.BufferInterface) {
 	cs.Checkmethodfornil()
 	cs.Checkbufferfornil(b)
-	b.Write(data.NewCount(datatypes.PD_Protocol, cs.C.Next().Uint()).ToByte())
+	b.Push(data.NewCount(datatypes.PD_Protocol, cs.C.Next().Uint()))
 	cs.tracker.Send(bufpool.Pool.Clone(b))
 	cs.SendToChild(b)
 }
@@ -152,7 +152,7 @@ func (cs *ConnectionStruct) SendToChild(b interfaces.BufferInterface) {
 	}
 
 	loggy.Debugf("[%s]write() :%s", cs.id, b.String())
-	n, err := cs.write(b.Bytes())
+	n, err := cs.write(b.ReadRaw())
 	if err != nil {
 		loggy.Errorf("%s:goSend() ERROR Send() Write %s", cs.id, err)
 		return
@@ -202,7 +202,7 @@ INNERLOOP:
 		}
 
 		// loggy.Debugf("%s:goRecv Read Size=%d", cs.id, n)
-		m, err := buf.Write(b[:n])
+		m, err := buf.WriteRaw(b[:n])
 		if err != nil {
 			loggy.FatalStack("")
 		}

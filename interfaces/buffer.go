@@ -16,6 +16,8 @@ type BufferInterface interface {
 	Pop() DataInterface
 	Push(DataInterface)
 	Truncate()
-	Write(buf []byte) (int, error)
+	ReadRaw()(buf []byte)
+	WriteRaw(buf []byte) (int, error)
 	String() string
+	ValidateErr() error
 }

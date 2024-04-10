@@ -18,6 +18,7 @@ func (d *Data) GetDest() datatypes.PDest {
 	pdest := datatypes.PDest(d.PeekLastBytes(1)[0])
 	// Sanity check
 	switch pdest {
+	case datatypes.PD_Any:
 	case datatypes.PD_Local:
 	case datatypes.PD_Protocol:
 	case datatypes.PD_Connection:
@@ -125,6 +126,8 @@ func (d *Data) PopCopy() interfaces.DataInterface {
 		return d.PingPopCopy()
 	case datatypes.PN_Pong:
 		return d.PongPopCopy()
+	case datatypes.PN_Empty:
+		return d.EmptyPopCopy()
 
 	default:
 		loggy.FatalfStack("Unknown PType:%x", pname)
@@ -144,6 +147,8 @@ func (d *Data) Pop() interfaces.DataInterface {
 		return d.PingPop()
 	case datatypes.PN_Pong:
 		return d.PongPop()
+	case datatypes.PN_Empty:
+		return d.EmptyPop()
 
 	default:
 		loggy.FatalfStack("Unknown PType:%x", pname)

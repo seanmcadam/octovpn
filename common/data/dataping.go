@@ -13,6 +13,11 @@ type DataPingStruct struct {
 	Ptype datatypes.PType
 	Count uint64
 	Time  time.Time
+	length uint16
+}
+
+func (d *DataPingStruct) Length() uint16 {
+	return d.length
 }
 
 func (d *Data) PingPop() (dp *DataPingStruct) {
@@ -20,17 +25,22 @@ func (d *Data) PingPop() (dp *DataPingStruct) {
 	dp = &DataPingStruct{
 		Pdest: datatypes.PDest(d.TrimLastBytes(1)[0]),
 		Ptype: datatypes.PType(d.TrimLastBytes(1)[0]),
+		length: 10,
 	}
 	plen := datatypes.PLen(dp.Ptype & 0x0F)
 	switch plen {
 	case datatypes.PL_8:
 		dp.Count = uint64(dataconv.BytesToUint8BigEndian(d.TrimLastBytes(1)))
+		dp.length += 1
 	case datatypes.PL_16:
 		dp.Count = uint64(dataconv.BytesToUint16BigEndian(d.TrimLastBytes(2)))
+		dp.length += 2
 	case datatypes.PL_32:
 		dp.Count = uint64(dataconv.BytesToUint32BigEndian(d.TrimLastBytes(4)))
+		dp.length += 4
 	case datatypes.PL_64:
 		dp.Count = uint64(dataconv.BytesToUint64BigEndian(d.TrimLastBytes(8)))
+		dp.length += 8
 	default:
 		loggy.FatalfStack("%s", dp.Ptype)
 	}
@@ -44,24 +54,26 @@ func (d *Data) PingPopCopy() (dp *DataPingStruct) {
 	dp = &DataPingStruct{
 		Pdest: datatypes.PDest(d.PeekLastBytes(1)[0]),
 		Ptype: datatypes.PType(d.PeekLastBytes(2)[0]),
+		length: 10,
 	}
 	plen := datatypes.PLen(dp.Ptype & 0x0F)
 	switch plen {
 	case datatypes.PL_8:
 		dp.Count = uint64(dataconv.BytesToUint8BigEndian(d.PeekLastBytes(3)))
-		dp.Time = dataconv.BytesToTime(d.PeekLastBytes(11))
+		dp.length += 1
 	case datatypes.PL_16:
 		dp.Count = uint64(dataconv.BytesToUint16BigEndian(d.PeekLastBytes(4)))
-		dp.Time = dataconv.BytesToTime(d.PeekLastBytes(12))
+		dp.length += 2
 	case datatypes.PL_32:
 		dp.Count = uint64(dataconv.BytesToUint32BigEndian(d.PeekLastBytes(6)))
-		dp.Time = dataconv.BytesToTime(d.PeekLastBytes(14))
+		dp.length += 4
 	case datatypes.PL_64:
 		dp.Count = uint64(dataconv.BytesToUint64BigEndian(d.PeekLastBytes(10)))
-		dp.Time = dataconv.BytesToTime(d.PeekLastBytes(18))
+		dp.length += 8
 	default:
 		loggy.FatalfStack("%s", dp.Ptype)
 	}
+		dp.Time = dataconv.BytesToTime(d.PeekLastBytes(int(dp.length)))
 
 	return dp
 }
@@ -72,15 +84,20 @@ func NewPing(pdest datatypes.PDest, count uint64) (dp *DataPingStruct) {
 		Pdest: pdest,
 		Count: count,
 		Time:  time.Now(),
+		length: 10,
 	}
 	if count < 0x0100 {
 		dp.Ptype = datatypes.PT_Ping8
+		dp.length +=1
 	} else if count < 0x00010000 {
 		dp.Ptype = datatypes.PT_Ping16
+		dp.length +=2
 	} else if count < 0x0000000100000000 {
 		dp.Ptype = datatypes.PT_Ping32
+		dp.length +=4
 	} else {
 		dp.Ptype = datatypes.PT_Ping64
+		dp.length +=8
 	}
 	return dp
 }

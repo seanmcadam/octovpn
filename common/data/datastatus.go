@@ -6,15 +6,21 @@ import (
 )
 
 type DataStatusStruct struct {
-	Pdest datatypes.PDest
-	Ptype datatypes.PType
+	Pdest  datatypes.PDest
+	Ptype  datatypes.PType
+	length uint16
+}
+
+func (d *DataStatusStruct) Length() uint16 {
+	return d.length
 }
 
 func (d *Data) StatusPop() (dss *DataStatusStruct) {
 	d.checkmethodfornil()
 	dss = &DataStatusStruct{
-		Pdest: datatypes.PDest(d.TrimLastBytes(1)[0]),
-		Ptype: datatypes.PType(d.TrimLastBytes(1)[0]),
+		Pdest:  datatypes.PDest(d.TrimLastBytes(1)[0]),
+		Ptype:  datatypes.PType(d.TrimLastBytes(1)[0]),
+		length: 2,
 	}
 	return dss
 }
@@ -22,28 +28,38 @@ func (d *Data) StatusPop() (dss *DataStatusStruct) {
 func (d *Data) StatusPopCopy() (dss *DataStatusStruct) {
 	d.checkmethodfornil()
 	dss = &DataStatusStruct{
-		Pdest: datatypes.PDest(d.PeekLastBytes(1)[0]),
-		Ptype: datatypes.PType(d.PeekLastBytes(2)[0]),
+		Pdest:  datatypes.PDest(d.PeekLastBytes(1)[0]),
+		Ptype:  datatypes.PType(d.PeekLastBytes(2)[0]),
+		length: 2,
 	}
 	return dss
 }
 
 func NewStatus(pdest datatypes.PDest, pstatus datatypes.PStatus) (dss *DataStatusStruct) {
 	dss = &DataStatusStruct{
-		Pdest: pdest,
-		Ptype: datatypes.PType(datatypes.PN_Status) | datatypes.PType(pstatus),
+		Pdest:  pdest,
+		Ptype:  datatypes.PType(datatypes.PN_Status) | datatypes.PType(pstatus),
+		length: 2,
 	}
 	return dss
 }
 
-func (p DataStatusStruct) GetPType() datatypes.PDest {
-	p.checkmethodfornil()
+func (p DataStatusStruct) GetCount() uint64 {
+	return 0
+}
+func (p DataStatusStruct) GetDest() datatypes.PDest {
 	return p.Pdest
 }
-func (p DataStatusStruct) GetPSType() datatypes.PType {
+
+func (p DataStatusStruct) GetPType() datatypes.PType {
 	p.checkmethodfornil()
 	return p.Ptype
 }
+
+//func (p DataStatusStruct) GetPSType() datatypes.PType {
+//	p.checkmethodfornil()
+//	return p.Ptype
+//}
 
 func (c DataStatusStruct) ToByte() []byte {
 	c.checkmethodfornil()

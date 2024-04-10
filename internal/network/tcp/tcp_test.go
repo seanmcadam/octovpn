@@ -97,7 +97,7 @@ func Test10SecPacketSend(t *testing.T) {
 			select {
 			case <-time.After(time.Second):
 				buf := bufpool.Pool.Get()
-				buf.Write(data.NewCount(datatypes.PD_Connection, i).ToByte())
+				buf.Push(data.NewCount(datatypes.PD_Connection, i))
 				srvconn.Send(buf)
 				i++
 			case <-srvdone:
@@ -112,7 +112,7 @@ func Test10SecPacketSend(t *testing.T) {
 			select {
 			case <-time.After(time.Second):
 				buf := bufpool.Pool.Get()
-				buf.Write(data.NewCount(datatypes.PD_Connection, i).ToByte())
+				buf.Push(data.NewCount(datatypes.PD_Connection, i))
 				cliconn.Send(buf)
 				i++
 			case <-clidone:

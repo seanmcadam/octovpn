@@ -1,6 +1,8 @@
 package layers
 
 import (
+	"fmt"
+
 	"github.com/seanmcadam/ctx"
 	"github.com/seanmcadam/loggy"
 	"github.com/seanmcadam/octovpn/common/bufpool"
@@ -211,6 +213,12 @@ func (l *LayerStruct) GoRunLayer() {
 			if b == nil {
 				return
 			}
+			err := b.ValidateErr()
+			if err != nil {
+				loggy.Errorf("%s", l.layerErrorString("Buffer Validate", err))
+				bufpool.Pool.Return(b)
+				continue
+			}
 			if l.debug {
 				loggy.Debugf("send buf:%s", b.String())
 			}
@@ -218,6 +226,12 @@ func (l *LayerStruct) GoRunLayer() {
 		case b := <-l.recvch:
 			if b == nil {
 				return
+			}
+			err := b.ValidateErr()
+			if err != nil {
+				loggy.Errorf("%s", l.layerErrorString("Buffer Validate", err))
+				bufpool.Pool.Return(b)
+				continue
 			}
 			if l.debug {
 				loggy.Debugf("recv buf:%s", b.String())
@@ -255,4 +269,8 @@ func (l *LayerStruct) Checkmethodfornil() {
 	if l == nil {
 		loggy.FatalStack("Layer nil method")
 	}
+}
+
+func (l *LayerStruct) layerErrorString(s string, e error) string {
+	return fmt.Sprintf("Layer[%d] %s Err:%s", l.S, s, e)
 }

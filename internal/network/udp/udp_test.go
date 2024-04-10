@@ -22,8 +22,8 @@ func TestMakeConnection(t *testing.T) {
 	bufsrv := bufpool.Pool.Get()
 	bufcli := bufpool.Pool.Get()
 
-	bufsrv.Write(data.NewCount(datatypes.PD_Any, 1).ToByte())
-	bufsrv.Write(data.NewCount(datatypes.PD_Any, 2).ToByte())
+	bufsrv.Push(data.NewCount(datatypes.PD_Any, 1))
+	bufsrv.Push(data.NewCount(datatypes.PD_Any, 2))
 
 	server, srvlayer, clilayer := MakeConnection(t)
 
@@ -31,7 +31,6 @@ func TestMakeConnection(t *testing.T) {
 	srvlayer.Send(bufsrv)
 	clilayer.Send(bufcli)
 
-	select {}
 }
 
 //
