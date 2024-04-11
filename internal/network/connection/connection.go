@@ -53,30 +53,30 @@ func New(cx *ctx.Ctx, conn net.Conn, rw ...func([]byte) (int, error)) interfaces
 
 	cs.LayerInit(cx)
 	// Send from Parent, or support layers
-	cs.AddSendDestNameHandle(datatypes.PD_Local, datatypes.PN_Recv, cs.sendSetDestProto)
-	cs.AddSendDestNameHandle(datatypes.PD_Local, datatypes.PN_Ping, cs.sendSetDestProto)
-	cs.AddSendDestNameHandle(datatypes.PD_Local, datatypes.PN_Pong, cs.sendSetDestProto)
-	cs.AddSendDestNameHandle(datatypes.PD_Local, datatypes.PN_Status, cs.status.Send)
-	cs.AddSendDestNameHandle(datatypes.PD_Parent, datatypes.PN_Status, cs.SendToParent)
-	cs.AddSendDestNameHandle(datatypes.PD_Protocol, datatypes.PN_Status, cs.SendToChild)
-	cs.AddSendDestHandle(datatypes.PD_Connection, cs.sendAddCount)
-	cs.AddSendDestHandle(datatypes.PD_Any, cs.sendAddCount)
-	cs.AddSendDestNameHandle(datatypes.PD_Error, datatypes.PN_Error, cs.SendToParent)
-	cs.AddSendDefault(cs.sendDefaultHandler)
+	cs.AddParentDestHandle(datatypes.PD_Connection, cs.sendAddCount)
+	cs.AddParentDestHandle(datatypes.PD_Any, cs.sendAddCount)
+	cs.AddParentDestNameHandle(datatypes.PD_Error, datatypes.PN_Error, cs.SendToParent)
+	cs.AddParentDefault(cs.sendDefaultHandler)
 	// Recv (up from child)
-	cs.AddRecvDestNameHandle(datatypes.PD_Any, datatypes.PN_Empty, cs.Discard)
-	cs.AddRecvDestNameHandle(datatypes.PD_Protocol, datatypes.PN_Count, cs.tracker.Send)
-	cs.AddRecvDestNameHandle(datatypes.PD_Protocol, datatypes.PN_Recv, cs.tracker.Send)
-	cs.AddRecvDestNameHandle(datatypes.PD_Protocol, datatypes.PN_Ping, cs.ping.Send)
-	cs.AddRecvDestNameHandle(datatypes.PD_Protocol, datatypes.PN_Pong, cs.ping.Send)
-	cs.AddRecvDestNameHandle(datatypes.PD_Protocol, datatypes.PN_Status, cs.ping.Send)
-	cs.AddRecvDestNameHandle(datatypes.PD_Error, datatypes.PN_Error, cs.SendToChild)
-	cs.AddRecvDestNameHandle(datatypes.PD_Connection, datatypes.PN_Error, cs.SendToChild)
-	cs.AddRecvDestNameHandle(datatypes.PD_Connection, datatypes.PN_Error, cs.SendToChild)
-	cs.AddRecvDestHandle(datatypes.PD_Connection, cs.SendToParent)
-	cs.AddRecvDestHandle(datatypes.PD_Any, cs.SendToParent)
-	cs.AddSendDestNameHandle(datatypes.PD_Error, datatypes.PN_Error, cs.SendToParent)
-	cs.AddRecvDefault(cs.recvDefaultHandler)
+	cs.AddChildDestNameHandle(datatypes.PD_Any, datatypes.PN_Empty, cs.Discard)
+	cs.AddChildDestNameHandle(datatypes.PD_Local, datatypes.PN_Recv, cs.sendSetDestProto)
+	cs.AddChildDestNameHandle(datatypes.PD_Local, datatypes.PN_Ping, cs.sendSetDestProto)
+	cs.AddChildDestNameHandle(datatypes.PD_Local, datatypes.PN_Pong, cs.sendSetDestProto)
+	cs.AddChildDestNameHandle(datatypes.PD_Local, datatypes.PN_Status, cs.status.Send)
+	cs.AddChildDestNameHandle(datatypes.PD_Parent, datatypes.PN_Status, cs.SendToParent)
+	cs.AddChildDestNameHandle(datatypes.PD_Protocol, datatypes.PN_Status, cs.SendToChild)
+	cs.AddChildDestNameHandle(datatypes.PD_Protocol, datatypes.PN_Count, cs.tracker.Send)
+	cs.AddChildDestNameHandle(datatypes.PD_Protocol, datatypes.PN_Recv, cs.tracker.Send)
+	cs.AddChildDestNameHandle(datatypes.PD_Protocol, datatypes.PN_Ping, cs.ping.Send)
+	cs.AddChildDestNameHandle(datatypes.PD_Protocol, datatypes.PN_Pong, cs.ping.Send)
+	cs.AddChildDestNameHandle(datatypes.PD_Protocol, datatypes.PN_Status, cs.ping.Send)
+	cs.AddChildDestNameHandle(datatypes.PD_Error, datatypes.PN_Error, cs.SendToChild)
+	cs.AddChildDestNameHandle(datatypes.PD_Connection, datatypes.PN_Error, cs.SendToChild)
+	cs.AddChildDestNameHandle(datatypes.PD_Connection, datatypes.PN_Error, cs.SendToChild)
+	cs.AddChildDestHandle(datatypes.PD_Connection, cs.SendToParent)
+	cs.AddChildDestHandle(datatypes.PD_Any, cs.SendToParent)
+	cs.AddParentDestNameHandle(datatypes.PD_Error, datatypes.PN_Error, cs.SendToParent)
+	cs.AddChildDefault(cs.recvDefaultHandler)
 
 	if conn != nil {
 		s := cs.Serial()
@@ -93,7 +93,8 @@ func New(cx *ctx.Ctx, conn net.Conn, rw ...func([]byte) (int, error)) interfaces
 	loggy.Debugf("%s: New Connection", cs.id)
 
 	go cs.GoRunLayer()
-	go cs.goRecv()
+	go cs.goServices()
+	go cs.goChild()
 
 	//
 	// For Network Connections Immediatly send PD_Any, PN_Empty -> so it can be discarded
@@ -166,7 +167,29 @@ func (cs *ConnectionStruct) SendToChild(b interfaces.BufferInterface) {
 // --
 //
 // --
-func (cs *ConnectionStruct) goRecv() {
+func (cs *ConnectionStruct) goServices() {
+	cs.Checkmethodfornil()
+	for {
+		loggy.Debugf("[%s]:goServices() mainloop", cs.id)
+
+		select {
+		case <-cs.Cx.DoneChan():
+			return
+		case b := <-cs.ping.ParentChan():
+			cs.PutChildIn(b)
+		case b := <-cs.status.ParentChan():
+			cs.PutChildIn(b)
+		case b := <-cs.tracker.ParentChan():
+			cs.PutChildIn(b)
+		}
+
+	}
+}
+
+// --
+//
+// --
+func (cs *ConnectionStruct) goChild() {
 	cs.Checkmethodfornil()
 
 	if cs.read == nil {
@@ -175,7 +198,7 @@ func (cs *ConnectionStruct) goRecv() {
 
 INNERLOOP:
 	for {
-		loggy.Debugf("[%s]:goRecv() mainloop", cs.id)
+		loggy.Debugf("[%s]:goChild() mainloop", cs.id)
 
 		//
 		// Load the receive buffer
@@ -210,7 +233,7 @@ INNERLOOP:
 			loggy.FatalStack("")
 		}
 		loggy.Printf("%s:goRecv Buffer(%d) %s", cs.id, m, buf.String())
-		cs.PutRecv(buf)
+		cs.PutChildIn(buf)
 	}
 }
 

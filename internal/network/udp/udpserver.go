@@ -76,12 +76,13 @@ func (u *UDPServerStruct) goRecv() {
 			loggy.Fatalf("Err:%s", err)
 		}
 
+		loggy.Debugf("%s->%s ReadFromUDP() bytes:%d", u.laddr.String(), clientAddr.String(), n)
+
 		if n > 0 {
 			b.Write(buffer[:n-1])
 			buffer = buffer[:0]
 		}
 
-		loggy.Debugf("%s->%s ReadFromUDP()", u.laddr.String(), clientAddr.String())
 
 		addr := clientAddr.String()
 		con := u.connections.Get(addr)

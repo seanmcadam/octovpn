@@ -24,12 +24,6 @@ func NewMatrix() (m *Matrix) {
 func (m *Matrix) AddDestNameHandle(d datatypes.PDest, n datatypes.PName, f func(interfaces.BufferInterface)) {
 	m.checkmethodfornil()
 	m.checkfuncfornil(f)
-	if m == nil {
-		loggy.FatalfStack("nil method")
-	}
-	if f == nil {
-		loggy.FatalfStack("Dest:%s Name:%s", d, n)
-	}
 
 	if _, ok := m.destNameHandler[d]; !ok {
 		m.destNameHandler[d] = make(map[datatypes.PName]func(interfaces.BufferInterface))
@@ -39,40 +33,25 @@ func (m *Matrix) AddDestNameHandle(d datatypes.PDest, n datatypes.PName, f func(
 func (m *Matrix) AddDestHandle(d datatypes.PDest, f func(interfaces.BufferInterface)) {
 	m.checkmethodfornil()
 	m.checkfuncfornil(f)
-	if m == nil {
-		loggy.FatalfStack("nil method")
-	}
-	if f == nil {
-		loggy.FatalfStack("Dest:%s", d)
-	}
 	m.destHandler[d] = f
 }
 func (m *Matrix) AddDefault(f func(interfaces.BufferInterface)) {
 	m.checkmethodfornil()
 	m.checkfuncfornil(f)
-	if m == nil {
-		loggy.FatalfStack("nil method")
-	}
-	if f == nil {
-		loggy.FatalfStack("Default Handler nil")
-	}
 	m.defaultfunc = f
 }
 
 // --
 // HandleBuffer
-// >> Dest Name
-// >> Dest
-// >> Any  Name
-// >> Error Error - Direct packet to parent of child typically
-// >> default Function of last resort (Drops packet typically)
+// >> [Dest] [Name]   HANDLE
+// >> [Dest]          HANDLE
+// >> [Any]  [Name]   HANDLE
+// >> [Error] [Error] HANDLE- Direct packet to parent of child typically
+// >> [default]       HANDLE Function of last resort (Drops packet typically)
 // --
 func (m *Matrix) HandleBuffer(b interfaces.BufferInterface) {
 	m.checkmethodfornil()
 	m.checkbufferfornil(b)
-	if m == nil {
-		loggy.FatalfStack("nil method")
-	}
 
 	d := b.GetDest()
 	n := b.GetName()
@@ -80,7 +59,7 @@ func (m *Matrix) HandleBuffer(b interfaces.BufferInterface) {
 	// Dest/Name
 	if nmap, ok := m.destNameHandler[d]; ok {
 		if f, ok := nmap[n]; ok {
-			//loggy.Debugf(" Dest:%s Name:%s buf:%s", d, n, b.String())
+			loggy.Debugf(" Dest:%s Name:%s buf:%s", d, n, b.String())
 			f(b)
 			return
 		}
@@ -88,7 +67,7 @@ func (m *Matrix) HandleBuffer(b interfaces.BufferInterface) {
 
 	// Dest
 	if f, ok := m.destHandler[d]; ok {
-		//loggy.Debugf(" Dest Only:%s buf:%s", d, b.String())
+		loggy.Debugf(" Dest Only:%s buf:%s", d, b.String())
 		f(b)
 		return
 	}
@@ -96,7 +75,7 @@ func (m *Matrix) HandleBuffer(b interfaces.BufferInterface) {
 	// Any/Name
 	if nmap, ok := m.destNameHandler[datatypes.PD_Any]; ok {
 		if f, ok := nmap[n]; ok {
-			//loggy.Debugf(" Dest:Any Name:%s buf:%s", n, b.String())
+			loggy.Debugf(" Dest:Any Name:%s buf:%s", n, b.String())
 			f(b)
 			return
 		}
@@ -105,7 +84,7 @@ func (m *Matrix) HandleBuffer(b interfaces.BufferInterface) {
 	// Error/Error
 	if nmap, ok := m.destNameHandler[datatypes.PD_Error]; ok {
 		if f, ok := nmap[datatypes.PN_Error]; ok {
-			//loggy.Debugf(" Dest:ERROR Name:ERROR buf:%s", b.String())
+			loggy.Debugf(" Dest:ERROR Name:ERROR buf:%s", b.String())
 			f(b)
 			return
 		}

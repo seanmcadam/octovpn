@@ -216,6 +216,8 @@ func (p PType) String() string {
 		return "ArpPType"
 	case PT_Raw:
 		return "RawPType"
+	case PT_Empty:
+		return "EmptyPType"
 	case PT_Error:
 		return "ErrorPType"
 	default:

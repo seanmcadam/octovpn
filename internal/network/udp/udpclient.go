@@ -62,6 +62,10 @@ func (uc *UDPClientStruct) goRecv() {
 		clientcx := uc.cx.WithCancel()
 		uc.ch <- connection.New(clientcx, uc.conn, uc.conn.Write, uc.conn.Read)
 
+		// Force an empty write.
+		var b []byte = make([]byte, 0)
+		uc.conn.Write(b)
+
 		select {
 		case <-clientcx.DoneChan():
 		}

@@ -41,11 +41,11 @@ func New(cx *ctx.Ctx, pingfreq time.Duration, pingtimeout time.Duration) (ping i
 
 	ps.pings.InitMap()
 	ps.LayerInit(cx)
-	ps.AddSendDestNameHandle(datatypes.PD_Any, datatypes.PN_Ping, ps.handleping)     // Send a Pong
-	ps.AddSendDestNameHandle(datatypes.PD_Any, datatypes.PN_Pong, ps.handlepong)     // Update local ping
-	ps.AddRecvDestNameHandle(datatypes.PD_Local, datatypes.PN_Ping, ps.SendToParent) // Send a Pong
-	ps.AddRecvDestNameHandle(datatypes.PD_Local, datatypes.PN_Pong, ps.SendToParent) // Update local ping
-	ps.AddRecvDefault(ps.SendToParent)                                               // Send a Pong
+	ps.AddParentDestNameHandle(datatypes.PD_Any, datatypes.PN_Ping, ps.handleping)     // Send a Pong
+	ps.AddParentDestNameHandle(datatypes.PD_Any, datatypes.PN_Pong, ps.handlepong)     // Update local ping
+	ps.AddParentDestNameHandle(datatypes.PD_Local, datatypes.PN_Ping, ps.SendToParent) // Send a Pong
+	ps.AddParentDestNameHandle(datatypes.PD_Local, datatypes.PN_Pong, ps.SendToParent) // Update local ping
+	ps.AddParentDestNameHandle(datatypes.PD_Local, datatypes.PN_Status, ps.SendToParent) // Update local ping
 
 	go ps.GoRunLayer()
 
@@ -62,7 +62,7 @@ func (ps *PingStruct) handleping(b interfaces.BufferInterface) {
 	ps.Checkbufferfornil(b)
 	b.SetName(datatypes.PN_Pong)
 	b.SetDest(datatypes.PD_Local)
-	ps.PutRecv(b)
+	ps.SendToParent(b)
 
 	c := b.PopCopy().GetCount()
 	loggy.Debug("[%d] PING(%d) -> PONG", ps.Serial(), c)
@@ -91,7 +91,7 @@ func (ps *PingStruct) timeout(c uint64) {
 	if pt := ps.pings.Delete(c); pt != nil {
 		buf := bufpool.Pool.Get()
 		buf.Push(data.NewStatus(datatypes.PD_Local, datatypes.PS_Loss))
-		ps.PutRecv(buf)
+		ps.SendToParent(buf)
 		loggy.Debug("[%d] PING(%d) Timeout ", ps.Serial(), c)
 	} else {
 		loggy.Debugf("ping count:%d does not exists", c)
@@ -111,7 +111,7 @@ func (ps *PingStruct) pingTimer() {
 	c := ps.C.Next().Uint()
 	buf := bufpool.Pool.Get()
 	buf.Push(data.NewPing(datatypes.PD_Local, c))
-	ps.PutRecv(buf)
+	ps.SendToParent(buf)
 	ps.pingtimer.Reset(ps.pingfreq)
-	//loggy.Debugf("[%d] PING(%d) -> ", ps.Serial(), c)
+	loggy.Debugf("[%d] PING(%d) -> ", ps.Serial(), c)
 }

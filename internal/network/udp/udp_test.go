@@ -18,19 +18,36 @@ var establishTimeout time.Duration = time.Second * 25
 
 func TestCompile(t *testing.T) {}
 
-func TestMakeConnection(t *testing.T) {
-	bufsrv := bufpool.Pool.Get()
-	bufcli := bufpool.Pool.Get()
+func TestConnection(t *testing.T) {
 
-	bufsrv.Push(data.NewCount(datatypes.PD_Any, 1))
-	bufsrv.Push(data.NewCount(datatypes.PD_Any, 2))
+	srvconn, cliconn, err := UDPPair(ctx.New())
 
-	server, srvlayer, clilayer := MakeConnection(t)
+	_ = err
+	_ = srvconn
+	_ = cliconn
 
-	_ = server
-	srvlayer.Send(bufsrv)
-	clilayer.Send(bufcli)
+	time.Sleep(3 * time.Second)
 
+}
+
+func TestUseConnection(t *testing.T) {
+
+	b1 := bufpool.Pool.Get()
+	b2 := bufpool.Pool.Get()
+
+	b1.Push(data.NewCount(datatypes.PD_Protocol, 1))
+	b2.Push(data.NewCount(datatypes.PD_Protocol, 2))
+
+	srvconn, cliconn, err := UDPPair(ctx.New())
+
+	_ = err
+
+	cliconn.Send(b2)
+	time.Sleep(time.Millisecond * 100)
+	sb2 := srvconn.GetRecv()
+	_ = sb2
+
+	time.Sleep(3 * time.Second)
 }
 
 //

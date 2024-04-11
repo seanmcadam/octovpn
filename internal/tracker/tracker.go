@@ -42,12 +42,11 @@ func New(cx *ctx.Ctx, retrycount uint8, retrytime time.Duration) (pst interfaces
 	}
 	ts.packetmap.InitMap()
 	ts.LayerInit(cx)
-	ts.AddSendDestNameHandle(datatypes.PD_Any, datatypes.PN_Count, ts.handlecount)
-	ts.AddSendDestNameHandle(datatypes.PD_Any, datatypes.PN_Recv, ts.handlerecv)
+	ts.AddParentDestNameHandle(datatypes.PD_Any, datatypes.PN_Count, ts.handlecount)
+	ts.AddParentDestNameHandle(datatypes.PD_Any, datatypes.PN_Recv, ts.handlerecv)
+	ts.AddParentDestNameHandle(datatypes.PD_Local, datatypes.PN_Recv, ts.SendToParent)
+	ts.AddParentDestNameHandle(datatypes.PD_Local, datatypes.PN_Status, ts.SendToParent)
 
-	ts.AddRecvDestNameHandle(datatypes.PD_Local, datatypes.PN_Recv, ts.SendToParent)
-	ts.AddRecvDestNameHandle(datatypes.PD_Local, datatypes.PN_Status, ts.SendToParent)
-	ts.AddRecvDefault(ts.SendToParent)
 	go ts.GoRunLayer()
 
 	return ts
@@ -89,9 +88,9 @@ func (ts *TrackerStruct) timeout(c uint64) {
 		pt.retry++
 		if pt.retry < ts.retrycount {
 			pt.timeout.Reset(ts.retrytime)
-			ts.PutRecv(bufpool.Pool.Clone(pt.buf))
+			ts.SendToParent(bufpool.Pool.Clone(pt.buf))
 		} else {
-			ts.PutRecv(pt.buf)
+			ts.SendToParent(pt.buf)
 			ts.packetmap.Delete(c)
 		}
 	}

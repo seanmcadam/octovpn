@@ -38,6 +38,8 @@ func TestUDPPair(t *testing.T) {
 		t.Fatalf("UDPPair Err:%s", e)
 	}
 	connectionValidate(t, s, c)
+	s.Close()
+	c.Close()
 
 }
 
@@ -57,19 +59,8 @@ func TestTCPConnection(t *testing.T) {
 		t.Errorf("Error:%s", err)
 		return
 	}
+	connectionValidate(t, server, client)
 
-	server.AddRecvDefault(func(b interfaces.BufferInterface) { loggy.Debugf("DefaultRecv:%s", b) })
-	client.AddRecvDefault(func(b interfaces.BufferInterface) { loggy.Debugf("DefaultRecv:%s", b) })
-	client.AddSendDefault(func(b interfaces.BufferInterface) { loggy.Debugf("DefaultSend:%s", b) })
-
-	b1 := bufpool.Pool.Get()
-	b2 := bufpool.Pool.Get()
-	b1.Push(data.NewRaw(datatypes.PD_Any, []byte("Hi There")))
-	b2.Push(data.NewRaw(datatypes.PD_Any, []byte("Hello There")))
-	server.Send(b1)
-	client.Send(b2)
-
-	time.Sleep(time.Second * 5)
 }
 
 func TestUDPConnection(t *testing.T) {
@@ -84,78 +75,6 @@ func TestUDPConnection(t *testing.T) {
 	connectionValidate(t, server, client)
 
 }
-
-//func Test10SecPacketSend(t *testing.T, server layers.LayerInterface, client layers.LayerInterface) {
-//
-//	establishTimeout = time.Minute
-//
-//	var pool *bufferpool.Pool
-//	pool = bufferpool.New()
-//	senddone := make(chan bool)
-//	recvdone := make(chan bool)
-//
-//	b1data := []byte("Hi There Cli")
-//	b2data := []byte("Hi There Srv")
-//
-//	server, srvconn, cliconn := MakeConnection(t)
-//
-//	bufcli := pool.Get()
-//	bufcli.Append(b1data)
-//	bufsrv := pool.Get()
-//	bufsrv.Append(b2data)
-//
-//	go func() {
-//		time.Sleep(10 * time.Second)
-//		senddone <- true
-//		time.Sleep(1 * time.Second)
-//		recvdone <- true
-//	}()
-//
-//	go func() {
-//		for {
-//			select {
-//			case <-senddone:
-//				break
-//			default:
-//			}
-//			cliconn.Send(bufcli.Copy())
-//			srvconn.Send(bufsrv.Copy())
-//			time.Sleep(time.Millisecond * 10)
-//		}
-//	}()
-//
-//FORREAD:
-//	for {
-//		select {
-//		case clidata := <-cliconn.RecvCh():
-//			if clidata == nil {
-//				t.Errorf("Cli RecvCh return nil")
-//				return
-//			}
-//			loggy.Debug("Select Cli")
-//			b1 := clidata.Data()
-//			if string(b1) != string(b2data) {
-//				t.Errorf("Cli Read not equal")
-//			}
-//			clidata.ReturnToPool()
-//		case srvdata := <-srvconn.RecvCh():
-//			if srvdata == nil {
-//				t.Errorf("Srv RecvCh return nil")
-//				return
-//			}
-//			loggy.Debug("Select Srv")
-//			b2 := srvdata.Data()
-//			if string(b2) != string(b1data) {
-//				t.Errorf("Srv Read not equal")
-//			}
-//			srvdata.ReturnToPool()
-//		case <-recvdone:
-//			break FORREAD
-//		}
-//	}
-//
-//	server.Close()
-//}
 
 func createTCPPair(t *testing.T) (server interfaces.LayerInterface, client interfaces.LayerInterface, err error) {
 	cx := ctx.New()
@@ -218,10 +137,12 @@ func connectionValidate(t *testing.T, server interfaces.LayerInterface, client i
 		wait.Done()
 	}
 
-	server.AddRecvDestNameHandle(datatypes.PD_Any, datatypes.PN_Raw, packetLog)
-	client.AddRecvDestNameHandle(datatypes.PD_Any, datatypes.PN_Raw, packetLog)
-	server.AddSendDestNameHandle(datatypes.PD_Any, datatypes.PN_Raw, server.SendToChild)
-	client.AddSendDestNameHandle(datatypes.PD_Any, datatypes.PN_Raw, client.SendToChild)
+	server.AddChildDestNameHandle(datatypes.PD_Any, datatypes.PN_Raw, packetLog)
+	client.AddChildDestNameHandle(datatypes.PD_Any, datatypes.PN_Raw, packetLog)
+	server.AddChildDestNameHandle(datatypes.PD_Any, datatypes.PN_Raw, server.SendToChild)
+	client.AddChildDestNameHandle(datatypes.PD_Any, datatypes.PN_Raw, client.SendToChild)
+	server.AddParentDestNameHandle(datatypes.PD_Any, datatypes.PN_Raw, server.SendToChild)
+	client.AddParentDestNameHandle(datatypes.PD_Any, datatypes.PN_Raw, client.SendToChild)
 
 	b1 := bufpool.Pool.Get()
 	b2 := bufpool.Pool.Get()

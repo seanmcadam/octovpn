@@ -220,6 +220,15 @@ func (d *Data) String() string {
 	case datatypes.PN_Pong:
 		data := d.PongPopCopy()
 		return fmt.Sprintf("Dest:%s Name:%s Count:%d Time:%s", data.GetDest(), data.GetPType(), data.GetCount(), data.GetTime())
+	case datatypes.PN_Status:
+		data := d.StatusPopCopy()
+		return fmt.Sprintf("Dest:%s Name:%s", data.GetDest(), data.GetPType())
+	case datatypes.PN_Raw:
+		data := d.RawPopCopy()
+		return fmt.Sprintf("Dest:%s Name:%s", data.GetDest(), data.GetPType())
+	case datatypes.PN_Empty:
+		data := d.EmptyPopCopy()
+		return fmt.Sprintf("Dest:%s Name:%s", data.GetDest(), data.GetPType())
 	default:
 		loggy.FatalfStack("Unknown PType:%x", pname)
 	}
