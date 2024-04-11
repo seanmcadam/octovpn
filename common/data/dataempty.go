@@ -3,6 +3,7 @@ package data
 import (
 	"github.com/seanmcadam/loggy"
 	"github.com/seanmcadam/octovpn/common/datatypes"
+	"github.com/seanmcadam/octovpn/interfaces"
 )
 
 type DataEmptyStruct struct {
@@ -10,8 +11,15 @@ type DataEmptyStruct struct {
 	Ptype datatypes.PType
 }
 
+func NewEmpty(pdest datatypes.PDest) interfaces.DataInterface {
+	dse := &DataEmptyStruct{
+		Pdest: pdest,
+	}
+	return dse
+}
+
 func (d *DataEmptyStruct) Length() uint16 {
-	return 0
+	return 2
 }
 
 func (d *Data) EmptyPop() (dse *DataEmptyStruct) {
@@ -44,12 +52,6 @@ func (d *Data) EmptyPopCopy() (dse *DataEmptyStruct) {
 	return dse
 }
 
-func NewEmpty(pdest datatypes.PDest) (dse *DataEmptyStruct) {
-	dse = &DataEmptyStruct{
-		Pdest: pdest,
-	}
-	return dse
-}
 
 func (c DataEmptyStruct) GetDest() datatypes.PDest {
 	c.checkmethodfornil()

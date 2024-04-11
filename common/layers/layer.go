@@ -114,6 +114,10 @@ func (l *LayerStruct) Discard(b interfaces.BufferInterface) {
 	loggy.Debugf("DISCARD:%s", b)
 }
 
+func (l *LayerStruct) SendToChild(b interfaces.BufferInterface) {
+	loggy.FatalfStack("Not Impemented - Buf:%s", b)
+}
+
 func (l *LayerStruct) SendToParent(b interfaces.BufferInterface) {
 	l.Checkmethodfornil()
 	l.Checkbufferfornil(b)
@@ -209,13 +213,19 @@ func (l *LayerStruct) GoRunLayer() {
 		select {
 		case <-l.Cx.DoneChan():
 			return
+
+			//
+			// Buffer pushed on the SEND chan
+			// Prepare to go to down to child layer
+			//
 		case b := <-l.sendch:
 			if b == nil {
 				return
 			}
 			err := b.ValidateErr()
 			if err != nil {
-				loggy.Errorf("%s", l.layerErrorString("Buffer Validate", err))
+				loggy.Error(b.Dump())
+				loggy.FatalfStack("%s", l.layerErrorString("Buffer Validate", err))
 				bufpool.Pool.Return(b)
 				continue
 			}
@@ -223,13 +233,18 @@ func (l *LayerStruct) GoRunLayer() {
 				loggy.Debugf("send buf:%s", b.String())
 			}
 			l.sendmatrix.HandleBuffer(b)
+
+			//
+			// Buffer pushed on the RECV chan
+			// Prepare to go to local service or up to parent layer
+			//
 		case b := <-l.recvch:
 			if b == nil {
 				return
 			}
 			err := b.ValidateErr()
 			if err != nil {
-				loggy.Errorf("%s", l.layerErrorString("Buffer Validate", err))
+				loggy.FatalfStack("%s", l.layerErrorString("Buffer Validate", err))
 				bufpool.Pool.Return(b)
 				continue
 			}

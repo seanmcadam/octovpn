@@ -9,6 +9,15 @@ import (
 	"github.com/seanmcadam/octovpn/interfaces"
 )
 
+const BufferHeaderByteLen uint16 = 8
+const PDestByteLen uint16 = 1
+const PTypeByteLen uint16 = 1
+const Uint8ByteLen uint16 = 1
+const Uint16ByteLen uint16 = 2
+const Uint32ByteLen uint16 = 4
+const Uint64ByteLen uint16 = 8
+const TimeByteLen uint16 = 8
+
 type Data struct {
 	bytes.Buffer
 }
@@ -107,6 +116,24 @@ func (d *Data) GetPType() datatypes.PType {
 	case datatypes.PT_Pong16:
 	case datatypes.PT_Pong32:
 	case datatypes.PT_Pong64:
+	case datatypes.PT_StatusDown:
+	case datatypes.PT_StatusUp:
+	case datatypes.PT_StatusLoss:
+	case datatypes.PT_StatusLatency:
+	case datatypes.PT_Chal:
+	case datatypes.PT_Auth:
+	case datatypes.PT_AuthAck:
+	case datatypes.PT_AuthNak:
+	case datatypes.PT_Site:
+	case datatypes.PT_Route:
+	case datatypes.PT_Ether:
+	case datatypes.PT_IP4:
+	case datatypes.PT_IP6:
+	case datatypes.PT_Arp:
+	case datatypes.PT_Encrypted:
+	case datatypes.PT_Raw:
+	case datatypes.PT_Error:
+	case datatypes.PT_Empty:
 	default:
 		loggy.FatalfStack("Unknown PType:%x", ptype)
 	}
@@ -147,11 +174,32 @@ func (d *Data) Pop() interfaces.DataInterface {
 		return d.PingPop()
 	case datatypes.PN_Pong:
 		return d.PongPop()
+	case datatypes.PN_Status:
+		return d.StatusPop()
 	case datatypes.PN_Empty:
 		return d.EmptyPop()
-
+	case datatypes.PN_Raw:
+		return d.RawPop()
+	case datatypes.PN_Challenge:
+		fallthrough
+	case datatypes.PN_Auth:
+		fallthrough
+	case datatypes.PN_Site:
+		fallthrough
+	case datatypes.PN_Router:
+		fallthrough
+	case datatypes.PN_Transport:
+		fallthrough
+	case datatypes.PN_Encrypted:
+		fallthrough
+	case datatypes.PN_Error:
+		loggy.FatalfStack("Unsupported PType:(0x%02x)%s", pname, pname.String())
+	case datatypes.PN_Unused1:
+		fallthrough
+	case datatypes.PN_Unused2:
+		fallthrough
 	default:
-		loggy.FatalfStack("Unknown PType:%x", pname)
+		loggy.FatalfStack("Unknown PType:(0x%02x) unknown", pname)
 	}
 	return nil
 }

@@ -6,6 +6,7 @@ import (
 	"github.com/seanmcadam/loggy"
 	"github.com/seanmcadam/octovpn/common/dataconv"
 	"github.com/seanmcadam/octovpn/common/datatypes"
+	"github.com/seanmcadam/octovpn/interfaces"
 )
 
 type DataPongStruct struct {
@@ -14,6 +15,30 @@ type DataPongStruct struct {
 	Count  uint64
 	Time   time.Time
 	length uint16
+}
+
+func NewPong(pdest datatypes.PDest, count uint64, tm time.Time) interfaces.DataInterface {
+
+	dp := &DataPongStruct{
+		Pdest:  pdest,
+		Count:  count,
+		Time:   tm,
+		length: 10,
+	}
+	if count < 0x0100 {
+		dp.Ptype = datatypes.PT_Pong8
+		dp.length += 1
+	} else if count < 0x00010000 {
+		dp.Ptype = datatypes.PT_Pong16
+		dp.length += 2
+	} else if count < 0x0000000100000000 {
+		dp.Ptype = datatypes.PT_Pong32
+		dp.length += 4
+	} else {
+		dp.Ptype = datatypes.PT_Pong64
+		dp.length += 8
+	}
+	return dp
 }
 
 func (d *DataPongStruct) Length() uint16 {
@@ -53,8 +78,8 @@ func (d *Data) PongPop() (dp *DataPongStruct) {
 func (d *Data) PongPopCopy() (dp *DataPongStruct) {
 	d.checkmethodfornil()
 	dp = &DataPongStruct{
-		Pdest: datatypes.PDest(d.PeekLastBytes(1)[0]),
-		Ptype: datatypes.PType(d.PeekLastBytes(2)[0]),
+		Pdest:  datatypes.PDest(d.PeekLastBytes(1)[0]),
+		Ptype:  datatypes.PType(d.PeekLastBytes(2)[0]),
 		length: 10,
 	}
 
@@ -80,13 +105,14 @@ func (d *Data) PongPopCopy() (dp *DataPongStruct) {
 	return dp
 }
 
-func NewPong(ping *DataPingStruct) (dp *DataPongStruct) {
+
+func NewPongFromPing(ping *DataPingStruct) interfaces.DataInterface {
 
 	count := ping.GetCount()
-	dp = &DataPongStruct{
-		Pdest: ping.GetDest(),
-		Count: count,
-		Time:  ping.GetTime(),
+	dp := &DataPongStruct{
+		Pdest:  ping.GetDest(),
+		Count:  count,
+		Time:   ping.GetTime(),
 		length: 10,
 	}
 	if count < 0x0100 {

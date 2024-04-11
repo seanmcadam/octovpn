@@ -9,14 +9,14 @@ import (
 	"github.com/seanmcadam/octovpn/internal/network/connection"
 )
 
-type TCPServer struct {
+type TCPServerStruct struct {
 	cx       *ctx.Ctx
 	listener *net.TCPListener
 }
 
-func Server(cx *ctx.Ctx, addr net.Addr) (ch chan interfaces.LayerInterface, server *TCPServer, err error) {
+func Server(cx *ctx.Ctx, addr net.Addr) (ch chan interfaces.LayerInterface, server *TCPServerStruct, err error) {
 
-	server = &TCPServer{
+	server = &TCPServerStruct{
 		cx: cx,
 	}
 
@@ -65,6 +65,6 @@ func Server(cx *ctx.Ctx, addr net.Addr) (ch chan interfaces.LayerInterface, serv
 	return ch, server, err
 }
 
-func (t *TCPServer) Close() {
+func (t *TCPServerStruct) Close() {
 	t.cx.Cancel()
 }

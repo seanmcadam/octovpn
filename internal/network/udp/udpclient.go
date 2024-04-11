@@ -22,6 +22,7 @@ type UDPClientStruct struct {
 // If the connection closes it will reconnect
 func Client(cx *ctx.Ctx, raddr *net.UDPAddr) (ch chan interfaces.LayerInterface, err error) {
 
+
 	ch = make(chan interfaces.LayerInterface, 1)
 	client := &UDPClientStruct{
 		cx:    cx,
@@ -39,7 +40,7 @@ func Client(cx *ctx.Ctx, raddr *net.UDPAddr) (ch chan interfaces.LayerInterface,
 // Loop on receive
 func (uc *UDPClientStruct) goRecv() {
 
-	var raddrstr = uc.raddr.AddrPort().String()
+	var raddrstr = uc.raddr.String()
 
 	defer func() {
 		loggy.Debugf(" Defer() Close %s", raddrstr)
@@ -49,7 +50,7 @@ func (uc *UDPClientStruct) goRecv() {
 	for {
 		var err error
 
-		loggy.Debugf("Dialing() %s", raddrstr)
+		// loggy.Debugf("Dialing() %s", raddrstr)
 
 		uc.conn, err = net.DialUDP(uc.raddr.Network(), nil, uc.raddr)
 		if err != nil {
@@ -57,19 +58,7 @@ func (uc *UDPClientStruct) goRecv() {
 			time.Sleep(time.Second)
 			continue
 		}
-
-		n, err := uc.conn.Write([]byte(StartConnectionString))
-		if err != nil || n != len(StartConnectionString) {
-			if err != nil {
-				loggy.Errorf("UDP Client[%s] Err:%s", raddrstr, err)
-			} else {
-				loggy.Errorf("UDP Client[%s] n:%d Len:%d", raddrstr, n, len(StartConnectionString))
-			}
-			return
-		}
-
 		loggy.Debugf("Dialed() %s", raddrstr)
-
 		clientcx := uc.cx.WithCancel()
 		uc.ch <- connection.New(clientcx, uc.conn, uc.conn.Write, uc.conn.Read)
 

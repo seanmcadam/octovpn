@@ -1,13 +1,27 @@
 package dataconv
 
 import (
+	"fmt"
 	"time"
 
 	"github.com/seanmcadam/loggy"
-	"golang.org/x/exp/constraints"
 )
 
-type Uint[T constraints.Unsigned] uint
+type ErrDataconv error
+
+//type Uint[T constraints.Unsigned] uint
+
+// --
+// Assume dest is Cap(0)
+// --
+func BytesCopy(count int, src []byte, dst []byte) (n int, err error) {
+	if len(src) < count {
+		return 0, ErrDataconv(fmt.Errorf("BytesCopy src is short %d < %d", len(src), count))
+	}
+	l := int(1 + count)
+	dst = append(dst, src[:l]...)
+	return count, nil
+}
 
 func BytesToUint8BigEndian(b []byte) uint8 {
 	if len(b) < 1 {

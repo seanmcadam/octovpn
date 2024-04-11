@@ -3,19 +3,43 @@ package network
 import (
 	"fmt"
 	"net"
+	"sync"
 	"testing"
 	"time"
 
 	"github.com/seanmcadam/ctx"
+	"github.com/seanmcadam/loggy"
 	"github.com/seanmcadam/octovpn/common/bufpool"
+	"github.com/seanmcadam/octovpn/common/data"
+	"github.com/seanmcadam/octovpn/common/datatypes"
 	"github.com/seanmcadam/octovpn/interfaces"
-	"github.com/seanmcadam/testlib/netlib"
+	"github.com/seanmcadam/octovpn/internal/network/tcp"
+	"github.com/seanmcadam/octovpn/internal/network/udp"
 )
 
 // Used for debugging, set high for manual, low for automated
 var establishTimeout time.Duration = time.Second
 
 func TestCompile(t *testing.T) {}
+
+func TestTCPPair(t *testing.T) {
+	s, c, e := createTCPPair(t)
+	if e != nil {
+		t.Fatalf("TCPPair Err:%s", e)
+	}
+
+	connectionValidate(t, s, c)
+	s.Close()
+	c.Close()
+}
+func TestUDPPair(t *testing.T) {
+	s, c, e := createUDPPair(t)
+	if e != nil {
+		t.Fatalf("UDPPair Err:%s", e)
+	}
+	connectionValidate(t, s, c)
+
+}
 
 //func TestLayersConnection(t *testing.T) {
 //	var server, client interfaces.LayerInterface
@@ -33,8 +57,19 @@ func TestTCPConnection(t *testing.T) {
 		t.Errorf("Error:%s", err)
 		return
 	}
-	connectionValidate(t, server, client)
 
+	server.AddRecvDefault(func(b interfaces.BufferInterface) { loggy.Debugf("DefaultRecv:%s", b) })
+	client.AddRecvDefault(func(b interfaces.BufferInterface) { loggy.Debugf("DefaultRecv:%s", b) })
+	client.AddSendDefault(func(b interfaces.BufferInterface) { loggy.Debugf("DefaultSend:%s", b) })
+
+	b1 := bufpool.Pool.Get()
+	b2 := bufpool.Pool.Get()
+	b1.Push(data.NewRaw(datatypes.PD_Any, []byte("Hi There")))
+	b2.Push(data.NewRaw(datatypes.PD_Any, []byte("Hello There")))
+	server.Send(b1)
+	client.Send(b2)
+
+	time.Sleep(time.Second * 5)
 }
 
 func TestUDPConnection(t *testing.T) {
@@ -124,20 +159,15 @@ func TestUDPConnection(t *testing.T) {
 
 func createTCPPair(t *testing.T) (server interfaces.LayerInterface, client interfaces.LayerInterface, err error) {
 	cx := ctx.New()
-	ip := net.IPv4(127, 0, 0, 1)
-	port := int(netlib.GetRandomNetworkPort())
-	addr := &net.TCPAddr{IP: ip, Port: port}
 
-	return createPair(t, cx, addr)
+	return tcp.TCPPair(cx)
+
 }
 
 func createUDPPair(t *testing.T) (server interfaces.LayerInterface, client interfaces.LayerInterface, err error) {
 	cx := ctx.New()
-	ip := net.IPv4(127, 0, 0, 1)
-	port := int(netlib.GetRandomNetworkPort())
-	addr := &net.UDPAddr{IP: ip, Port: port}
 
-	return createPair(t, cx, addr)
+	return udp.UDPPair(cx)
 }
 
 func createPair(t *testing.T, cx *ctx.Ctx, addr net.Addr) (server interfaces.LayerInterface, client interfaces.LayerInterface, err error) {
@@ -146,6 +176,7 @@ func createPair(t *testing.T, cx *ctx.Ctx, addr net.Addr) (server interfaces.Lay
 		t.Errorf("Server Err:%s", err)
 		return nil, nil, fmt.Errorf("Server Err:%s", err)
 	}
+
 	clientch, err := Client(cx, addr)
 	if err != nil {
 		t.Errorf("Client Err:%s", err)
@@ -174,28 +205,34 @@ func createPair(t *testing.T, cx *ctx.Ctx, addr net.Addr) (server interfaces.Lay
 		return nil, nil, fmt.Errorf("Client Timeout")
 	}
 
+	loggy.Debugf("Testing Pair Created for %s", addr.String())
 	return server, client, err
 }
 
 func connectionValidate(t *testing.T, server interfaces.LayerInterface, client interfaces.LayerInterface) {
 
+	var wait sync.WaitGroup
+
+	packetLog := func(b interfaces.BufferInterface) {
+		loggy.Debugf("Packet: %s", b)
+		wait.Done()
+	}
+
+	server.AddRecvDestNameHandle(datatypes.PD_Any, datatypes.PN_Raw, packetLog)
+	client.AddRecvDestNameHandle(datatypes.PD_Any, datatypes.PN_Raw, packetLog)
+	server.AddSendDestNameHandle(datatypes.PD_Any, datatypes.PN_Raw, server.SendToChild)
+	client.AddSendDestNameHandle(datatypes.PD_Any, datatypes.PN_Raw, client.SendToChild)
+
 	b1 := bufpool.Pool.Get()
 	b2 := bufpool.Pool.Get()
-	b1data := []byte("Hi There Cli")
-	b2data := []byte("Hi There Srv")
-	b1.Write(b1data)
-	b2.Write(b2data)
-
+	b1.Push(data.NewRaw(datatypes.PD_Any, []byte("Hi There")))
+	b2.Push(data.NewRaw(datatypes.PD_Any, []byte("Hello There")))
+	wait.Add(1)
 	server.Send(b1)
+	wait.Add(1)
 	client.Send(b2)
 
-	select {
-	case <-server.RecvCh():
-	case <-client.RecvCh():
-	case <-time.After(time.Second):
-		t.Errorf("Timeout on connection")
-		return
-	}
+	wait.Wait()
 
 	t.Logf("connection test completed")
 }

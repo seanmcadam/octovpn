@@ -6,14 +6,39 @@ import (
 	"github.com/seanmcadam/loggy"
 	"github.com/seanmcadam/octovpn/common/dataconv"
 	"github.com/seanmcadam/octovpn/common/datatypes"
+	"github.com/seanmcadam/octovpn/interfaces"
 )
 
 type DataPingStruct struct {
-	Pdest datatypes.PDest
-	Ptype datatypes.PType
-	Count uint64
-	Time  time.Time
+	Pdest  datatypes.PDest
+	Ptype  datatypes.PType
+	Count  uint64
+	Time   time.Time
 	length uint16
+}
+
+func NewPing(pdest datatypes.PDest, count uint64) interfaces.DataInterface {
+
+	dp := &DataPingStruct{
+		Pdest:  pdest,
+		Count:  count,
+		Time:   time.Now(),
+		length: 10,
+	}
+	if count < 0x0100 {
+		dp.Ptype = datatypes.PT_Ping8
+		dp.length += 1
+	} else if count < 0x00010000 {
+		dp.Ptype = datatypes.PT_Ping16
+		dp.length += 2
+	} else if count < 0x0000000100000000 {
+		dp.Ptype = datatypes.PT_Ping32
+		dp.length += 4
+	} else {
+		dp.Ptype = datatypes.PT_Ping64
+		dp.length += 8
+	}
+	return dp
 }
 
 func (d *DataPingStruct) Length() uint16 {
@@ -23,8 +48,8 @@ func (d *DataPingStruct) Length() uint16 {
 func (d *Data) PingPop() (dp *DataPingStruct) {
 	d.checkmethodfornil()
 	dp = &DataPingStruct{
-		Pdest: datatypes.PDest(d.TrimLastBytes(1)[0]),
-		Ptype: datatypes.PType(d.TrimLastBytes(1)[0]),
+		Pdest:  datatypes.PDest(d.TrimLastBytes(1)[0]),
+		Ptype:  datatypes.PType(d.TrimLastBytes(1)[0]),
 		length: 10,
 	}
 	plen := datatypes.PLen(dp.Ptype & 0x0F)
@@ -52,8 +77,8 @@ func (d *Data) PingPop() (dp *DataPingStruct) {
 func (d *Data) PingPopCopy() (dp *DataPingStruct) {
 	d.checkmethodfornil()
 	dp = &DataPingStruct{
-		Pdest: datatypes.PDest(d.PeekLastBytes(1)[0]),
-		Ptype: datatypes.PType(d.PeekLastBytes(2)[0]),
+		Pdest:  datatypes.PDest(d.PeekLastBytes(1)[0]),
+		Ptype:  datatypes.PType(d.PeekLastBytes(2)[0]),
 		length: 10,
 	}
 	plen := datatypes.PLen(dp.Ptype & 0x0F)
@@ -73,34 +98,11 @@ func (d *Data) PingPopCopy() (dp *DataPingStruct) {
 	default:
 		loggy.FatalfStack("%s", dp.Ptype)
 	}
-		dp.Time = dataconv.BytesToTime(d.PeekLastBytes(int(dp.length)))
+	dp.Time = dataconv.BytesToTime(d.PeekLastBytes(int(dp.length)))
 
 	return dp
 }
 
-func NewPing(pdest datatypes.PDest, count uint64) (dp *DataPingStruct) {
-
-	dp = &DataPingStruct{
-		Pdest: pdest,
-		Count: count,
-		Time:  time.Now(),
-		length: 10,
-	}
-	if count < 0x0100 {
-		dp.Ptype = datatypes.PT_Ping8
-		dp.length +=1
-	} else if count < 0x00010000 {
-		dp.Ptype = datatypes.PT_Ping16
-		dp.length +=2
-	} else if count < 0x0000000100000000 {
-		dp.Ptype = datatypes.PT_Ping32
-		dp.length +=4
-	} else {
-		dp.Ptype = datatypes.PT_Ping64
-		dp.length +=8
-	}
-	return dp
-}
 
 func (p *DataPingStruct) GetDest() datatypes.PDest {
 	p.checkmethodfornil()

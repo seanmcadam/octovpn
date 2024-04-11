@@ -184,7 +184,7 @@ INNERLOOP:
 		b := make([]byte, 2048)
 		n, err := cs.read(b)
 
-		loggy.Debugf("[%s]:goRecv() read() n:%d, err:%s", cs.id, n, err)
+		loggy.Debugf("[%s]:goRecv() read() n:%d", cs.id, n)
 
 		if err != nil {
 			if err == io.EOF || isNetClosingError(err) {
@@ -201,10 +201,10 @@ INNERLOOP:
 			continue INNERLOOP
 		}
 
-		// loggy.Debugf("%s:goRecv Read Size=%d", cs.id, n)
+		loggy.Debugf("%s:goRecv Read Size=%d", cs.id, n)
 		m, err := buf.WriteRaw(b[:n])
 		if err != nil {
-			loggy.FatalStack("")
+			loggy.FatalfStack("m:%d n:%d Err:%s", m, n, err)
 		}
 		if n != m {
 			loggy.FatalStack("")

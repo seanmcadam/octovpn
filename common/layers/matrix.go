@@ -73,9 +73,6 @@ func (m *Matrix) HandleBuffer(b interfaces.BufferInterface) {
 	if m == nil {
 		loggy.FatalfStack("nil method")
 	}
-	if b == nil {
-		loggy.FatalfStack("nil buffer")
-	}
 
 	d := b.GetDest()
 	n := b.GetName()

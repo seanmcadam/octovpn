@@ -4,13 +4,37 @@ import (
 	"github.com/seanmcadam/loggy"
 	"github.com/seanmcadam/octovpn/common/dataconv"
 	"github.com/seanmcadam/octovpn/common/datatypes"
+	"github.com/seanmcadam/octovpn/interfaces"
 )
 
 type DataRecvStruct struct {
-	Pdest datatypes.PDest
-	Ptype datatypes.PType
-	Count uint64
+	Pdest  datatypes.PDest
+	Ptype  datatypes.PType
+	Count  uint64
 	length uint16
+}
+
+func NewRecv(pdest datatypes.PDest, count uint64) interfaces.DataInterface {
+	dr := &DataRecvStruct{
+		Pdest:  pdest,
+		Count:  count,
+		length: 2,
+	}
+	if count < 0x0100 {
+		dr.Ptype = datatypes.PT_Recv8
+		dr.length += 1
+	} else if count < 0x00010000 {
+		dr.Ptype = datatypes.PT_Recv16
+		dr.length += 2
+	} else if count < 0x0000000100000000 {
+		dr.Ptype = datatypes.PT_Recv32
+		dr.length += 4
+	} else {
+		dr.Ptype = datatypes.PT_Recv64
+		dr.length += 8
+	}
+
+	return dr
 }
 
 func (d *DataRecvStruct) Length() uint16 {
@@ -20,8 +44,8 @@ func (d *DataRecvStruct) Length() uint16 {
 func (d *Data) RecvPop() (drc *DataRecvStruct) {
 	d.checkmethodfornil()
 	drc = &DataRecvStruct{
-		Pdest: datatypes.PDest(d.TrimLastBytes(1)[0]),
-		Ptype: datatypes.PType(d.TrimLastBytes(1)[0]),
+		Pdest:  datatypes.PDest(d.TrimLastBytes(1)[0]),
+		Ptype:  datatypes.PType(d.TrimLastBytes(1)[0]),
 		length: 2,
 	}
 
@@ -47,8 +71,8 @@ func (d *Data) RecvPop() (drc *DataRecvStruct) {
 func (d *Data) RecvPopCopy() (drc *DataRecvStruct) {
 	d.checkmethodfornil()
 	drc = &DataRecvStruct{
-		Pdest: datatypes.PDest(d.PeekLastBytes(1)[0]),
-		Ptype: datatypes.PType(d.PeekLastBytes(2)[0]),
+		Pdest:  datatypes.PDest(d.PeekLastBytes(1)[0]),
+		Ptype:  datatypes.PType(d.PeekLastBytes(2)[0]),
 		length: 2,
 	}
 
@@ -72,28 +96,6 @@ func (d *Data) RecvPopCopy() (drc *DataRecvStruct) {
 	return drc
 }
 
-func NewRecv(pdest datatypes.PDest, count uint64) (dr *DataRecvStruct) {
-	dr = &DataRecvStruct{
-		Pdest: pdest,
-		Count: count,
-		length: 2,
-	}
-	if count < 0x0100 {
-		dr.Ptype = datatypes.PT_Recv8
-		dr.length += 1
-	} else if count < 0x00010000 {
-		dr.Ptype = datatypes.PT_Recv16
-		dr.length += 2
-	} else if count < 0x0000000100000000 {
-		dr.Ptype = datatypes.PT_Recv32
-		dr.length += 4
-	} else {
-		dr.Ptype = datatypes.PT_Recv64
-		dr.length += 8
-	}
-
-	return dr
-}
 func (r DataRecvStruct) GetDest() datatypes.PDest {
 	r.checkmethodfornil()
 	return r.Pdest

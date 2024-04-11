@@ -19,7 +19,11 @@ func Client(cx *ctx.Ctx, addr net.Addr) (chan interfaces.LayerInterface, error) 
 	case "tcp4":
 		fallthrough
 	case "tcp6":
-		return tcp.Client(cx, addr)
+		tcpAddr, ok := addr.(*net.TCPAddr)
+		if !ok {
+			return nil, loggy.Err("addr is not a TCP address")
+		}
+		return tcp.Client(cx, tcpAddr)
 	case "udp":
 		fallthrough
 	case "udp4":
@@ -44,7 +48,11 @@ func Server(cx *ctx.Ctx, addr net.Addr) (ch chan interfaces.LayerInterface, err 
 	case "tcp4":
 		fallthrough
 	case "tcp6":
-		ch, _, err = tcp.Server(cx, addr)
+		tcpAddr, ok := addr.(*net.TCPAddr)
+		if !ok {
+			return nil, loggy.Err("addr is not a TCP address")
+		}
+		ch, _, err = tcp.Server(cx, tcpAddr)
 	case "udp":
 		fallthrough
 	case "udp4":

@@ -1,13 +1,113 @@
 package buffer
 
 import (
+	"fmt"
 	"testing"
+	"time"
 
+	"github.com/seanmcadam/loggy"
 	"github.com/seanmcadam/octovpn/common/data"
 	"github.com/seanmcadam/octovpn/common/datatypes"
+	"github.com/seanmcadam/octovpn/interfaces"
 )
 
 func TestCompile(t *testing.T) {}
+
+func TestData(t *testing.T) {
+
+	Byte1 := uint64(1)
+	Byte2 := uint64(256)
+	Byte4 := uint64(65536)
+	Byte8 := uint64(4294967296)
+
+	TestPayload := []byte("Payload Test")
+
+	type C struct {
+		name    string
+		dest    datatypes.PDest
+		count   uint64
+		status  datatypes.PStatus
+		payload []byte
+		length  uint16
+	}
+	ta := []C{
+		{name: "empty", length: data.PDestByteLen + data.PTypeByteLen, dest: datatypes.PD_Any},
+		{name: "count", length: data.PDestByteLen + data.PTypeByteLen + data.Uint8ByteLen, dest: datatypes.PD_Any, count: Byte1},
+		{name: "count", length: data.PDestByteLen + data.PTypeByteLen + data.Uint16ByteLen, dest: datatypes.PD_Any, count: Byte2},
+		{name: "count", length: data.PDestByteLen + data.PTypeByteLen + data.Uint32ByteLen, dest: datatypes.PD_Any, count: Byte4},
+		{name: "count", length: data.PDestByteLen + data.PTypeByteLen + data.Uint64ByteLen, dest: datatypes.PD_Any, count: Byte8},
+		{name: "recv", length: data.PDestByteLen + data.PTypeByteLen + data.Uint8ByteLen, dest: datatypes.PD_Any, count: Byte1},
+		{name: "recv", length: data.PDestByteLen + data.PTypeByteLen + data.Uint16ByteLen, dest: datatypes.PD_Any, count: Byte2},
+		{name: "recv", length: data.PDestByteLen + data.PTypeByteLen + data.Uint32ByteLen, dest: datatypes.PD_Any, count: Byte4},
+		{name: "recv", length: data.PDestByteLen + data.PTypeByteLen + data.Uint64ByteLen, dest: datatypes.PD_Any, count: Byte8},
+		{name: "ping", length: data.PDestByteLen + data.PTypeByteLen + data.Uint8ByteLen + data.TimeByteLen, dest: datatypes.PD_Any, count: Byte1},
+		{name: "ping", length: data.PDestByteLen + data.PTypeByteLen + data.Uint16ByteLen + data.TimeByteLen, dest: datatypes.PD_Any, count: Byte2},
+		{name: "ping", length: data.PDestByteLen + data.PTypeByteLen + data.Uint32ByteLen + data.TimeByteLen, dest: datatypes.PD_Any, count: Byte4},
+		{name: "ping", length: data.PDestByteLen + data.PTypeByteLen + data.Uint64ByteLen + data.TimeByteLen, dest: datatypes.PD_Any, count: Byte8},
+		{name: "pong", length: data.PDestByteLen + data.PTypeByteLen + data.Uint8ByteLen + data.TimeByteLen, dest: datatypes.PD_Any, count: Byte1},
+		{name: "pong", length: data.PDestByteLen + data.PTypeByteLen + data.Uint16ByteLen + data.TimeByteLen, dest: datatypes.PD_Any, count: Byte2},
+		{name: "pong", length: data.PDestByteLen + data.PTypeByteLen + data.Uint32ByteLen + data.TimeByteLen, dest: datatypes.PD_Any, count: Byte4},
+		{name: "pong", length: data.PDestByteLen + data.PTypeByteLen + data.Uint64ByteLen + data.TimeByteLen, dest: datatypes.PD_Any, count: Byte8},
+		{name: "status", length: data.PDestByteLen + data.PTypeByteLen, dest: datatypes.PD_Any, status: datatypes.PS_Down},
+		{name: "status", length: data.PDestByteLen + data.PTypeByteLen, dest: datatypes.PD_Any, status: datatypes.PS_Up},
+		{name: "status", length: data.PDestByteLen + data.PTypeByteLen, dest: datatypes.PD_Any, status: datatypes.PS_Loss},
+		{name: "status", length: data.PDestByteLen + data.PTypeByteLen, dest: datatypes.PD_Any, status: datatypes.PS_Latency},
+		{name: "raw", length: data.PDestByteLen + data.PTypeByteLen + data.Uint16ByteLen + uint16(len(TestPayload)), dest: datatypes.PD_Any, count: 1, payload: TestPayload},
+	}
+
+	for i := 0; i < len(ta); i++ {
+		var d interfaces.DataInterface
+
+		if ta[i].name == "empty" {
+			d = data.NewEmpty(ta[i].dest)
+		} else if ta[i].name == "count" {
+			d = data.NewCount(ta[i].dest, ta[i].count)
+		} else if ta[i].name == "recv" {
+			d = data.NewRecv(ta[i].dest, ta[i].count)
+		} else if ta[i].name == "ping" {
+			d = data.NewPing(ta[i].dest, ta[i].count)
+		} else if ta[i].name == "pong" {
+			d = data.NewPong(ta[i].dest, ta[i].count, time.Now())
+		} else if ta[i].name == "status" {
+			d = data.NewStatus(ta[i].dest, ta[i].status)
+		} else if ta[i].name == "raw" {
+			d = data.NewRaw(ta[i].dest, ta[i].payload)
+		} else {
+			t.Fatalf("%v", ta[i])
+		}
+
+		if d.Length() != ta[i].length {
+			e := fmt.Sprintf("[%d]%s %s %d <> %d failed", i, ta[i].name, ta[i].dest.String(), d.Length(), ta[i].length)
+			loggy.Error(e)
+			t.Error(e)
+		}
+
+		buf := New()
+		buf.Push(d)
+		if !buf.ValidHash() {
+			e := fmt.Sprintf("[%d]%s Hash Failed", i, ta[i].name)
+			loggy.Error(e)
+			t.Error(e)
+		}
+		buf.GetHash()
+		if buf.GetDest() != ta[i].dest {
+			e := fmt.Sprintf("[%d]%s %s <> %s failed", i, ta[i].name, ta[i].dest.String(), buf.GetDest().String())
+			loggy.Error(e)
+			t.Error(e)
+		}
+		buf.GetName()
+		buf.GetType()
+		buf.Bytes()
+		buf.ReadRaw()
+		datapop := buf.Pop()
+		if datapop.Length() != ta[i].length {
+			e := fmt.Sprintf("[%d]%s %d <> %d failed", i, ta[i].name, ta[i].length, datapop.Length())
+			loggy.Error(e)
+			t.Error(e)
+		}
+		buf.Truncate()
+	}
+}
 
 func TestDataCount(t *testing.T) {
 	data1 := data.NewCount(datatypes.PD_Any, 1)
@@ -105,10 +205,10 @@ func TestDataPing(t *testing.T) {
 		t.Errorf("NewPing length:%d", data8.Length())
 	}
 
-	data1p := data.NewPong(data1)
-	data2p := data.NewPong(data2)
-	data4p := data.NewPong(data4)
-	data8p := data.NewPong(data8)
+	data1p := data.NewPongFromPing(data1.(*data.DataPingStruct))
+	data2p := data.NewPongFromPing(data2.(*data.DataPingStruct))
+	data4p := data.NewPongFromPing(data4.(*data.DataPingStruct))
+	data8p := data.NewPongFromPing(data8.(*data.DataPingStruct))
 
 	if data1p.Length() != 11 {
 		t.Errorf("NewPong length:%d", data1p.Length())

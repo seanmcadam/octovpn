@@ -70,6 +70,7 @@ const (
 	PN_Error     PName = 0xF0 // no lower nibble
 )
 const (
+	PT_Empty         = PType(PN_Empty)
 	PT_Count8        = PType(PN_Count) | PType(PL_8)
 	PT_Count16       = PType(PN_Count) | PType(PL_16)
 	PT_Count32       = PType(PN_Count) | PType(PL_32)
@@ -135,6 +136,8 @@ func (pt PType) PE() PEth {
 
 func (p PDest) String() string {
 	switch p {
+	case PD_Any:
+		return "PDAny"
 	case PD_Local:
 		return "PDLocal"
 	case PD_Protocol:

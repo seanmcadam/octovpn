@@ -3,12 +3,22 @@ package data
 import (
 	"github.com/seanmcadam/loggy"
 	"github.com/seanmcadam/octovpn/common/datatypes"
+	"github.com/seanmcadam/octovpn/interfaces"
 )
 
 type DataStatusStruct struct {
 	Pdest  datatypes.PDest
 	Ptype  datatypes.PType
 	length uint16
+}
+
+func NewStatus(pdest datatypes.PDest, pstatus datatypes.PStatus) interfaces.DataInterface {
+	dss := &DataStatusStruct{
+		Pdest:  pdest,
+		Ptype:  datatypes.PType(datatypes.PN_Status) | datatypes.PType(pstatus),
+		length: 2,
+	}
+	return dss
 }
 
 func (d *DataStatusStruct) Length() uint16 {
@@ -35,14 +45,6 @@ func (d *Data) StatusPopCopy() (dss *DataStatusStruct) {
 	return dss
 }
 
-func NewStatus(pdest datatypes.PDest, pstatus datatypes.PStatus) (dss *DataStatusStruct) {
-	dss = &DataStatusStruct{
-		Pdest:  pdest,
-		Ptype:  datatypes.PType(datatypes.PN_Status) | datatypes.PType(pstatus),
-		length: 2,
-	}
-	return dss
-}
 
 func (p DataStatusStruct) GetCount() uint64 {
 	return 0

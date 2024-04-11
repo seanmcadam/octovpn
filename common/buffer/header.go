@@ -9,8 +9,8 @@ const locHash = 2
 const locLength = 4
 const locCount = 6
 
-func (h *Buffer) GetVersion() VersionType {
-	return VersionType(binary.BigEndian.Uint16(h.buffer.Bytes()[locVersion : locVersion+2]))
+func (h *Buffer) GetVersion() uint16 {
+	return binary.BigEndian.Uint16(h.buffer.Bytes()[locVersion : locVersion+2])
 }
 
 func (h *Buffer) SetVersion(v VersionType) {
@@ -25,12 +25,11 @@ func (h *Buffer) SetHash(v uint16) {
 	binary.BigEndian.PutUint16(h.buffer.Bytes()[locHash:locHash+2], v)
 }
 
-
 func (h *Buffer) IncLength(v uint16) {
-	h.SetLength( h.GetLength() + v)
+	h.SetLength(h.GetLength() + v)
 }
 func (h *Buffer) DecLength(v uint16) {
-	h.SetLength( h.GetLength() - v)
+	h.SetLength(h.GetLength() - v)
 }
 func (h *Buffer) GetLength() uint16 {
 	return binary.BigEndian.Uint16(h.buffer.Bytes()[locLength : locLength+2])

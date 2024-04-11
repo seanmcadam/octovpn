@@ -4,6 +4,7 @@ import (
 	"github.com/seanmcadam/loggy"
 	"github.com/seanmcadam/octovpn/common/dataconv"
 	"github.com/seanmcadam/octovpn/common/datatypes"
+	"github.com/seanmcadam/octovpn/interfaces"
 )
 
 type DataCountStruct struct {
@@ -11,6 +12,29 @@ type DataCountStruct struct {
 	Ptype  datatypes.PType
 	Count  uint64
 	length uint16
+}
+
+func NewCount(pdest datatypes.PDest, count uint64) interfaces.DataInterface {
+	dsc := &DataCountStruct{
+		Pdest:  pdest,
+		Count:  count,
+		length: PDestByteLen + PTypeByteLen,
+	}
+	if count < 0x0100 {
+		dsc.Ptype = datatypes.PT_Count8
+		dsc.length += Uint8ByteLen
+	} else if count < 0x00010000 {
+		dsc.Ptype = datatypes.PT_Count16
+		dsc.length += Uint16ByteLen
+	} else if count < 0x0000000100000000 {
+		dsc.Ptype = datatypes.PT_Count32
+		dsc.length += Uint32ByteLen
+	} else {
+		dsc.Ptype = datatypes.PT_Count64
+		dsc.length += Uint64ByteLen
+	}
+
+	return dsc
 }
 
 func (d *DataCountStruct) Length() uint16 {
@@ -68,29 +92,6 @@ func (d *Data) CountPopCopy() (dsc *DataCountStruct) {
 	default:
 		loggy.FatalfStack("%s", dsc.Ptype)
 	}
-	return dsc
-}
-
-func NewCount(pdest datatypes.PDest, count uint64) (dsc *DataCountStruct) {
-	dsc = &DataCountStruct{
-		Pdest: pdest,
-		Count: count,
-		length: 2,
-	}
-	if count < 0x0100 {
-		dsc.Ptype = datatypes.PT_Count8
-		dsc.length+=1
-	} else if count < 0x00010000 {
-		dsc.Ptype = datatypes.PT_Count16
-		dsc.length+=2
-	} else if count < 0x0000000100000000 {
-		dsc.Ptype = datatypes.PT_Count32
-		dsc.length+=4
-	} else {
-		dsc.Ptype = datatypes.PT_Count64
-		dsc.length+=8
-	}
-
 	return dsc
 }
 
