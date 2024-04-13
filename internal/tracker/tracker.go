@@ -47,9 +47,16 @@ func New(cx *ctx.Ctx, retrycount uint8, retrytime time.Duration) (pst interfaces
 	ts.AddParentDestNameHandle(datatypes.PD_Local, datatypes.PN_Recv, ts.SendToParent)
 	ts.AddParentDestNameHandle(datatypes.PD_Local, datatypes.PN_Status, ts.SendToParent)
 
-	go ts.GoRunLayer()
-
 	return ts
+}
+
+func (cs *TrackerStruct) Start() (err error) {
+	loggy.Debugf("[%d]Tracker Started", cs.S)
+	if err = cs.StartLayer(); err != nil {
+		cs.Close()
+		return err
+	}
+	return nil
 }
 
 func (ts *TrackerStruct) handlecount(b interfaces.BufferInterface) {

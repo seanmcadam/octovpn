@@ -58,28 +58,39 @@ func (b *Buffer) init() {
 // Header Version
 // Hash Match
 func (b *Buffer) ValidateErr() error {
-	if b.Len() < int(minBufferLen) {
-		loggy.Errorf("[%d]BUF Minsize of %d > %d", minBufferLen, b.Len())
-		return ErrBufferInvalid(fmt.Errorf("Size:%d < Minsize", b.Len()))
+
+	len := b.Len()
+	if len < int(minBufferLen) || len > int(maxBufferLen) {
+		e := fmt.Sprintf("[%d]BUF size of %d | %d | %d", b.serial, minBufferLen, len, maxBufferLen)
+		loggy.Errorf(e)
+		return ErrBufferInvalid(fmt.Errorf(e))
 	}
-	if b.Len() > int(maxBufferLen) {
-		loggy.Errorf("[%d]BUF Maxsize of %d > %d", maxBufferLen, b.Len())
-		return ErrBufferInvalid(fmt.Errorf("Size:%d > Maxsize", b.Len()))
+
+	if uint16(Version) != b.GetVersion() {
+		loggy.FatalStack("Bad Version")
 	}
 
 	h := b.GetHash()
-	sh := simpleHash(b.buffer.Bytes()[bufferHeaderLen:])
-	if h != sh {
-		loggy.Errorf("Buf:%s", b)
-		return ErrBufferInvalid(fmt.Errorf("Bad Hash Header:0x%02x != Calc:0x%02x", h, sh))
+	if h == 0 {
+		loggy.FatalStack("Bad Hash")
 	}
 
-	l := b.Len()
+	bufsize := uint16(b.buffer.Len())
+	l := b.GetLength() // Header Length (which should be the payload)
+	if bufsize != (l + bufferHeaderLen) {
+		loggy.FatalfStack("Header Length mismatch Bufsize:%d != (4 + Length:%d)", bufsize, l)
+	}
+
+	if !b.ValidHash() {
+		h := b.GetHash()
+		return ErrBufferInvalid(fmt.Errorf("Bad Hash Header:%d", h))
+	}
+	loggy.Debugf("[%d]ValidHash() AFTER", b.serial)
+
 	g := b.GetLength()
-	if l != int(g+uint16(bufferHeaderLen)) {
-		loggy.Error(b.Dump())
-		loggy.FatalfStack("Buf Length:%d != Packet Len(%d) + Header Len(%d)", l, g, bufferHeaderLen)
-		return ErrBufferInvalid(fmt.Errorf("Bad Hash Header:%02x != Calc:%02x", b.GetHash(), simpleHash(b.buffer.Bytes()[bufferHeaderLen:])))
+	if len != int(g+uint16(bufferHeaderLen)) {
+		loggy.FatalStack(b.Dump())
+		return ErrBufferInvalid(fmt.Errorf("Bad Hash Header:%02x != Calc:%02x", b.GetHash(), b.GenHash()))
 	}
 
 	return nil
@@ -170,16 +181,25 @@ func (b *Buffer) ReadRaw() (buf []byte) {
 	// b.Hash() -- should already be hashed
 	return b.buffer.Bytes()
 }
+
+// Typically this is called from the network connection
+// Validate the buffer after it is written
 func (b *Buffer) WriteRaw(buf []byte) (n int, err error) {
 	b.checkmethodfornil()
 	b.buffer.Truncate(0)
+	if len(buf) > b.buffer.Cap() {
+		loggy.FatalfStack(" buf:%d > cap:%d", len(buf), b.buffer.Cap())
+	}
+	//loggy.Debugf("Before BUFFER len:%d, %s %v", b.Len(), b.Dump(), buf)
 	n, err = b.buffer.Write(buf)
+	//loggy.Debugf("After BUFFER %s", b.Dump())
 	if err != nil {
 		loggy.Debugf("buffer.Write() Err:%s", err)
 		b.init()
 		return n, err
 	}
 	err = b.ValidateErr()
+	// loggy.Debugf("Validate BUFFER %s", b.Dump())
 	if err != nil {
 		loggy.FatalfStack("ValidateErr() on WriteRaw Err:%s", err)
 		b.init()
@@ -215,18 +235,15 @@ func (b *Buffer) Dump() (ret string) {
 // --
 func (b *Buffer) String() (ret string) {
 	b.checkmethodfornil()
-	var stack []interfaces.DataInterface = make([]interfaces.DataInterface, 0)
 
-	ret = ret + fmt.Sprintf("Buffer[%d]:", b.serial)
+	copy := New()
+	copy.WriteRaw(b.ReadRaw())
 
-	for i := b.GetCount(); i > 0; {
-		ret = ret + fmt.Sprintf("[%d]%s:", i, b.buffer.String())
-		stack = append(stack, b.Pop())
-	}
+	ret = ret + fmt.Sprintf("Buffer[%d]:V:0x%02x H:0x%02x L:0x%02x C:0x%02x ", copy.serial, copy.GetVersion(), copy.GetHash(), copy.GetLength(), copy.GetCount())
 
-	for i := len(stack); i > 0; i-- {
-		b.Push(stack[i-1])
-		stack = stack[:i-1]
+	for i := copy.GetCount(); i > 0; i = copy.GetCount() {
+		ret = ret + fmt.Sprintf(" [%d]%s:%s", i, copy.GetDest(), copy.GetType())
+		copy.Pop()
 	}
 
 	return ret
@@ -236,17 +253,14 @@ func (b *Buffer) ValidHash() bool {
 	if b.buffer.Len() < int(bufferHeaderLen) {
 		return false
 	}
-	if b.GetHash() != simpleHash(b.buffer.Bytes()[bufferHeaderLen:]) {
-		return false
-	}
-	return true
+	return b.GetHash() != b.GenHash()
 }
 
 func (b *Buffer) Hash() {
 	if b.buffer.Len() < int(bufferHeaderLen) {
 		b.SetHash(0)
 	}
-	b.SetHash(simpleHash(b.buffer.Bytes()[bufferHeaderLen:]))
+	b.SetHash(b.GenHash())
 }
 
 func (b *Buffer) checkmethodfornil() {
@@ -255,9 +269,13 @@ func (b *Buffer) checkmethodfornil() {
 	}
 }
 
-func simpleHash(bytes []uint8) uint16 {
+func (b *Buffer) GenHash() uint16 {
 	var hash uint16 = uint16(Version)
-	for _, b := range bytes {
+
+	for i, b := range b.buffer.Bytes() {
+		if i < int(bufferHeaderLen) {
+			continue
+		}
 		b0 := uint8(hash)
 		b1 := uint8(hash >> 8)
 		b1 ^= b0

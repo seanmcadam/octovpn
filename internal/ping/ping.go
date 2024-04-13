@@ -14,6 +14,8 @@ import (
 	"github.com/seanmcadam/octovpn/interfaces"
 )
 
+const maxInflightPings = 10
+
 type pingTracker struct {
 	dps       *data.DataPingStruct
 	timeafter *time.Timer
@@ -41,19 +43,28 @@ func New(cx *ctx.Ctx, pingfreq time.Duration, pingtimeout time.Duration) (ping i
 
 	ps.pings.InitMap()
 	ps.LayerInit(cx)
-	ps.AddParentDestNameHandle(datatypes.PD_Any, datatypes.PN_Ping, ps.handleping)     // Send a Pong
-	ps.AddParentDestNameHandle(datatypes.PD_Any, datatypes.PN_Pong, ps.handlepong)     // Update local ping
-	ps.AddParentDestNameHandle(datatypes.PD_Local, datatypes.PN_Ping, ps.SendToParent) // Send a Pong
-	ps.AddParentDestNameHandle(datatypes.PD_Local, datatypes.PN_Pong, ps.SendToParent) // Update local ping
+	ps.AddParentDestNameHandle(datatypes.PD_Any, datatypes.PN_Ping, ps.handleping)       // Send a Pong
+	ps.AddParentDestNameHandle(datatypes.PD_Any, datatypes.PN_Pong, ps.handlepong)       // Update local ping
+	ps.AddParentDestNameHandle(datatypes.PD_Local, datatypes.PN_Ping, ps.SendToParent)   // Send a Pong
+	ps.AddParentDestNameHandle(datatypes.PD_Local, datatypes.PN_Pong, ps.SendToParent)   // Update local ping
 	ps.AddParentDestNameHandle(datatypes.PD_Local, datatypes.PN_Status, ps.SendToParent) // Update local ping
 
-	go ps.GoRunLayer()
+
+	return ps
+
+}
+
+func (ps *PingStruct) Start() (err error) {
+	loggy.Debugf("[%d]Ping Started", ps.S)
+	if err = ps.StartLayer(); err != nil {
+		ps.Close()
+		return err
+	}
 
 	// Start pining one second
 	ps.pingtimer = time.AfterFunc(time.Second, func() { ps.pingTimer() })
 
-	return ps
-
+	return nil
 }
 
 // Send Pong back

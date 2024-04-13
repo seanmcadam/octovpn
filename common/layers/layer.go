@@ -3,7 +3,7 @@
 // childInChan[5] -> Recv Matrix handler
 // parentInChan[5] -> Send Matrix handler
 // parentOutChan[5] ->  (to be sent to parent)
-
+//
 // ParentCh() returns (parentOutChan[])
 // GetParent()  b <- parentOutChan
 //
@@ -24,7 +24,6 @@ import (
 	"github.com/seanmcadam/loggy"
 	"github.com/seanmcadam/octovpn/common/bufpool"
 	"github.com/seanmcadam/octovpn/common/counter"
-	"github.com/seanmcadam/octovpn/common/datatypes"
 	"github.com/seanmcadam/octovpn/interfaces"
 )
 
@@ -34,6 +33,7 @@ type LayerStruct struct {
 	Cx             *ctx.Ctx
 	S              LayerSerial
 	C              *counter.CounterStruct[uint64]
+	name           string
 	parentInChan   chan interfaces.BufferInterface
 	parentOutChan  chan interfaces.BufferInterface
 	childInChan    chan interfaces.BufferInterface
@@ -48,7 +48,7 @@ func init() {
 	serial = counter.New64(ctx.New())
 }
 
-func (l *LayerStruct) LayerInit(cx *ctx.Ctx, debug ...bool) {
+func (l *LayerStruct) LayerInit(cx *ctx.Ctx, name string, debug ...bool) {
 	if len(debug) > 0 {
 		l.debug = true
 	}
@@ -57,6 +57,7 @@ func (l *LayerStruct) LayerInit(cx *ctx.Ctx, debug ...bool) {
 	l.Cx = cx
 	l.S = LayerSerial(serial.Next().Uint())
 	l.C = counter.New64(cx)
+	l.name = name
 	l.parentInChan = make(chan interfaces.BufferInterface, 5)
 	l.parentOutChan = make(chan interfaces.BufferInterface, 5)
 	l.childInChan = make(chan interfaces.BufferInterface, 5)
@@ -64,13 +65,18 @@ func (l *LayerStruct) LayerInit(cx *ctx.Ctx, debug ...bool) {
 	l.childInMatrix = NewMatrix()
 	l.parentInMatrix.AddDefault(nodefault)
 	l.childInMatrix.AddDefault(nodefault)
-	go l.GoRunLayer()
+	// go l.GoRunLayer()
 	go l.goClose()
 }
 
 func nodefault(b interfaces.BufferInterface) {
 	loggy.FatalfStack("No Default Defined, Buffer:%s", b)
 	bufpool.Pool.Return(b)
+}
+
+func (l *LayerStruct) StartLayer() error {
+	go l.GoRunLayer()
+	return nil
 }
 
 // -
@@ -81,140 +87,13 @@ func (l *LayerStruct) NextCount() uint64 {
 	return l.C.Next().Uint()
 }
 
-func (l *LayerStruct) AddParentDefault(f func(interfaces.BufferInterface)) {
-	l.Checkmethodfornil()
-	l.Checkfuncfornil(f)
-	l.parentInMatrix.AddDefault(f)
-}
-
-func (l *LayerStruct) AddChildDefault(f func(interfaces.BufferInterface)) {
-	l.Checkmethodfornil()
-	l.Checkfuncfornil(f)
-	l.childInMatrix.AddDefault(f)
-}
-
-func (l *LayerStruct) AddParentDestNameHandle(d datatypes.PDest, n datatypes.PName, f func(interfaces.BufferInterface)) {
-	l.Checkmethodfornil()
-	l.Checkfuncfornil(f)
-	l.parentInMatrix.AddDestNameHandle(d, n, f)
-}
-
-func (l *LayerStruct) AddParentDestHandle(d datatypes.PDest, f func(interfaces.BufferInterface)) {
-	l.Checkmethodfornil()
-	l.Checkfuncfornil(f)
-	l.parentInMatrix.AddDestHandle(d, f)
-}
-
-func (l *LayerStruct) AddChildDestNameHandle(d datatypes.PDest, n datatypes.PName, f func(interfaces.BufferInterface)) {
-	l.Checkmethodfornil()
-	l.Checkfuncfornil(f)
-	l.childInMatrix.AddDestNameHandle(d, n, f)
-}
-
-func (l *LayerStruct) AddChildDestHandle(d datatypes.PDest, f func(interfaces.BufferInterface)) {
-	l.Checkmethodfornil()
-	l.Checkfuncfornil(f)
-	l.childInMatrix.AddDestHandle(d, f)
-}
-
 func (l *LayerStruct) Serial() uint64 {
 	l.Checkmethodfornil()
 	return uint64(l.S)
 }
 
-func (l *LayerStruct) ParentChan() chan interfaces.BufferInterface {
-	l.Checkmethodfornil()
-	return l.parentOutChan
-}
-
 func (l *LayerStruct) Discard(b interfaces.BufferInterface) {
 	loggy.Debugf("DISCARD:%s", b)
-}
-
-func (l *LayerStruct) SendToChild(b interfaces.BufferInterface) {
-	loggy.FatalfStack("Not Impemented - Buf:%s", b)
-}
-
-func (l *LayerStruct) SendToParent(b interfaces.BufferInterface) {
-	l.Checkmethodfornil()
-	l.Checkbufferfornil(b)
-
-	if l.debug {
-		loggy.Debugf("SendToParent: %s", b.String())
-	}
-
-	if l.Cx.Done() {
-		bufpool.Pool.Return(b)
-		return
-	}
-	select {
-	case <-l.Cx.DoneChan():
-	case l.parentOutChan <- b:
-	default:
-		go func() {
-			select {
-			case <-l.Cx.DoneChan():
-				bufpool.Pool.Return(b)
-			case l.parentOutChan <- b:
-			}
-		}()
-	}
-}
-
-func (l *LayerStruct) GetParentBuf() (b interfaces.BufferInterface) {
-	l.Checkmethodfornil()
-	select {
-	case b = <-l.parentOutChan:
-		return b
-	default:
-	}
-	return nil
-}
-
-func (l *LayerStruct) PutChildIn(b interfaces.BufferInterface) {
-	l.Checkmethodfornil()
-	l.Checkbufferfornil(b)
-
-	if l.Cx.Done() {
-		bufpool.Pool.Return(b)
-		return
-	}
-
-	select {
-	case <-l.Cx.DoneChan():
-		bufpool.Pool.Return(b)
-	case l.childInChan <- b:
-	default:
-		go func() {
-			select {
-			case <-l.Cx.DoneChan():
-				bufpool.Pool.Return(b)
-			case l.childInChan <- b:
-			}
-		}()
-	}
-}
-
-func (l *LayerStruct) Send(b interfaces.BufferInterface) {
-	l.Checkmethodfornil()
-	l.Checkbufferfornil(b)
-
-	if l.Cx.Done() {
-		bufpool.Pool.Return(b)
-		return
-	}
-
-	select {
-	case l.parentInChan <- b:
-	default:
-		go func() {
-			select {
-			case <-l.Cx.DoneChan():
-				bufpool.Pool.Return(b)
-			case l.parentInChan <- b:
-			}
-		}()
-	}
 }
 
 func (l *LayerStruct) Close() {
@@ -225,6 +104,8 @@ func (l *LayerStruct) Close() {
 func (l *LayerStruct) GoRunLayer() {
 	l.Checkmethodfornil()
 	defer l.Cx.Cancel()
+
+	loggy.Debugf("[%d] Layer Started", l.S)
 
 	for {
 		select {
@@ -237,6 +118,7 @@ func (l *LayerStruct) GoRunLayer() {
 			//
 		case b := <-l.parentInChan:
 			if b == nil {
+				loggy.Debug("Parent Chan Closed")
 				return
 			}
 			err := b.ValidateErr()
@@ -246,9 +128,7 @@ func (l *LayerStruct) GoRunLayer() {
 				bufpool.Pool.Return(b)
 				continue
 			}
-			if l.debug {
-				loggy.Debugf("send buf:%s", b.String())
-			}
+			//loggy.Debug("Parent In Chan -> Matrix")
 			l.parentInMatrix.HandleBuffer(b)
 
 			//
@@ -257,6 +137,8 @@ func (l *LayerStruct) GoRunLayer() {
 			//
 		case b := <-l.childInChan:
 			if b == nil {
+				loggy.Error(b.Dump())
+				loggy.Debug("Child Chan Closed")
 				return
 			}
 			err := b.ValidateErr()
@@ -265,9 +147,7 @@ func (l *LayerStruct) GoRunLayer() {
 				bufpool.Pool.Return(b)
 				continue
 			}
-			if l.debug {
-				loggy.Debugf("recv buf:%s", b.String())
-			}
+			//loggy.Debug("Child In Chan -> Matrix")
 			l.childInMatrix.HandleBuffer(b)
 		}
 	}
@@ -304,5 +184,5 @@ func (l *LayerStruct) Checkmethodfornil() {
 }
 
 func (l *LayerStruct) layerErrorString(s string, e error) string {
-	return fmt.Sprintf("Layer[%d] %s Err:%s", l.S, s, e)
+	return fmt.Sprintf("[%s:%d] %s Err:%s", l.name, l.S, s, e)
 }

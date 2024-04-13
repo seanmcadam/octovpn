@@ -58,13 +58,16 @@ func (uc *UDPClientStruct) goRecv() {
 			time.Sleep(time.Second)
 			continue
 		}
+
+		// Force an empty write.
+		// To establish the connection on UDP
+		var b []byte = make([]byte, 0)
+		uc.conn.Write(b)
+
 		loggy.Debugf("Dialed() %s", raddrstr)
 		clientcx := uc.cx.WithCancel()
 		uc.ch <- connection.New(clientcx, uc.conn, uc.conn.Write, uc.conn.Read)
 
-		// Force an empty write.
-		var b []byte = make([]byte, 0)
-		uc.conn.Write(b)
 
 		select {
 		case <-clientcx.DoneChan():

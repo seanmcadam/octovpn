@@ -2,6 +2,7 @@ package bufpool
 
 import (
 	"github.com/seanmcadam/ctx"
+	"github.com/seanmcadam/loggy"
 	"github.com/seanmcadam/octovpn/common/buffer"
 	"github.com/seanmcadam/octovpn/common/counter"
 	"github.com/seanmcadam/octovpn/common/lockmgr"
@@ -12,7 +13,10 @@ type pool struct {
 	serial  *counter.CounterStruct[uint8]
 	buffers lockmgr.Lifo[interfaces.BufferInterface]
 	getch   chan interfaces.BufferInterface
+	count   int
 }
+
+const MaxBuffers = 64
 
 var Pool *pool
 
@@ -20,11 +24,15 @@ func init() {
 	Pool = &pool{
 		serial: counter.New8(ctx.New()),
 		getch:  make(chan interfaces.BufferInterface, 10),
+		count:  0,
 	}
 	go Pool.goPool()
 }
 
 func (p *pool) Get() interfaces.BufferInterface {
+	if p.count > MaxBuffers {
+		loggy.FatalStack("Exceeded maximum number of buffers:%d", p.count)
+	}
 	return <-p.getch
 }
 
@@ -44,6 +52,7 @@ func (p *pool) get() (b *interfaces.BufferInterface) {
 	if b == nil {
 		c := interfaces.BufferInterface(buffer.New())
 		b = &c
+		p.count += 1
 	}
 	return b
 }
@@ -57,9 +66,3 @@ func (p *pool) goPool() {
 		p.getch <- *p.get()
 	}
 }
-
-//func NewBuffer(data []byte) (b interfaces.BufferInterface) {
-//	b = *Pool.get()
-//	b.Write(data)
-//	return b
-//}

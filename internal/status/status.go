@@ -28,9 +28,17 @@ func New(cx *ctx.Ctx) (status interfaces.LayerInterface) {
 	ss.AddParentDestNameHandle(datatypes.PD_Any, datatypes.PN_Status, ss.handlestatus)
 	ss.AddParentDefault(ss.defaulthandler)
 
-	go ss.GoRunLayer()
 	return ss
 
+}
+
+func (cs *StatusStruct) Start() (err error) {
+	loggy.Debugf("[%d]Status Started", cs.S)
+	if err = cs.StartLayer(); err != nil {
+		cs.Close()
+		return err
+	}
+	return nil
 }
 
 func (ss *StatusStruct) defaulthandler(b interfaces.BufferInterface) {

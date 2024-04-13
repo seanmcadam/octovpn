@@ -78,14 +78,11 @@ func TestUDPConnection(t *testing.T) {
 
 func createTCPPair(t *testing.T) (server interfaces.LayerInterface, client interfaces.LayerInterface, err error) {
 	cx := ctx.New()
-
 	return tcp.TCPPair(cx)
-
 }
 
 func createUDPPair(t *testing.T) (server interfaces.LayerInterface, client interfaces.LayerInterface, err error) {
 	cx := ctx.New()
-
 	return udp.UDPPair(cx)
 }
 
@@ -143,6 +140,9 @@ func connectionValidate(t *testing.T, server interfaces.LayerInterface, client i
 	client.AddChildDestNameHandle(datatypes.PD_Any, datatypes.PN_Raw, client.SendToChild)
 	server.AddParentDestNameHandle(datatypes.PD_Any, datatypes.PN_Raw, server.SendToChild)
 	client.AddParentDestNameHandle(datatypes.PD_Any, datatypes.PN_Raw, client.SendToChild)
+
+	server.Start()
+	client.Start()
 
 	b1 := bufpool.Pool.Get()
 	b2 := bufpool.Pool.Get()

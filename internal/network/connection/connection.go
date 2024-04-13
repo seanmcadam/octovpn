@@ -90,12 +90,6 @@ func New(cx *ctx.Ctx, conn net.Conn, rw ...func([]byte) (int, error)) interfaces
 		cs.id = fmt.Sprintf("[%d]no net info", cs.Serial())
 	}
 
-	loggy.Debugf("%s: New Connection", cs.id)
-
-	go cs.GoRunLayer()
-	go cs.goServices()
-	go cs.goChild()
-
 	//
 	// For Network Connections Immediatly send PD_Any, PN_Empty -> so it can be discarded
 	// On UDP connections is forces the client to send and establish a connection
@@ -105,7 +99,30 @@ func New(cx *ctx.Ctx, conn net.Conn, rw ...func([]byte) (int, error)) interfaces
 	b.Push(data.NewEmpty(datatypes.PD_Any))
 	cs.Send(b)
 
+	loggy.Debugf("[%d]%s: New Connection", cs.S, cs.id)
 	return interfaces.LayerInterface(cs)
+}
+
+func (cs *ConnectionStruct) Start() (err error) {
+	if err = cs.StartLayer(); err != nil {
+		cs.Close()
+		return err
+	}
+	if err = cs.status.Start(); err != nil {
+		cs.Close()
+		return err
+	}
+	if err = cs.tracker.Start(); err != nil {
+		cs.Close()
+		return err
+	}
+	if err = cs.ping.Start(); err != nil {
+		cs.Close()
+		return err
+	}
+	go cs.goServices()
+	go cs.goChild()
+	return nil
 }
 
 func (cs *ConnectionStruct) sendSetDestProto(b interfaces.BufferInterface) {
@@ -148,6 +165,8 @@ func (cs *ConnectionStruct) SendToChild(b interfaces.BufferInterface) {
 
 	defer bufpool.Pool.Return(b)
 
+	//loggy.Errorf("%s:SendToChild() %s", cs.id, b)
+
 	if b.Len() == 0 {
 		loggy.FatalStack("")
 	}
@@ -155,11 +174,11 @@ func (cs *ConnectionStruct) SendToChild(b interfaces.BufferInterface) {
 	loggy.Debugf("[%s]write() :%s", cs.id, b.String())
 	n, err := cs.write(b.ReadRaw())
 	if err != nil {
-		loggy.Errorf("%s:goSend() ERROR Send() Write %s", cs.id, err)
+		loggy.Errorf("%s:SendToChild() ERROR Write() Write %s", cs.id, err)
 		return
 	}
 	if n != b.Len() {
-		loggy.Errorf("%s:goSend() ERROR Send() Size mismatch %s", cs.id, b.Len(), n)
+		loggy.Errorf("%s:SendToChild() ERROR Write() Size mismatch %s", cs.id, b.Len(), n)
 		return
 	}
 }
@@ -176,10 +195,13 @@ func (cs *ConnectionStruct) goServices() {
 		case <-cs.Cx.DoneChan():
 			return
 		case b := <-cs.ping.ParentChan():
+			//loggy.Debugf("goServices() Ping")
 			cs.PutChildIn(b)
 		case b := <-cs.status.ParentChan():
+			//loggy.Debugf("goServices() status")
 			cs.PutChildIn(b)
 		case b := <-cs.tracker.ParentChan():
+			//loggy.Debugf("goServices() tracker")
 			cs.PutChildIn(b)
 		}
 
@@ -198,7 +220,7 @@ func (cs *ConnectionStruct) goChild() {
 
 INNERLOOP:
 	for {
-		loggy.Debugf("[%s]:goChild() mainloop", cs.id)
+		// loggy.Debugf("[%s]:goChild() mainloop", cs.id)
 
 		//
 		// Load the receive buffer
@@ -207,7 +229,7 @@ INNERLOOP:
 		b := make([]byte, 2048)
 		n, err := cs.read(b)
 
-		loggy.Debugf("[%s]:goRecv() read() n:%d", cs.id, n)
+		//loggy.Debugf("[%s]:goRecv() read() n:%d", cs.id, n)
 
 		if err != nil {
 			if err == io.EOF || isNetClosingError(err) {
@@ -224,13 +246,13 @@ INNERLOOP:
 			continue INNERLOOP
 		}
 
-		loggy.Debugf("%s:goRecv Read Size=%d", cs.id, n)
+		//loggy.Debugf("%s:goRecv Read Size=%d", cs.id, n)
 		m, err := buf.WriteRaw(b[:n])
 		if err != nil {
 			loggy.FatalfStack("m:%d n:%d Err:%s", m, n, err)
 		}
 		if n != m {
-			loggy.FatalStack("")
+			loggy.FatalStack("WriteRaw() Size mismatch Got:%d Wrote:%d", n, m)
 		}
 		loggy.Printf("%s:goRecv Buffer(%d) %s", cs.id, m, buf.String())
 		cs.PutChildIn(buf)

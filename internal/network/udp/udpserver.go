@@ -58,14 +58,14 @@ func Server(cx *ctx.Ctx, laddr *net.UDPAddr) (ch chan interfaces.LayerInterface,
 	}
 	server.connections.InitMap()
 
-	go server.goRecv()
+	go server.goListen()
 
 	return ch, server, nil
 }
 
-func (u *UDPServerStruct) goRecv() {
+func (u *UDPServerStruct) goListen() {
 	defer func(u *UDPServerStruct) {
-		loggy.Debugf("goRecv() Defer() called %s", u.laddr)
+		loggy.Debugf("goListen() Defer() called %s", u.laddr)
 	}(u)
 
 	var buffer []byte = make([]byte, 0, 2048)

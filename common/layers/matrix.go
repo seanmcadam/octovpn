@@ -56,14 +56,18 @@ func (m *Matrix) HandleBuffer(b interfaces.BufferInterface) {
 	d := b.GetDest()
 	n := b.GetName()
 
+	//loggy.Debugf("HandleMatrix()1 Dest:%s Name:%s buf:%s", d, n, b.String())
+
 	// Dest/Name
-	if nmap, ok := m.destNameHandler[d]; ok {
-		if f, ok := nmap[n]; ok {
+	if pnmap, ok := m.destNameHandler[d]; ok {
+		if f, ok := pnmap[n]; ok {
 			loggy.Debugf(" Dest:%s Name:%s buf:%s", d, n, b.String())
 			f(b)
 			return
 		}
 	}
+
+	// loggy.Debugf("HandleMatrix()2 Dest:%s Name:%s buf:%s", d, n, b.String())
 
 	// Dest
 	if f, ok := m.destHandler[d]; ok {
@@ -71,6 +75,8 @@ func (m *Matrix) HandleBuffer(b interfaces.BufferInterface) {
 		f(b)
 		return
 	}
+
+	// loggy.Debugf("HandleMatrix()3 Dest:%s Name:%s buf:%s", d, n, b.String())
 
 	// Any/Name
 	if nmap, ok := m.destNameHandler[datatypes.PD_Any]; ok {
@@ -81,6 +87,8 @@ func (m *Matrix) HandleBuffer(b interfaces.BufferInterface) {
 		}
 	}
 
+	// loggy.Debugf("HandleMatrix()4 Dest:%s Name:%s buf:%s", d, n, b.String())
+
 	// Error/Error
 	if nmap, ok := m.destNameHandler[datatypes.PD_Error]; ok {
 		if f, ok := nmap[datatypes.PN_Error]; ok {
@@ -89,6 +97,8 @@ func (m *Matrix) HandleBuffer(b interfaces.BufferInterface) {
 			return
 		}
 	}
+
+	// loggy.Debugf("HandleMatrix()5 Dest:%s Name:%s buf:%s", d, n, b.String())
 
 	// Default
 	loggy.Debugf(" DEFAULT buf:%s", b.String())
