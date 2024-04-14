@@ -42,16 +42,20 @@ func New(cx *ctx.Ctx, pingfreq time.Duration, pingtimeout time.Duration) (ping i
 	}
 
 	ps.pings.InitMap()
-	ps.LayerInit(cx)
-	ps.AddParentDestNameHandle(datatypes.PD_Any, datatypes.PN_Ping, ps.handleping)       // Send a Pong
-	ps.AddParentDestNameHandle(datatypes.PD_Any, datatypes.PN_Pong, ps.handlepong)       // Update local ping
-	ps.AddParentDestNameHandle(datatypes.PD_Local, datatypes.PN_Ping, ps.SendToParent)   // Send a Pong
-	ps.AddParentDestNameHandle(datatypes.PD_Local, datatypes.PN_Pong, ps.SendToParent)   // Update local ping
-	ps.AddParentDestNameHandle(datatypes.PD_Local, datatypes.PN_Status, ps.SendToParent) // Update local ping
-
-
+	ps.LayerInit(cx, datatypes.PD_Local, "Ping")
+	ps.InMatrix.AddDefault(ps.defaulthandle)
+	ps.Start()
 	return ps
 
+}
+
+func (ps *PingStruct) register() {
+	buf := bufpool.Pool.Get()
+	buf.Push(data.NewRegister(datatypes.PD_Local, datatypes.PD_Local, datatypes.PN_Ping))
+	ps.SendToParent(buf)
+	buf = bufpool.Pool.Get()
+	buf.Push(data.NewRegister(datatypes.PD_Local, datatypes.PD_Local, datatypes.PN_Pong))
+	ps.SendToParent(buf)
 }
 
 func (ps *PingStruct) Start() (err error) {
@@ -60,11 +64,24 @@ func (ps *PingStruct) Start() (err error) {
 		ps.Close()
 		return err
 	}
+	ps.register()
 
 	// Start pining one second
 	ps.pingtimer = time.AfterFunc(time.Second, func() { ps.pingTimer() })
 
 	return nil
+}
+
+func (ps *PingStruct) defaulthandle(z uint64, b interfaces.BufferInterface) {
+	pname := b.GetName()
+	switch pname {
+	case datatypes.PN_Ping:
+		ps.handleping(b)
+	case datatypes.PN_Pong:
+		ps.handlepong(b)
+	default:
+		loggy.FatalfStack("Default PNmae for Ping recieved:%s", pname)
+	}
 }
 
 // Send Pong back

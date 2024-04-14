@@ -20,8 +20,9 @@ type UDPClientStruct struct {
 // Client()
 // Will connect to a target host:port
 // If the connection closes it will reconnect
-func Client(cx *ctx.Ctx, raddr *net.UDPAddr) (ch chan interfaces.LayerInterface, err error) {
+func Client(cx *ctx.Ctx, raddr *net.UDPAddr, active ...int) (ch chan interfaces.LayerInterface, err error) {
 
+	_ = active
 
 	ch = make(chan interfaces.LayerInterface, 1)
 	client := &UDPClientStruct{
@@ -67,7 +68,6 @@ func (uc *UDPClientStruct) goRecv() {
 		loggy.Debugf("Dialed() %s", raddrstr)
 		clientcx := uc.cx.WithCancel()
 		uc.ch <- connection.New(clientcx, uc.conn, uc.conn.Write, uc.conn.Read)
-
 
 		select {
 		case <-clientcx.DoneChan():

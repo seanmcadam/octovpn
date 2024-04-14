@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/seanmcadam/ctx"
+	"github.com/seanmcadam/loggy"
 	"github.com/seanmcadam/octovpn/common/buffer"
 	"github.com/seanmcadam/octovpn/common/data"
 	"github.com/seanmcadam/octovpn/common/datatypes"
@@ -39,15 +40,16 @@ func TestChildOut(t *testing.T) {
 	w := sync.WaitGroup{}
 
 	w.Add(1)
-	childhandle := func(b interfaces.BufferInterface) {
+	var childhandle MatrixFunction = func(s uint64, b interfaces.BufferInterface) {
+		loggy.Debug("Matrixfunction")
 		w.Done()
 	}
 
-	lt.AddChildDefault(childhandle)
+	lt.InMatrix.AddDefault(childhandle)
 
 	buf := interfaces.BufferInterface(buffer.New())
-	buf.Push(data.NewEmpty(datatypes.PD_Any))
-	lt.PutChildIn(buf)
+	buf.Push(data.NewEmpty(datatypes.PD_Local))
+	lt.Send(buf)
 
 	w.Wait()
 	lt.Close()
@@ -58,6 +60,6 @@ func TestChildOut(t *testing.T) {
 // --
 func createLayer() (lt *layerTest) {
 	lt = &layerTest{}
-	lt.LayerInit(ctx.New(), "Testing")
+	lt.LayerInit(ctx.New(), datatypes.PD_Local, "Testin123")
 	return lt
 }

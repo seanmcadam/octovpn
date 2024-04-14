@@ -12,6 +12,7 @@ import (
 const BufferHeaderByteLen uint16 = 8
 const PDestByteLen uint16 = 1
 const PTypeByteLen uint16 = 1
+const PNameByteLen uint16 = 1
 const Uint8ByteLen uint16 = 1
 const Uint16ByteLen uint16 = 2
 const Uint32ByteLen uint16 = 4
@@ -27,13 +28,13 @@ func (d *Data) GetDest() datatypes.PDest {
 	pdest := datatypes.PDest(d.PeekLastBytes(1)[0])
 	// Sanity check
 	switch pdest {
-	case datatypes.PD_Any:
-	case datatypes.PD_Local:
 	case datatypes.PD_Protocol:
 	case datatypes.PD_Connection:
 	case datatypes.PD_Site:
 	case datatypes.PD_Router:
 	case datatypes.PD_Transport:
+	case datatypes.PD_Local:
+	case datatypes.PD_Remote:
 	case datatypes.PD_Parent:
 	default:
 		loggy.FatalfStack("Unknown PDest:%x", pdest)
@@ -46,12 +47,13 @@ func (d *Data) SetDest(pdest datatypes.PDest) {
 	d.checkmethodfornil()
 	// Sanity check
 	switch pdest {
-	case datatypes.PD_Local:
 	case datatypes.PD_Protocol:
 	case datatypes.PD_Connection:
 	case datatypes.PD_Site:
 	case datatypes.PD_Router:
 	case datatypes.PD_Transport:
+	case datatypes.PD_Local:
+	case datatypes.PD_Remote:
 	case datatypes.PD_Parent:
 	default:
 		loggy.FatalfStack("Unknown PDest:%x", pdest)
@@ -78,7 +80,7 @@ func (d *Data) SetName(pname datatypes.PName) {
 	case datatypes.PN_Count:
 	case datatypes.PN_Empty:
 	case datatypes.PN_Encrypted:
-	case datatypes.PN_Error:
+	case datatypes.PN_Register:
 	case datatypes.PN_Ping:
 	case datatypes.PN_Pong:
 	case datatypes.PN_Raw:
@@ -131,8 +133,8 @@ func (d *Data) GetPType() datatypes.PType {
 	case datatypes.PT_IP6:
 	case datatypes.PT_Arp:
 	case datatypes.PT_Encrypted:
+	case datatypes.PT_Register:
 	case datatypes.PT_Raw:
-	case datatypes.PT_Error:
 	case datatypes.PT_Empty:
 	default:
 		loggy.FatalfStack("Unknown PType:%x", ptype)
@@ -178,6 +180,8 @@ func (d *Data) Pop() interfaces.DataInterface {
 		return d.StatusPop()
 	case datatypes.PN_Empty:
 		return d.EmptyPop()
+	case datatypes.PN_Register:
+		return d.RegisterPop()
 	case datatypes.PN_Raw:
 		return d.RawPop()
 	case datatypes.PN_Challenge:
@@ -191,8 +195,6 @@ func (d *Data) Pop() interfaces.DataInterface {
 	case datatypes.PN_Transport:
 		fallthrough
 	case datatypes.PN_Encrypted:
-		fallthrough
-	case datatypes.PN_Error:
 		loggy.FatalfStack("Unsupported PType:(0x%02x)%s", pname, pname.String())
 	case datatypes.PN_Unused1:
 		fallthrough
@@ -223,6 +225,9 @@ func (d *Data) String() string {
 	case datatypes.PN_Status:
 		data := d.StatusPopCopy()
 		return fmt.Sprintf("Dest:%s Name:%s", data.GetDest(), data.GetPType())
+	case datatypes.PN_Register:
+		data := d.RegisterPopCopy()
+		return fmt.Sprintf("Dest:%s Name:%s RDest:%s RName:%s", data.GetDest(), data.GetPType(), data.GetRDest(), data.GetRName())
 	case datatypes.PN_Raw:
 		data := d.RawPopCopy()
 		return fmt.Sprintf("Dest:%s Name:%s", data.GetDest(), data.GetPType())

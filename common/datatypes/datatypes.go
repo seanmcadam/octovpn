@@ -11,14 +11,15 @@ type PChal uint8
 type PEth uint8
 
 const (
-	PD_Local      PDest = 0x00
+	PD_None       PDest = 0x00
 	PD_Protocol   PDest = 0x01
 	PD_Connection PDest = 0x02
-	PD_Site       PDest = 0x04
-	PD_Router     PDest = 0x08
-	PD_Transport  PDest = 0x80
-	PD_Parent     PDest = 0xF0
-	PD_Any        PDest = 0x0F
+	PD_Site       PDest = 0x03
+	PD_Router     PDest = 0x04
+	PD_Transport  PDest = 0x05
+	PD_Local      PDest = 0x10
+	PD_Remote     PDest = 0x20
+	PD_Parent     PDest = 0x30
 	PD_Error      PDest = 0xFF
 )
 
@@ -66,8 +67,8 @@ const (
 	PN_Unused1   PName = 0xB0
 	PN_Unused2   PName = 0xC0
 	PN_Encrypted PName = 0xD0
-	PN_Raw       PName = 0xE0 // no lower nibble
-	PN_Error     PName = 0xF0 // no lower nibble
+	PN_Raw       PName = 0xE0
+	PN_Register  PName = 0xF0
 )
 const (
 	PT_Empty         = PType(PN_Empty)
@@ -103,7 +104,7 @@ const (
 	PT_Arp           = PType(PN_Transport) | PType(PE_Arp)
 	PT_Encrypted     = PType(PN_Encrypted)
 	PT_Raw           = PType(PN_Raw)
-	PT_Error         = PType(PN_Error)
+	PT_Register      = PType(PN_Register)
 )
 
 func (pt PType) usn() PType {
@@ -136,8 +137,6 @@ func (pt PType) PE() PEth {
 
 func (p PDest) String() string {
 	switch p {
-	case PD_Any:
-		return "PDAny"
 	case PD_Local:
 		return "PDLocal"
 	case PD_Protocol:
@@ -214,12 +213,12 @@ func (p PType) String() string {
 		return "IP6PType"
 	case PT_Arp:
 		return "ArpPType"
+	case PT_Register:
+		return "RegisterPType"
 	case PT_Raw:
 		return "RawPType"
 	case PT_Empty:
 		return "EmptyPType"
-	case PT_Error:
-		return "ErrorPType"
 	default:
 		loggy.FatalStack("Bad PType")
 	}
@@ -257,10 +256,10 @@ func (n PName) String() string {
 		return "UNUSED 2"
 	case PN_Encrypted:
 		return "Encrypted Name"
+	case PN_Register:
+		return "Register Name"
 	case PN_Raw:
 		return "Raw Name"
-	case PN_Error:
-		return "Error Name"
 	default:
 		loggy.FatalStack("")
 	}

@@ -12,7 +12,7 @@ import (
 	"github.com/seanmcadam/octovpn/internal/network/udp"
 )
 
-func Client(cx *ctx.Ctx, addr net.Addr) (chan interfaces.LayerInterface, error) {
+func Client(cx *ctx.Ctx, addr net.Addr, active ...int) (chan interfaces.LayerInterface, error) {
 	switch addr.Network() {
 	case "tcp":
 		fallthrough
@@ -23,7 +23,7 @@ func Client(cx *ctx.Ctx, addr net.Addr) (chan interfaces.LayerInterface, error) 
 		if !ok {
 			return nil, loggy.Err("addr is not a TCP address")
 		}
-		return tcp.Client(cx, tcpAddr)
+		return tcp.Client(cx, tcpAddr, active)
 	case "udp":
 		fallthrough
 	case "udp4":
@@ -33,7 +33,7 @@ func Client(cx *ctx.Ctx, addr net.Addr) (chan interfaces.LayerInterface, error) 
 		if !ok {
 			return nil, loggy.Err("addr is not a UDP address")
 		}
-		return udp.Client(cx, udpAddr)
+		return udp.Client(cx, udpAddr, active)
 	default:
 		loggy.Panic()
 	}

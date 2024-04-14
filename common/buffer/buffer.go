@@ -85,7 +85,6 @@ func (b *Buffer) ValidateErr() error {
 		h := b.GetHash()
 		return ErrBufferInvalid(fmt.Errorf("Bad Hash Header:%d", h))
 	}
-	loggy.Debugf("[%d]ValidHash() AFTER", b.serial)
 
 	g := b.GetLength()
 	if len != int(g+uint16(bufferHeaderLen)) {
@@ -172,13 +171,13 @@ func (b *Buffer) Truncate() {
 
 func (b *Buffer) ReadRaw() (buf []byte) {
 	b.checkmethodfornil()
+	b.Hash()
 	err := b.ValidateErr()
 	if err != nil {
 		loggy.FatalfStack("ValidateErr() on ReadRaw Err:%s", err)
 		b.init()
 		return nil
 	}
-	// b.Hash() -- should already be hashed
 	return b.buffer.Bytes()
 }
 
@@ -253,7 +252,11 @@ func (b *Buffer) ValidHash() bool {
 	if b.buffer.Len() < int(bufferHeaderLen) {
 		return false
 	}
-	return b.GetHash() != b.GenHash()
+
+	get := b.GetHash()
+	gen := b.GenHash()
+	//loggy.Debugf("ValidHash Get:%d Gen:%d", get, gen)
+	return get == gen
 }
 
 func (b *Buffer) Hash() {
@@ -272,10 +275,10 @@ func (b *Buffer) checkmethodfornil() {
 func (b *Buffer) GenHash() uint16 {
 	var hash uint16 = uint16(Version)
 
-	for i, b := range b.buffer.Bytes() {
-		if i < int(bufferHeaderLen) {
-			continue
-		}
+	for _, b := range b.buffer.Bytes()[bufferHeaderLen:] {
+		//if i < int(bufferHeaderLen) {
+		//	continue
+		//}
 		b0 := uint8(hash)
 		b1 := uint8(hash >> 8)
 		b1 ^= b0
