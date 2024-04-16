@@ -55,13 +55,17 @@ func (l *LayerStruct) LayerInit(cx *ctx.Ctx, local datatypes.PDest, name string,
 	l.InChan = make(chan interfaces.BufferInterface, 5)
 	l.InMatrix = NewMatrix()
 	l.InMatrix.AddDefault(nodefault)
-	l.InMatrix.Router = l.router
 
 	l.InMatrix.AddFuncDestNameHandle(datatypes.PD_Local, datatypes.PN_Register, l.register)
 	go l.goClose()
 }
 
-func nodefault(s uint64, b interfaces.BufferInterface) {
+func nodefault(l interfaces.LayerInterface, b interfaces.BufferInterface) {
+	var s uint64 = 0
+	if l != nil {
+		s = l.Serial()
+	}
+
 	loggy.FatalfStack("No Default Defined serial:%d, Buffer:%s", s, b)
 	bufpool.Pool.Return(b)
 }
@@ -75,47 +79,17 @@ func (l *LayerStruct) ParentChan() chan interfaces.BufferInterface {
 	return l.parentOutChan
 }
 
-func (l *LayerStruct) router(sarr map[uint64]bool, b interfaces.BufferInterface) {
-	qty := len(sarr)
-	switch qty {
-	case 0:
-		bufpool.Pool.Return(b)
-	case 1:
-		for i, _ := range sarr {
-			c := *l.children.Get(i)
-			if c != nil {
-				c.Send(b)
-			}
-			break
-		}
-	default:
-		for i, _ := range sarr {
-			_ = i
-		}
-		//
-		// review up/Down, Loss, Latency
-		//
-	}
-
-}
-
-func (l *LayerStruct) RunChildChan(childChan chan interfaces.LayerInterface) {
-	go func(cc chan interfaces.LayerInterface) {
-		select {
-		case child := <-cc:
-			if child == nil {
-				return
-			}
-			l.children.Add(child.Serial(), &child)
-			go l.goHandleChild(child.Serial())
-		}
-	}(childChan)
+func (l *LayerStruct) AddChild(child interfaces.LayerInterface) {
+	l.children.Add(child.Serial(), child)
+	go l.goHandleChild(child.Serial())
 }
 
 func (l *LayerStruct) goHandleChild(s uint64) {
-	child := *l.children.Get(s)
-	if child == nil {
+	var child interfaces.LayerInterface
+	if c, ok := l.children.Get(s); !ok {
 		loggy.Errorf("Child:%s Does not exist", s)
+	} else {
+		child = c.(interfaces.LayerInterface)
 	}
 
 	defer l.children.Delete(s)
@@ -127,23 +101,24 @@ func (l *LayerStruct) goHandleChild(s uint64) {
 			if msg == nil {
 				return
 			}
-			l.InMatrix.HandleBuffer(s, msg)
+			l.InMatrix.HandleBuffer(child, msg)
 		}
 	}
-
 }
 
 func (l *LayerStruct) unregister(serial uint64) {
+	// Remove from Handles
+	// Remove from children
 	loggy.FatalStack("unregister not implemented yet")
 }
 
-func (l *LayerStruct) register(serial uint64, b interfaces.BufferInterface) {
+func (l *LayerStruct) register(layer interfaces.LayerInterface, b interfaces.BufferInterface) {
 	l.Checkmethodfornil()
 	reg := b.Pop()
 	rdest := reg.(*data.DataRegisterStruct).GetRDest()
 	rname := reg.(*data.DataRegisterStruct).GetRName()
-	loggy.Debug("Layer Register %s %s %d", rdest, rname, serial)
-	l.InMatrix.AddSerialDestNameHandle(rdest, rname, serial)
+	loggy.Debugf("Layer Register %s %s %d", rdest, rname, layer.Serial())
+	l.InMatrix.AddSerialDestNameHandle(rdest, rname, layer)
 }
 
 // -
@@ -183,7 +158,7 @@ func (l *LayerStruct) GoRunLayer() {
 				loggy.Debug("Parent Chan Closed")
 				return
 			}
-			l.InMatrix.HandleBuffer(0, b)
+			l.InMatrix.HandleBuffer(nil, b)
 		}
 	}
 }

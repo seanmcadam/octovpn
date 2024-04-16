@@ -3,35 +3,57 @@ package lockmgr
 import (
 	"reflect"
 	"sync"
+
+	"golang.org/x/exp/constraints"
 )
 
-type MapUint[K uint64, T any] struct {
+var NilInterface interface{}
+
+// --
+//
+// --
+type MapUint[K constraints.Unsigned, T any] struct {
 	sync.RWMutex
-	m map[K]*T
+	m map[K]T
 }
 
 func (mu *MapUint[K, T]) InitMap() {
-	mu.m = make(map[K]*T)
+	mu.m = make(map[K]T)
 }
 
-func (mu *MapUint[K, T]) Get(i K) *T {
+func (mu *MapUint[K, T]) Range() (keys []K) {
+	mu.RLock()
+	defer mu.RUnlock()
+	for key := range mu.m {
+		keys = append(keys, key)
+	}
+	return keys
+}
+
+func (mu *MapUint[K, T]) Len() (count uint64) {
+	mu.RLock()
+	defer mu.RUnlock()
+	count = uint64(len(mu.m))
+	return count
+}
+
+func (mu *MapUint[K, T]) Get(i K) (any, bool) {
 	mu.RLock()
 	defer mu.RUnlock()
 
 	if v, ok := mu.m[i]; ok {
-		return v
+		return v, true
 	}
-	var u *T = nil
-	return u
+	return nil, false
 }
 
-func (mu *MapUint[K, T]) Add(i K, new *T) {
+func (mu *MapUint[K, T]) Add(i K, new T) {
 	mu.Lock()
 	defer mu.Unlock()
 	mu.m[i] = new
 }
 
-func (mu *MapUint[K, T]) Delete(i K) *T {
+func (mu *MapUint[K, T]) Delete(i K) (ret any) {
 	mu.Lock()
 	defer mu.Unlock()
 
