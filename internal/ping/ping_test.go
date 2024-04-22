@@ -26,7 +26,7 @@ func TestNew(t *testing.T) {
 			}
 			defer bufpool.Pool.Return(b)
 			di := b.Pop()
-			loggy.Debugf("Parent Chan: DI%s:%s ", di.GetDest(), di.GetPType())
+			loggy.Debugf("Parent Chan: DI %s:%s ", di.GetDest(), di.GetPType())
 			w.Done()
 		}
 	}()

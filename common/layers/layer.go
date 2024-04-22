@@ -1,6 +1,7 @@
 // Package layers
 //
 //
+//
 
 package layers
 
@@ -13,7 +14,6 @@ import (
 	"github.com/seanmcadam/octovpn/common/counter"
 	"github.com/seanmcadam/octovpn/common/data"
 	"github.com/seanmcadam/octovpn/common/datatypes"
-	"github.com/seanmcadam/octovpn/common/lockmgr"
 	"github.com/seanmcadam/octovpn/interfaces"
 )
 
@@ -25,10 +25,10 @@ type LayerStruct struct {
 	C             *counter.CounterStruct[uint64]
 	name          string
 	local         datatypes.PDest
-	children      lockmgr.MapUint[uint64, interfaces.LayerInterface]
+	children      *Children
 	parentOutChan chan interfaces.BufferInterface
-	InChan        chan interfaces.BufferInterface
-	InMatrix      *Matrix
+	inChan        chan interfaces.BufferInterface
+	inMatrix      *Matrix
 	debug         bool
 }
 
@@ -50,46 +50,98 @@ func (l *LayerStruct) LayerInit(cx *ctx.Ctx, local datatypes.PDest, name string,
 	l.C = counter.New64(cx)
 	l.local = local
 	l.name = name
-	l.children.InitMap()
+	l.children = NewChildren()
 	l.parentOutChan = make(chan interfaces.BufferInterface, 5)
-	l.InChan = make(chan interfaces.BufferInterface, 5)
-	l.InMatrix = NewMatrix()
-	l.InMatrix.AddDefault(nodefault)
+	l.inChan = make(chan interfaces.BufferInterface, 5)
 
-	l.InMatrix.AddFuncDestNameHandle(datatypes.PD_Local, datatypes.PN_Register, l.register)
+	// Create Routing Structure
+	l.inMatrix = NewMatrix()
+
+	// Set up defaults for routing
+	l.AddDefault(l.noDefault)
+	l.AddDestFunc(datatypes.PD_None, l.drop)
+
+	// Allow children to register PN types they handle
+	l.AddDestNameFunc(datatypes.PD_Local, datatypes.PN_Register, l.register)
+	l.AddDestNameFunc(datatypes.PD_Local, datatypes.PN_Empty, l.drop)
+
+	// Remark anything with Local Layer Dest to Local and reprocess
+	if l.local != datatypes.PD_Local {
+		l.AddDestFunc(l.local, l.deliverLocal)
+	}
+
+	// Grab anything marked as Remote and find the Gateway for it
+	l.AddDestFunc(datatypes.PD_Remote, l.sendRemote)
+
+	go l.GoRunLayer()
 	go l.goClose()
 }
 
-func nodefault(l interfaces.LayerInterface, b interfaces.BufferInterface) {
+func (l *LayerStruct) drop(li interfaces.LayerInterface, b interfaces.BufferInterface) {
 	var s uint64 = 0
-	if l != nil {
+	if li != nil {
 		s = l.Serial()
 	}
 
-	loggy.FatalfStack("No Default Defined serial:%d, Buffer:%s", s, b)
+	loggy.Debugf("%s Drop Buffer:%d, Buffer:%s", l.Id(), s, b)
 	bufpool.Pool.Return(b)
 }
 
-func (l *LayerStruct) StartLayer() error {
-	go l.GoRunLayer()
-	return nil
+func (l *LayerStruct) noDefault(li interfaces.LayerInterface, b interfaces.BufferInterface) {
+	var s uint64 = 0
+	if li != nil {
+		s = li.Serial()
+	}
+
+	loggy.Errorf("%s No DefFunc:%d, DEst:%s, Name:%s Buffer:%s", l.Id(), s, b.GetDest(), b.GetName(), b)
+	bufpool.Pool.Return(b)
+}
+
+func (l *LayerStruct) deliverLocal(li interfaces.LayerInterface, b interfaces.BufferInterface) {
+	if b.GetDest() == datatypes.PD_Local {
+		loggy.FatalStack("Local to local...")
+	}
+	loggy.Debugf("%s Deliver Local %s %s", l.Id(), b.GetDest(), b.GetName())
+	b.SetDest(datatypes.PD_Local)
+	l.Send(b)
+}
+
+// --
+// Grab the Remote request, rebrand it a the current layer
+// --
+func (l *LayerStruct) sendRemote(li interfaces.LayerInterface, b interfaces.BufferInterface) {
+	loggy.Debugf("%s Deliver Remote %s %s", l.Id(), b.GetDest(), b.GetName())
+	b.SetDest(l.local)
+	l.inMatrix.matrixSendRemoteGateway(b)
 }
 
 func (l *LayerStruct) ParentChan() chan interfaces.BufferInterface {
 	return l.parentOutChan
 }
 
+func (l *LayerStruct) Id() string {
+	return fmt.Sprintf("[%d]%s ", l.S, l.name)
+}
+
 func (l *LayerStruct) AddChild(child interfaces.LayerInterface) {
+	if child == nil {
+		loggy.FatalStack("")
+	}
+	if l.children == nil {
+		loggy.FatalStack("Children not inialized, forget to run LayerInit()?")
+	}
 	l.children.Add(child.Serial(), child)
 	go l.goHandleChild(child.Serial())
 }
 
 func (l *LayerStruct) goHandleChild(s uint64) {
-	var child interfaces.LayerInterface
-	if c, ok := l.children.Get(s); !ok {
+	if s == 0 {
+		loggy.FatalStack("")
+	}
+	var child interfaces.LayerInterface = nil
+	if child = l.children.Get(s); child == nil {
 		loggy.Errorf("Child:%s Does not exist", s)
-	} else {
-		child = c.(interfaces.LayerInterface)
+		return
 	}
 
 	defer l.children.Delete(s)
@@ -101,24 +153,41 @@ func (l *LayerStruct) goHandleChild(s uint64) {
 			if msg == nil {
 				return
 			}
-			l.InMatrix.HandleBuffer(child, msg)
+			l.HandleBuffer(child, msg)
 		}
 	}
 }
 
 func (l *LayerStruct) unregister(serial uint64) {
-	// Remove from Handles
-	// Remove from children
-	loggy.FatalStack("unregister not implemented yet")
+	l.RemoveRouter(serial)
+	l.children.Delete(serial)
 }
 
-func (l *LayerStruct) register(layer interfaces.LayerInterface, b interfaces.BufferInterface) {
+func (l *LayerStruct) register(_ interfaces.LayerInterface, b interfaces.BufferInterface) {
 	l.Checkmethodfornil()
+	l.Checkbufferfornil(b)
+
+	defer bufpool.Pool.Return(b)
+
 	reg := b.Pop()
+	if _, ok := reg.(*data.DataRegisterStruct); !ok {
+		loggy.Fatalf("Bad data type, not register")
+	}
+
 	rdest := reg.(*data.DataRegisterStruct).GetRDest()
 	rname := reg.(*data.DataRegisterStruct).GetRName()
-	loggy.Debugf("Layer Register %s %s %d", rdest, rname, layer.Serial())
-	l.InMatrix.AddSerialDestNameHandle(rdest, rname, layer)
+	serial := reg.(*data.DataRegisterStruct).GetSerial()
+
+	if layer := l.children.Get(serial); layer == nil {
+		loggy.FatalfStack("%s Register failed on unknown child:%d", l.Id(), serial)
+	} else {
+		loggy.Debugf("Layer Register %s %s -> %d", rdest, rname, serial)
+		if rname == datatypes.PN_Empty {
+			l.AddDestRouter(rdest, layer)
+		} else {
+			l.AddDestNameRouter(rdest, rname, layer)
+		}
+	}
 }
 
 // -
@@ -153,12 +222,14 @@ func (l *LayerStruct) GoRunLayer() {
 		select {
 		case <-l.Cx.DoneChan():
 			return
-		case b := <-l.InChan:
+		case b := <-l.inChan:
 			if b == nil {
 				loggy.Debug("Parent Chan Closed")
 				return
 			}
-			l.InMatrix.HandleBuffer(nil, b)
+			rawbuf := b.String()
+			loggy.Debugf("%s Got Buffer:%s", l.Id(), rawbuf)
+			l.HandleBuffer(nil, b)
 		}
 	}
 }
@@ -172,26 +243,81 @@ func (l *LayerStruct) goClose() {
 	if l.debug {
 		loggy.Debugf("Layer Closing")
 	}
-	close(l.InChan)
+	close(l.inChan)
 	close(l.parentOutChan)
-}
-
-func (l *LayerStruct) Checkbufferfornil(b interfaces.BufferInterface) {
-	if b == nil {
-		loggy.FatalStack("Layer nil buffer")
-	}
-}
-func (l *LayerStruct) Checkfuncfornil(f any) {
-	if l == nil {
-		loggy.FatalStack("Layer nil function")
-	}
-}
-func (l *LayerStruct) Checkmethodfornil() {
-	if l == nil {
-		loggy.FatalStack("Layer nil method")
-	}
 }
 
 func (l *LayerStruct) layerErrorString(s string, e error) string {
 	return fmt.Sprintf("[%s:%s:%d] %s Err:%s", l.local.String(), l.name, l.S, s, e)
+}
+func (l *LayerStruct) RemoveRouter(s uint64) {
+	l.Checkmethodfornil()
+	l.inMatrix.matrixRemoveRouter(s)
+}
+func (l *LayerStruct) AddDestNameRouter(d datatypes.PDest, n datatypes.PName, li interfaces.LayerInterface) {
+	l.Checkmethodfornil()
+	l.Checklayerfornil(l)
+	l.inMatrix.matrixAddDestNameRouter(d, n, li)
+	loggy.Debugf("%s Handle Buffer %s, %s", l.Id(), d, n)
+}
+func (l *LayerStruct) AddDestRouter(d datatypes.PDest, li interfaces.LayerInterface) {
+	l.Checkmethodfornil()
+	l.Checklayerfornil(l)
+	l.inMatrix.matrixAddDestRouter(d, li)
+}
+func (l *LayerStruct) AddDestNameFunc(d datatypes.PDest, n datatypes.PName, f MatrixFunction) {
+	l.Checkmethodfornil()
+	l.Checkfuncfornil(f)
+	l.inMatrix.matrixAddDestNameFunc(d, n, f)
+}
+func (l *LayerStruct) AddDestFunc(d datatypes.PDest, f MatrixFunction) {
+	l.Checkmethodfornil()
+	l.Checkfuncfornil(f)
+	l.inMatrix.matrixAddDestFunc(d, f)
+}
+func (l *LayerStruct) AddDefault(f MatrixFunction) {
+	l.Checkmethodfornil()
+	l.Checkfuncfornil(f)
+	l.inMatrix.matrixAddDefault(f)
+}
+func (l *LayerStruct) SendGateway(b interfaces.BufferInterface) {
+	l.Checkmethodfornil()
+	l.Checkbufferfornil(b)
+
+	d := b.GetDest()
+	n := b.GetName()
+	loggy.Debugf("%s Send GateWay Buffer %s, %s", l.Id(), d, n)
+
+	l.inMatrix.matrixSendRemoteGateway(b)
+}
+func (l *LayerStruct) HandleBuffer(li interfaces.LayerInterface, b interfaces.BufferInterface) {
+	l.Checkmethodfornil()
+	l.Checkbufferfornil(b)
+
+	d := b.GetDest()
+	n := b.GetName()
+	loggy.Debugf("%s Handle Buffer %s, %s", l.Id(), d, n)
+
+	l.inMatrix.matrixHandleBuffer(li, b)
+}
+
+func (l *LayerStruct) Checklayerfornil(li interfaces.LayerInterface) {
+	if li == nil {
+		loggy.FatalStack("nil layer")
+	}
+}
+func (l *LayerStruct) Checkbufferfornil(b interfaces.BufferInterface) {
+	if b == nil {
+		loggy.FatalStack("nil buffer")
+	}
+}
+func (l *LayerStruct) Checkfuncfornil(f any) {
+	if l == nil {
+		loggy.FatalStack("nil function")
+	}
+}
+func (l *LayerStruct) Checkmethodfornil() {
+	if l == nil {
+		loggy.FatalStack("nil method")
+	}
 }

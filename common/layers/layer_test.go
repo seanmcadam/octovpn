@@ -29,14 +29,12 @@ func TestCompile(t *testing.T) {}
 
 func TestRun(t *testing.T) {
 	lt := createLayer()
-	lt.StartLayer()
 	time.Sleep(time.Second)
 	lt.Close()
 }
 
 func TestChildOut(t *testing.T) {
 	lt := createLayer()
-	lt.StartLayer()
 	w := sync.WaitGroup{}
 
 	w.Add(1)
@@ -45,10 +43,10 @@ func TestChildOut(t *testing.T) {
 		w.Done()
 	}
 
-	lt.InMatrix.AddDefault(childhandle)
+	lt.AddDefault(childhandle)
 
 	buf := interfaces.BufferInterface(buffer.New())
-	buf.Push(data.NewEmpty(datatypes.PD_Local))
+	buf.Push(data.NewRaw(datatypes.PD_Local, []byte("Some data here")))
 	lt.Send(buf)
 
 	w.Wait()

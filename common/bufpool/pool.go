@@ -16,8 +16,7 @@ type pool struct {
 	count   int
 }
 
-const MaxBuffers = 64
-
+var MaxBuffers = 10 + 128
 var Pool *pool
 
 func init() {
@@ -29,9 +28,13 @@ func init() {
 	go Pool.goPool()
 }
 
+func (p *pool) SetMax(max int) {
+	MaxBuffers = max + 10
+}
+
 func (p *pool) Get() interfaces.BufferInterface {
 	if p.count > MaxBuffers {
-		loggy.FatalStack("Exceeded maximum number of buffers:%d", p.count)
+		loggy.FatalfStack("Exceeded maximum number of buffers:%d", p.count)
 	}
 	return <-p.getch
 }

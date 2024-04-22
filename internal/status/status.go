@@ -24,32 +24,25 @@ func New(cx *ctx.Ctx) (status interfaces.LayerInterface) {
 		up: false,
 	}
 
-	ss.LayerInit(cx)
-	ss.AddParentDestNameHandle(datatypes.PD_Any, datatypes.PN_Status, ss.handlestatus)
-	ss.AddParentDefault(ss.defaulthandler)
-
+	ss.LayerInit(cx, datatypes.PD_Local, "Status")
+	ss.AddDestNameFunc(datatypes.PD_Local, datatypes.PN_Status, ss.handlestatus)
+	ss.AddDefault(ss.defaulthandler)
+	ss.RegisterWithParent(datatypes.PD_Local, datatypes.PN_Status)
+	loggy.Debugf("[%d]Status Started", ss.S)
 	return ss
 
 }
 
-func (cs *StatusStruct) Start() (err error) {
-	loggy.Debugf("[%d]Status Started", cs.S)
-	if err = cs.StartLayer(); err != nil {
-		cs.Close()
-		return err
-	}
-	return nil
-}
-
-func (ss *StatusStruct) defaulthandler(b interfaces.BufferInterface) {
+func (ss *StatusStruct) defaulthandler(l interfaces.LayerInterface, b interfaces.BufferInterface) {
 	ss.Checkmethodfornil()
 	ss.Checkbufferfornil(b)
 	loggy.FatalStack("")
 }
 
-func (ss *StatusStruct) handlestatus(b interfaces.BufferInterface) {
+func (ss *StatusStruct) handlestatus(l interfaces.LayerInterface, b interfaces.BufferInterface) {
 	ss.Checkmethodfornil()
 	ss.Checkbufferfornil(b)
+	defer bufpool.Pool.Return(b)
 	t := b.GetType()
 
 	if ss.Cx.Done() {
@@ -61,18 +54,18 @@ func (ss *StatusStruct) handlestatus(b interfaces.BufferInterface) {
 		ss.up = true
 		b := bufpool.Pool.Get()
 		b.Push(data.NewStatus(datatypes.PD_Parent, datatypes.PS_Up))
+		b.GetDest() // Error @HERE
 		ss.SendToParent(b)
 	case datatypes.PT_StatusDown:
 		ss.up = false
 		b := bufpool.Pool.Get()
 		b.Push(data.NewStatus(datatypes.PD_Parent, datatypes.PS_Down))
+		b.GetDest() // Error @HERE
 		ss.SendToParent(b)
 	case datatypes.PT_StatusLoss:
 		loggy.Errorf("Status Loss not handled")
-		bufpool.Pool.Return(b)
 	case datatypes.PT_StatusLatency:
 		loggy.Errorf("Status Latency not handled")
-		bufpool.Pool.Return(b)
 	}
 
 }

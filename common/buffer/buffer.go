@@ -62,7 +62,8 @@ func (b *Buffer) ValidateErr() error {
 	len := b.Len()
 	if len < int(minBufferLen) || len > int(maxBufferLen) {
 		e := fmt.Sprintf("[%d]BUF size of %d | %d | %d", b.serial, minBufferLen, len, maxBufferLen)
-		loggy.Errorf(e)
+		//loggy.Errorf(e)
+		loggy.FatalfStack(e)
 		return ErrBufferInvalid(fmt.Errorf(e))
 	}
 
@@ -93,6 +94,10 @@ func (b *Buffer) ValidateErr() error {
 	}
 
 	return nil
+}
+
+func (b *Buffer) Serial() uint32 {
+	return b.serial
 }
 
 // Check for and remove the header
@@ -172,12 +177,12 @@ func (b *Buffer) Truncate() {
 func (b *Buffer) ReadRaw() (buf []byte) {
 	b.checkmethodfornil()
 	b.Hash()
-	err := b.ValidateErr()
-	if err != nil {
-		loggy.FatalfStack("ValidateErr() on ReadRaw Err:%s", err)
-		b.init()
-		return nil
-	}
+	//err := b.ValidateErr()
+	//if err != nil {
+	//	loggy.FatalfStack("ValidateErr() on ReadRaw Err:%s", err)
+	//	b.init()
+	//	return nil
+	//}
 	return b.buffer.Bytes()
 }
 

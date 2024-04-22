@@ -5,6 +5,7 @@ import (
 )
 
 type BufferInterface interface {
+	Serial() uint32
 	Bytes() []byte
 	Len() int
 	GetVersion() uint16

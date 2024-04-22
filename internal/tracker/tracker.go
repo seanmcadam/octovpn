@@ -26,7 +26,7 @@ type packetTracker struct {
 
 type TrackerStruct struct {
 	layers.LayerStruct
-	packetmap  lockmgr.MapUint[uint64, packetTracker]
+	packetmap  *lockmgr.MapLockUint[uint64, *packetTracker]
 	retrytime  time.Duration
 	retrycount uint8
 }
@@ -40,28 +40,23 @@ func New(cx *ctx.Ctx, retrycount uint8, retrytime time.Duration) (pst interfaces
 		retrytime:  retrytime,
 		retrycount: retrycount,
 	}
-	ts.packetmap.InitMap()
-	ts.LayerInit(cx)
-	ts.AddParentDestNameHandle(datatypes.PD_Any, datatypes.PN_Count, ts.handlecount)
-	ts.AddParentDestNameHandle(datatypes.PD_Any, datatypes.PN_Recv, ts.handlerecv)
-	ts.AddParentDestNameHandle(datatypes.PD_Local, datatypes.PN_Recv, ts.SendToParent)
-	ts.AddParentDestNameHandle(datatypes.PD_Local, datatypes.PN_Status, ts.SendToParent)
+	ts.packetmap = lockmgr.NewMapLockUint[uint64, *packetTracker]()
+	ts.LayerInit(cx, datatypes.PD_Local, "Tracker")
+	ts.AddDestNameFunc(datatypes.PD_Local, datatypes.PN_Count, ts.handlecount)
+	ts.AddDestNameFunc(datatypes.PD_Local, datatypes.PN_Recv, ts.handlerecv)
+	ts.AddDestNameFunc(datatypes.PD_Remote, datatypes.PN_Recv, ts.MatrixSendToParent)
+	ts.AddDestNameFunc(datatypes.PD_Remote, datatypes.PN_Status, ts.MatrixSendToParent)
+
+	ts.RegisterWithParent(datatypes.PD_Local, datatypes.PN_Recv)
+	ts.RegisterWithParent(datatypes.PD_Local, datatypes.PN_Count)
 
 	return ts
 }
 
-func (cs *TrackerStruct) Start() (err error) {
-	loggy.Debugf("[%d]Tracker Started", cs.S)
-	if err = cs.StartLayer(); err != nil {
-		cs.Close()
-		return err
-	}
-	return nil
-}
-
-func (ts *TrackerStruct) handlecount(b interfaces.BufferInterface) {
+func (ts *TrackerStruct) handlecount(l interfaces.LayerInterface, b interfaces.BufferInterface) {
 	ts.Checkmethodfornil()
 	ts.Checkbufferfornil(b)
+	defer bufpool.Pool.Return(b)
 	count := b.PopCopy().GetCount()
 	if pt := ts.packetmap.Get(count); pt == nil {
 		f := func() {
@@ -74,18 +69,17 @@ func (ts *TrackerStruct) handlecount(b interfaces.BufferInterface) {
 		})
 		return
 	}
-	bufpool.Pool.Return(b)
 }
 
-func (ts *TrackerStruct) handlerecv(b interfaces.BufferInterface) {
+func (ts *TrackerStruct) handlerecv(l interfaces.LayerInterface, b interfaces.BufferInterface) {
 	ts.Checkmethodfornil()
 	ts.Checkbufferfornil(b)
+	defer bufpool.Pool.Return(b)
 	count := b.PopCopy().GetCount()
 	if pt := ts.packetmap.Delete(count); pt != nil {
 		pt.timeout.Stop()
 		bufpool.Pool.Return(pt.buf)
 	}
-	bufpool.Pool.Return(b)
 }
 
 // Timeout Function, which puts the count on to the timeoutchan

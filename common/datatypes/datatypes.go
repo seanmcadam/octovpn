@@ -19,7 +19,8 @@ const (
 	PD_Transport  PDest = 0x05
 	PD_Local      PDest = 0x10
 	PD_Remote     PDest = 0x20
-	PD_Parent     PDest = 0x30
+	PD_Gateway    PDest = 0x30
+	PD_Parent     PDest = 0x40
 	PD_Error      PDest = 0xFF
 )
 
@@ -137,22 +138,30 @@ func (pt PType) PE() PEth {
 
 func (p PDest) String() string {
 	switch p {
-	case PD_Local:
-		return "PDLocal"
+	case PD_None:
+		return "PD_None"
 	case PD_Protocol:
-		return "PDProtocol"
+		return "PD_Protocol"
 	case PD_Connection:
-		return "PDConnection"
+		return "PD_Connection"
 	case PD_Site:
-		return "PDSite"
+		return "PD_Site"
 	case PD_Router:
-		return "PDRouter"
+		return "PD_Router"
 	case PD_Transport:
-		return "PDTransport"
+		return "PD_Transport"
+	case PD_Local:
+		return "PD_Local"
+	case PD_Remote:
+		return "PD_Remote"
+	case PD_Gateway:
+		return "PD_Gateway"
+	case PD_Parent:
+		return "PD_Parent"
 	case PD_Error:
-		return "PDError"
+		return "PD_Error"
 	default:
-		loggy.FatalStack("Bad Dest")
+		loggy.FatalfStack("Bad Dest %x", p)
 	}
 	return "This should not happen"
 }

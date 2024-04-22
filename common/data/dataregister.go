@@ -2,6 +2,7 @@ package data
 
 import (
 	"github.com/seanmcadam/loggy"
+	"github.com/seanmcadam/octovpn/common/dataconv"
 	"github.com/seanmcadam/octovpn/common/datatypes"
 	"github.com/seanmcadam/octovpn/interfaces"
 )
@@ -11,16 +12,18 @@ type DataRegisterStruct struct {
 	Ptype  datatypes.PType
 	Rdest  datatypes.PDest
 	Rname  datatypes.PName
+	Serial uint64
 	length uint16
 }
 
-func NewRegister(pdest datatypes.PDest, rdest datatypes.PDest, rname datatypes.PName) interfaces.DataInterface {
+func NewRegister(serial uint64, rdest datatypes.PDest, rname datatypes.PName) interfaces.DataInterface {
 	dr := &DataRegisterStruct{
-		Pdest:  pdest,
+		Pdest:  datatypes.PD_Local,
 		Ptype:  datatypes.PT_Register,
 		Rdest:  rdest,
 		Rname:  rname,
-		length: PDestByteLen + PTypeByteLen + PDestByteLen + PTypeByteLen,
+		Serial: serial,
+		length: PDestByteLen + PTypeByteLen + PDestByteLen + PTypeByteLen + Uint64ByteLen,
 	}
 
 	return dr
@@ -42,7 +45,8 @@ func (d *Data) RegisterPop() (dr *DataRegisterStruct) {
 		Ptype:  datatypes.PType(d.TrimLastBytes(1)[0]),
 		Rdest:  datatypes.PDest(d.TrimLastBytes(1)[0]),
 		Rname:  datatypes.PName(d.TrimLastBytes(1)[0]),
-		length: PDestByteLen + PTypeByteLen + PDestByteLen + PNameByteLen,
+		Serial: uint64(dataconv.BytesToUint64BigEndian(d.TrimLastBytes(8))),
+		length: PDestByteLen + PTypeByteLen + PDestByteLen + PNameByteLen + Uint64ByteLen,
 	}
 	return dr
 }
@@ -54,7 +58,8 @@ func (d *Data) RegisterPopCopy() (dr *DataRegisterStruct) {
 		Ptype:  datatypes.PType(d.PeekLastBytes(2)[0]),
 		Rdest:  datatypes.PDest(d.PeekLastBytes(3)[0]),
 		Rname:  datatypes.PName(d.PeekLastBytes(4)[0]),
-		length: PDestByteLen + PTypeByteLen + PDestByteLen + PTypeByteLen,
+		Serial: uint64(dataconv.BytesToUint64BigEndian(d.TrimLastBytes(12))),
+		length: PDestByteLen + PTypeByteLen + PDestByteLen + PTypeByteLen + Uint64ByteLen,
 	}
 	return dr
 }
@@ -76,10 +81,15 @@ func (c DataRegisterStruct) GetRName() datatypes.PName {
 	c.checkmethodfornil()
 	return c.Rname
 }
+func (c DataRegisterStruct) GetSerial() uint64 {
+	c.checkmethodfornil()
+	return c.Serial
+}
 func (c DataRegisterStruct) ToByte() []byte {
 	c.checkmethodfornil()
 	var b []byte
 
+	b = append(b, dataconv.Uint64BigEndianToBytes(uint64(c.Serial))...)
 	b = append(b, byte(c.Rname))
 	b = append(b, byte(c.Rdest))
 	b = append(b, byte(c.Ptype))

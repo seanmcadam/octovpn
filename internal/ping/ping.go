@@ -24,7 +24,7 @@ type pingTracker struct {
 type PingStruct struct {
 	layers.LayerStruct
 	counter     *counter.CounterStruct[uint64]
-	pings       lockmgr.MapUint[uint64, pingTracker]
+	pings       *lockmgr.MapLockUint[uint64, *pingTracker]
 	pingtimeout time.Duration
 	pingfreq    time.Duration
 	pingtimer   *time.Timer
@@ -41,29 +41,21 @@ func New(cx *ctx.Ctx, pingfreq time.Duration, pingtimeout time.Duration) (ping i
 		pingfreq:    pingfreq,
 	}
 
-	ps.pings.InitMap()
+	ps.pings = lockmgr.NewMapLockUint[uint64, *pingTracker]()
 	ps.LayerInit(cx, datatypes.PD_Local, "Ping")
-	ps.InMatrix.AddDefault(ps.defaulthandle)
+	ps.AddDefault(ps.defaulthandle)
 	ps.Start()
 	return ps
 
 }
 
 func (ps *PingStruct) register() {
-	buf := bufpool.Pool.Get()
-	buf.Push(data.NewRegister(datatypes.PD_Local, datatypes.PD_Local, datatypes.PN_Ping))
-	ps.SendToParent(buf)
-	buf = bufpool.Pool.Get()
-	buf.Push(data.NewRegister(datatypes.PD_Local, datatypes.PD_Local, datatypes.PN_Pong))
-	ps.SendToParent(buf)
+	ps.RegisterWithParent(datatypes.PD_Local, datatypes.PN_Ping)
+	ps.RegisterWithParent(datatypes.PD_Local, datatypes.PN_Pong)
 }
 
 func (ps *PingStruct) Start() (err error) {
 	loggy.Debugf("[%d]Ping Started", ps.S)
-	if err = ps.StartLayer(); err != nil {
-		ps.Close()
-		return err
-	}
 	ps.register()
 
 	// Start pining one second
@@ -72,7 +64,7 @@ func (ps *PingStruct) Start() (err error) {
 	return nil
 }
 
-func (ps *PingStruct) defaulthandle(z uint64, b interfaces.BufferInterface) {
+func (ps *PingStruct) defaulthandle(l interfaces.LayerInterface, b interfaces.BufferInterface) {
 	pname := b.GetName()
 	switch pname {
 	case datatypes.PN_Ping:
@@ -89,28 +81,28 @@ func (ps *PingStruct) handleping(b interfaces.BufferInterface) {
 	ps.Checkmethodfornil()
 	ps.Checkbufferfornil(b)
 	b.SetName(datatypes.PN_Pong)
-	b.SetDest(datatypes.PD_Local)
+	b.SetDest(datatypes.PD_Remote)
 	ps.SendToParent(b)
 
 	c := b.PopCopy().GetCount()
-	loggy.Debug("[%d] PING(%d) -> PONG", ps.Serial(), c)
+	loggy.Debugf("%s PING(%d) -> PONG", ps.Id(), c)
 }
 
 func (ps *PingStruct) handlepong(b interfaces.BufferInterface) {
 	ps.Checkmethodfornil()
 	ps.Checkbufferfornil(b)
+	defer bufpool.Pool.Return(b)
 	pong := b.PopCopy().(*data.DataPongStruct)
 	c := pong.GetCount()
 	if pt := ps.pings.Delete(c); pt != nil {
-		pt.timeafter.Stop()
+		ps.pingtimer.Stop()
 		//
 		// Update stats @HERE
 		//
 	} else {
-		loggy.Errorf("Ping[%c] already tracked", c)
+		loggy.Errorf("%s Ping[%c] already tracked",ps.Id(), c)
 	}
-	bufpool.Pool.Return(b)
-	loggy.Debug("[%d] -> PONG(%d)", ps.Serial(), c)
+	loggy.Debug("%s -> PONG(%d)", ps.Id(), c)
 }
 
 // Timeout Function, which puts the count on to the timeoutchan
@@ -119,8 +111,9 @@ func (ps *PingStruct) timeout(c uint64) {
 	if pt := ps.pings.Delete(c); pt != nil {
 		buf := bufpool.Pool.Get()
 		buf.Push(data.NewStatus(datatypes.PD_Local, datatypes.PS_Loss))
+		buf.GetDest() // Error @HERE
 		ps.SendToParent(buf)
-		loggy.Debug("[%d] PING(%d) Timeout ", ps.Serial(), c)
+		loggy.Debug("%s PING(%d) Timeout ", ps.Id(), c)
 	} else {
 		loggy.Debugf("ping count:%d does not exists", c)
 	}
@@ -138,8 +131,9 @@ func (ps *PingStruct) pingTimer() {
 	ps.Checkmethodfornil()
 	c := ps.C.Next().Uint()
 	buf := bufpool.Pool.Get()
-	buf.Push(data.NewPing(datatypes.PD_Local, c))
+	buf.Push(data.NewPing(datatypes.PD_Remote, c))
+	buf.GetDest() // Error @HERE
 	ps.SendToParent(buf)
 	ps.pingtimer.Reset(ps.pingfreq)
-	loggy.Debugf("[%d] PING(%d) -> ", ps.Serial(), c)
+	loggy.Debugf("%s PING(%d) -> ", ps.Id(), c)
 }

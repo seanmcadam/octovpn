@@ -2,230 +2,232 @@ package layers
 
 import (
 	"github.com/seanmcadam/loggy"
+	"github.com/seanmcadam/octovpn/common/bufpool"
 	"github.com/seanmcadam/octovpn/common/datatypes"
-	"github.com/seanmcadam/octovpn/common/lockmgr"
+	"github.com/seanmcadam/octovpn/common/multirouter"
 	"github.com/seanmcadam/octovpn/interfaces"
 )
 
-type MatrixFunction func(interfaces.LayerInterface, interfaces.BufferInterface)
-
 type Matrix struct {
-	serialDestNameHandler *lockmgr.MapUint[uint8, *lockmgr.MapUint[uint8, *SerialRouter]]
-	serialDestHandler     *lockmgr.MapUint[uint8, *SerialRouter]
-	funcDestNameHandler   *lockmgr.MapUint[uint8, *lockmgr.MapUint[uint8, MatrixFunction]]
-	funcDestHandler       *lockmgr.MapUint[uint8, MatrixFunction]
-	defaultfunc           MatrixFunction
+	DestNameRouter *DNR
+	DestRouter     *DR
+	DestNameFunc   *DNMF
+	DestFunc       *DMF
+	DefaultFunc    MatrixFunction
 }
 
 func NewMatrix() (m *Matrix) {
-	m = &Matrix{
-		serialDestNameHandler: nil,
-		serialDestHandler:     nil,
-		funcDestNameHandler:   nil,
-		funcDestHandler:       nil,
-		defaultfunc:           nil,
-	}
+	m = &Matrix{}
 	return m
 }
 
 // --
-// RemoveSerial()
-// Search the depths of the maps in each interface.LayerInterface for the serial
+// RemoveRouter()
+// Search the depths of the aps in each interface.LayerInterface for the serial
 // --
-func (m *Matrix) RemoveSerial(s uint64) {
+func (m *Matrix) matrixRemoveRouter(s uint64) {
 	m.checkmethodfornil()
 
-	if m.serialDestNameHandler != nil {
-		for destidx := range m.serialDestNameHandler.Range() {
-			if namemap, ok := m.serialDestNameHandler.Get(uint8(destidx)); ok {
-				for nameidx := range namemap.(*lockmgr.MapUint[uint8, *SerialRouter]).Range() {
-					if srmap, ok := namemap.(*lockmgr.MapUint[uint8, *SerialRouter]).Get(uint8(nameidx)); ok {
-						if delete := srmap.(*SerialRouter).Delete(s); delete {
-							namemap.(*lockmgr.MapUint[uint8, *SerialRouter]).Delete(uint8(nameidx))
-						}
-					} else {
-						loggy.Debug("serialDestNameHanlder.Name.Get() failed")
-					}
-				}
-			} else {
-				loggy.Debug("serialDestNameHanlder.Get() failed")
+	if m.DestNameRouter != nil {
+		for _, dRP := range m.DestNameRouter.RangePairs() {
+			for _, nRP := range dRP.Value.RangePairs() {
+				nRP.Value.Delete(s)
 			}
 		}
 	}
 
-	if m.serialDestHandler != nil {
-		for destidx := range m.serialDestHandler.Range() {
-			if srmap, ok := m.serialDestHandler.Get(uint8(destidx)); ok {
-				if delete := srmap.(*SerialRouter).Delete(s); delete {
-					m.serialDestHandler.Delete(uint8(destidx))
-				}
-			} else {
-				loggy.Debug("serialDestHanlder.Get() failed")
-			}
+	if m.DestRouter != nil {
+		for _, sRP := range m.DestRouter.RangePairs() {
+			sRP.Value.Delete(s)
 		}
 	}
+
 }
 
-func (m *Matrix) AddSerialDestNameHandle(d datatypes.PDest, n datatypes.PName, l interfaces.LayerInterface) {
+func (m *Matrix) matrixAddDestNameRouter(d datatypes.PDest, n datatypes.PName, l interfaces.LayerInterface) {
 	m.checkmethodfornil()
+	m.checklayerfornil(l)
 
-	if m.serialDestNameHandler == nil {
-		m.newDestNameSerial(d, m.newNameSerial(n, NewSerialRouter(l)))
-	} else if dest, ok := m.serialDestNameHandler.Get(uint8(d)); !ok {
-		m.serialDestNameHandler.Add(uint8(d), m.newNameSerial(n, NewSerialRouter(l)))
-	} else {
-		if name, ok := dest.(*lockmgr.MapUint[uint8, *SerialRouter]).Get(uint8(n)); !ok {
-			dest.(*lockmgr.MapUint[uint8, *lockmgr.MapUint[uint8, *SerialRouter]]).Add(uint8(d), m.newNameSerial(n, NewSerialRouter(l)))
-		} else {
-			if sr, ok := name.(*lockmgr.MapUint[uint8, *SerialRouter]).Get(uint8(n)); !ok {
-				name.(*lockmgr.MapUint[uint8, *SerialRouter]).Add(uint8(n), NewSerialRouter(l))
-			} else {
-				sr.(*SerialRouter).Add(l)
-			}
-		}
+	if m.DestNameRouter == nil {
+		m.DestNameRouter = NewDestNameRouter()
 	}
-}
-func (m *Matrix) AddSerialDestHandle(d datatypes.PDest, l interfaces.LayerInterface) {
-	m.checkmethodfornil()
-	if m.serialDestHandler == nil {
-		m.newDestSerial(d, NewSerialRouter(l))
-	} else if sr, ok := m.serialDestHandler.Get(uint8(d)); !ok {
-		m.serialDestHandler.Add(uint8(d), NewSerialRouter(l))
+
+	var name *NR
+	if name = m.DestNameRouter.Get(d); name == nil {
+		name = NewNameRouter()
+		m.DestNameRouter.Add(d, name)
+	}
+
+	if ser := name.Get(n); ser == nil {
+		ser = multirouter.NewMultiRouter(l)
+		name.Add(n, ser)
 	} else {
-		sr.(*SerialRouter).Add(l)
+		ser.Add(l)
 	}
 }
 
-func (m *Matrix) AddFuncDestNameHandle(d datatypes.PDest, n datatypes.PName, f MatrixFunction) {
+func (m *Matrix) matrixAddDestRouter(d datatypes.PDest, l interfaces.LayerInterface) {
+	m.checkmethodfornil()
+
+	if m.DestRouter == nil {
+		m.DestRouter = NewDestRouter()
+	}
+
+	if ser := m.DestRouter.Get(d); ser == nil {
+		ser = multirouter.NewMultiRouter(l)
+		m.DestRouter.Add(d, ser)
+	} else {
+		ser.Add(l)
+	}
+}
+
+func (m *Matrix) matrixAddDestNameFunc(d datatypes.PDest, n datatypes.PName, f MatrixFunction) {
 	m.checkmethodfornil()
 	m.checkfuncfornil(f)
 
-	if m.funcDestNameHandler == nil {
-		m.newDestNameFunc(d, m.newNameFunc(n, f))
-	} else if dest, ok := m.funcDestNameHandler.Get(uint8(d)); !ok {
-		m.funcDestNameHandler.Add(uint8(d), m.newNameFunc(n, f))
-	} else {
-		if name, ok := dest.(*lockmgr.MapUint[uint8, MatrixFunction]).Get(uint8(n)); !ok {
-			dest.(*lockmgr.MapUint[uint8, *lockmgr.MapUint[uint8, MatrixFunction]]).Add(uint8(d), m.newNameFunc(n, f))
-		} else {
-			name.(*lockmgr.MapUint[uint8, MatrixFunction]).Add(uint8(n), f)
-		}
+	if m.DestNameFunc == nil {
+		m.DestNameFunc = NewDestNameFunc()
 	}
+
+	var name *NMF
+	if name = m.DestNameFunc.Get(d); name == nil {
+		name = NewNameFunc()
+		m.DestNameFunc.Add(d, name)
+	}
+
+	name.Add(n, f)
+
 }
 
-func (m *Matrix) AddFuncDestHandle(d datatypes.PDest, f MatrixFunction) {
+func (m *Matrix) matrixAddDestFunc(d datatypes.PDest, f MatrixFunction) {
 	m.checkmethodfornil()
 	m.checkfuncfornil(f)
 
-	if m.funcDestHandler == nil {
-		m.newDestFunc(d, f)
-	} else if dest, ok := m.funcDestHandler.Get(uint8(d)); !ok {
-		m.funcDestHandler.Add(uint8(d), f)
-	} else {
-		dest.(*lockmgr.MapUint[uint8, MatrixFunction]).Add(uint8(d), f)
+	if m.DestFunc == nil {
+		m.DestFunc = NewDestFunc()
 	}
+
+	m.DestFunc.Add(d, f)
+
 }
 
-func (m *Matrix) AddDefault(f MatrixFunction) {
+func (m *Matrix) matrixAddDefault(f MatrixFunction) {
 	m.checkmethodfornil()
 	m.checkfuncfornil(f)
-	m.defaultfunc = f
+	m.DefaultFunc = f
 }
 
-func (m *Matrix) newDestNameFunc(d datatypes.PDest, name *lockmgr.MapUint[uint8, MatrixFunction]) {
-	m.funcDestNameHandler = &lockmgr.MapUint[uint8, *lockmgr.MapUint[uint8, MatrixFunction]]{}
-	m.funcDestNameHandler.InitMap()
-	m.funcDestNameHandler.Add(uint8(d), name)
-}
-
-func (m *Matrix) newDestNameSerial(d datatypes.PDest, name *lockmgr.MapUint[uint8, *SerialRouter]) {
-	m.serialDestNameHandler = &lockmgr.MapUint[uint8, *lockmgr.MapUint[uint8, *SerialRouter]]{}
-	m.serialDestNameHandler.InitMap()
-	m.serialDestNameHandler.Add(uint8(d), name)
-}
-
-func (m *Matrix) newDestFunc(d datatypes.PDest, f MatrixFunction) {
-	m.funcDestHandler = &lockmgr.MapUint[uint8, MatrixFunction]{}
-	m.funcDestHandler.InitMap()
-	m.funcDestHandler.Add(uint8(d), f)
-}
-
-func (m *Matrix) newDestSerial(d datatypes.PDest, sr *SerialRouter) {
-	m.serialDestHandler = &lockmgr.MapUint[uint8, *SerialRouter]{}
-	m.serialDestHandler.InitMap()
-	m.serialDestHandler.Add(uint8(d), sr)
-}
-
-func (m *Matrix) newNameFunc(n datatypes.PName, f MatrixFunction) (name *lockmgr.MapUint[uint8, MatrixFunction]) {
-	name = &lockmgr.MapUint[uint8, MatrixFunction]{}
-	name.InitMap()
-	name.Add(uint8(n), f)
-	return name
-}
-
-func (m *Matrix) newNameSerial(n datatypes.PName, sr *SerialRouter) (name *lockmgr.MapUint[uint8, *SerialRouter]) {
-	name = &lockmgr.MapUint[uint8, *SerialRouter]{}
-	name.InitMap()
-	name.Add(uint8(n), sr)
-	return name
-}
-
-// HandleBuffer
-// >> [Dest] [Name]   HANDLE
-// >> [Dest]          HANDLE
-// >> [Any]  [Name]   HANDLE
-// >> [Error] [Error] HANDLE- Direct packet to parent of child typically
-// >> [default]       HANDLE Function of last resort (Drops packet typically)
-// --
-func (m *Matrix) HandleBuffer(l interfaces.LayerInterface, b interfaces.BufferInterface) {
+func (m *Matrix) matrixSendRemoteGateway(b interfaces.BufferInterface) {
 	m.checkmethodfornil()
 	m.checkbufferfornil(b)
 
 	d := b.GetDest()
 	n := b.GetName()
 
-	// Serial Dest/Name
-	if m.serialDestNameHandler != nil {
-		if name, ok := m.serialDestNameHandler.Get(uint8(d)); ok {
-			if sr, ok := name.(*lockmgr.MapUint[uint8, *SerialRouter]).Get(uint8(n)); ok {
-				sr.(*SerialRouter).Route(b)
+	loggy.Debugf("Send Remote Gateway %s %s", d, n )
+
+	// Dest/Name -> Router
+	if m.DestNameRouter != nil {
+		if name := m.DestNameRouter.Get(datatypes.PD_Gateway); name != nil {
+			if sr := name.Get(n); sr != nil {
+				sr.Route(b)
 				return
 			}
 		}
 	}
 
-	// Serial Dest
-	if m.serialDestHandler != nil {
-		if sr, ok := m.serialDestHandler.Get(uint8(d)); ok {
-			sr.(*SerialRouter).Route(b)
+	// Dest -> Router
+	if m.DestRouter != nil {
+		if sr := m.DestRouter.Get(datatypes.PD_Gateway); sr != nil {
+			sr.Route(b)
 			return
 		}
 	}
 
-	// Function Dest/Name
-	if m.funcDestNameHandler != nil {
-		if name, ok := m.funcDestNameHandler.Get(uint8(d)); ok {
-			// if f, ok := name.(*lockmgr.MapUint[uint8, *lockmgr.MapUint[uint8, MatrixFunction]]).Get(uint8(n)); ok {
-			if f, ok := name.(*lockmgr.MapUint[uint8, MatrixFunction]).Get(uint8(n)); ok {
-				f.(MatrixFunction)(l, b)
+	// Dest/Name -> Function
+	if m.DestNameFunc != nil {
+		if name := m.DestNameFunc.Get(datatypes.PD_Gateway); name != nil {
+			if f := name.Get(n); f != nil {
+				f(nil, b)
 				return
 			}
 		}
 	}
 
-	// Function Dest
-	if m.funcDestHandler != nil {
-		if f, ok := m.funcDestHandler.Get(uint8(d)); ok {
-			f.(MatrixFunction)(l, b)
+	// Dest -> Function
+	if m.DestFunc != nil {
+		if f := m.DestFunc.Get(datatypes.PD_Gateway); f != nil {
+			f(nil, b)
+			return
+		}
+	}
+
+	loggy.Debugf("No Gateway defined, Dropping Buf:%s", b)
+	bufpool.Pool.Return(b)
+}
+
+// HandleBuffer
+// >> [Dest] [Name] -> [Router]
+// >> [Dest]        -> [Router]
+// >> [Dest] [Name] -> [Func]
+// >> [Dest]        -> [Func]
+// >> [default]     -> [Func]
+// --
+func (m *Matrix) matrixHandleBuffer(l interfaces.LayerInterface, b interfaces.BufferInterface) {
+	m.checkmethodfornil()
+	m.checkbufferfornil(b)
+
+	d := b.GetDest()
+	n := b.GetName()
+
+	loggy.Debugf("Matrix %s %s", d, n )
+
+	// Dest/Name -> Router
+	if m.DestNameRouter != nil {
+		if name := m.DestNameRouter.Get(d); name != nil {
+			if sr := name.Get(n); sr != nil {
+				sr.Route(b)
+				return
+			}
+		}
+	}
+
+	// Dest -> Router
+	if m.DestRouter != nil {
+		if sr := m.DestRouter.Get(d); sr != nil {
+			sr.Route(b)
+			return
+		}
+	}
+
+	// Dest/Name -> Function
+	if m.DestNameFunc != nil {
+		if name := m.DestNameFunc.Get(d); name != nil {
+			if f := name.Get(n); f != nil {
+				f(l, b)
+				return
+			}
+		}
+	}
+
+	// Dest -> Function
+	if m.DestFunc != nil {
+		if f := m.DestFunc.Get(d); f != nil {
+			f(l, b)
 			return
 		}
 	}
 
 	// Default
 	loggy.Debugf(" DEFAULT buf:%s", b.String())
-	m.defaultfunc(l, b)
+	m.DefaultFunc(l, b)
 }
 
+func (m *Matrix) checklayerfornil(l interfaces.LayerInterface) {
+	if l == nil {
+		loggy.FatalStack("nil layer")
+	}
+}
 func (m *Matrix) checkbufferfornil(b interfaces.BufferInterface) {
 	if b == nil {
 		loggy.FatalStack("nil buffer")

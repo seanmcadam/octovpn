@@ -45,7 +45,7 @@ func TestUseConnection(t *testing.T) {
 
 	cliconn.Send(b2)
 	time.Sleep(time.Millisecond * 100)
-	sb2 := srvconn.GetRecv()
+	sb2 := srvconn.ParentChan()
 	_ = sb2
 
 	time.Sleep(3 * time.Second)
@@ -62,18 +62,20 @@ func Test10SecPacketSend(t *testing.T) {
 	b2.Push(data.NewCount(datatypes.PD_Protocol, 2))
 
 	srvconn, cliconn, err := TCPPair(ctx.New())
-	 _ = err
+	if err != nil {
+		t.Fatalf("Err:%s", err)
+	}
 
 	go func() {
 		for {
 			select {
-			case b := <-srvconn.RecvCh():
+			case b := <-srvconn.ParentChan():
 				if b == nil {
 					loggy.Debug("Server Recv nil")
 					return
 				}
 				loggy.Debugf("Server Recv %s", b.String())
-			case b := <-cliconn.RecvCh():
+			case b := <-cliconn.ParentChan():
 				if b == nil {
 					loggy.Debug("Client Recv nil")
 					return

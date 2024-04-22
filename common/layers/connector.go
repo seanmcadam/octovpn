@@ -18,10 +18,10 @@ func NewConnect(pdest datatypes.PDest, parent datatypes.PDest) (l1 interfaces.La
 	lc2 := &LayerConnect{}
 	lc1.LayerInit(cx, pdest, "LC1")
 	lc2.LayerInit(cx, pdest, "LC2")
-	mf1 := func(nil1 interfaces.LayerInterface, b interfaces.BufferInterface) { lc2.SendToParent(b) }
-	mf2 := func(nil2 interfaces.LayerInterface, b interfaces.BufferInterface) { lc1.SendToParent(b) }
-	lc1.InMatrix.AddDefault(mf1)
-	lc2.InMatrix.AddDefault(mf2)
+	mf1 := func(_ interfaces.LayerInterface, b interfaces.BufferInterface) { lc2.SendToParent(b) }
+	mf2 := func(_ interfaces.LayerInterface, b interfaces.BufferInterface) { lc1.SendToParent(b) }
+	lc1.AddDestFunc(datatypes.PD_Gateway, mf1) // Send the buffer to the "remote" side
+	lc2.AddDestFunc(datatypes.PD_Gateway, mf2) // Send the buffer to the "remote" side
 
 	// Need to register to parents
 

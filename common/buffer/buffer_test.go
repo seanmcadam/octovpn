@@ -239,6 +239,8 @@ func TestDataWriteRaw(t *testing.T) {
 	if data12.Length() != 10 {
 		t.Errorf("NewCount Pop length:%d", data12.Length())
 	}
+
+	buf.Dump()
 	buf.Truncate()
 	buf2.Truncate()
 
