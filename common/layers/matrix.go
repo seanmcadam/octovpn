@@ -2,7 +2,7 @@ package layers
 
 import (
 	"github.com/seanmcadam/loggy"
-	"github.com/seanmcadam/octovpn/common/bufpool"
+	"github.com/seanmcadam/octovpn/service/bufpool"
 	"github.com/seanmcadam/octovpn/common/datatypes"
 	"github.com/seanmcadam/octovpn/common/multirouter"
 	"github.com/seanmcadam/octovpn/interfaces"
@@ -123,8 +123,10 @@ func (m *Matrix) matrixSendRemoteGateway(b interfaces.BufferInterface) {
 
 	d := b.GetDest()
 	n := b.GetName()
+	_ = d
+	_ = n
 
-	loggy.Debugf("Send Remote Gateway %s %s", d, n )
+	//loggy.Debugf("Send Remote Gateway %s %s", d, n )
 
 	// Dest/Name -> Router
 	if m.DestNameRouter != nil {
@@ -180,7 +182,7 @@ func (m *Matrix) matrixHandleBuffer(l interfaces.LayerInterface, b interfaces.Bu
 	d := b.GetDest()
 	n := b.GetName()
 
-	loggy.Debugf("Matrix %s %s", d, n )
+	// loggy.Debugf("Matrix %s %s", d, n )
 
 	// Dest/Name -> Router
 	if m.DestNameRouter != nil {

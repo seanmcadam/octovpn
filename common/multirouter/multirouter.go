@@ -2,9 +2,9 @@ package multirouter
 
 import (
 	"github.com/seanmcadam/loggy"
-	"github.com/seanmcadam/octovpn/common/bufpool"
 	"github.com/seanmcadam/octovpn/common/lockmgr"
 	"github.com/seanmcadam/octovpn/interfaces"
+	"github.com/seanmcadam/octovpn/service/bufpool"
 )
 
 type MRC struct {

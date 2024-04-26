@@ -22,7 +22,7 @@ type UDPServerStruct struct {
 	ch          chan interfaces.LayerInterface
 	laddr       *net.UDPAddr
 	conn        *net.UDPConn
-	connections lockmgr.MapString[string, *connStruct]
+	connections *lockmgr.MapLockString[*connStruct]
 	buffers     lockmgr.Lifo[bytes.Buffer]
 }
 
@@ -56,7 +56,7 @@ func Server(cx *ctx.Ctx, laddr *net.UDPAddr) (ch chan interfaces.LayerInterface,
 		conn:  conn,
 		laddr: laddr,
 	}
-	server.connections.InitMap()
+	server.connections = lockmgr.NewMapLockString[*connStruct]()
 
 	go server.goListen()
 
@@ -82,7 +82,6 @@ func (u *UDPServerStruct) goListen() {
 			b.Write(buffer[:n-1])
 			buffer = buffer[:0]
 		}
-
 
 		addr := clientAddr.String()
 		con := u.connections.Get(addr)

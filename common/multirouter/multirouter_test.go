@@ -3,8 +3,8 @@ package multirouter
 import (
 	"testing"
 
-	"github.com/seanmcadam/octovpn/common/bufpool"
 	"github.com/seanmcadam/octovpn/interfaces"
+	"github.com/seanmcadam/octovpn/service/bufpool"
 )
 
 type TestLayer struct {

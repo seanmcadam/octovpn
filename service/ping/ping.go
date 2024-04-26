@@ -5,13 +5,13 @@ import (
 
 	"github.com/seanmcadam/ctx"
 	"github.com/seanmcadam/loggy"
-	"github.com/seanmcadam/octovpn/common/bufpool"
 	"github.com/seanmcadam/octovpn/common/counter"
 	"github.com/seanmcadam/octovpn/common/data"
 	"github.com/seanmcadam/octovpn/common/datatypes"
 	"github.com/seanmcadam/octovpn/common/layers"
 	"github.com/seanmcadam/octovpn/common/lockmgr"
 	"github.com/seanmcadam/octovpn/interfaces"
+	"github.com/seanmcadam/octovpn/service/bufpool"
 )
 
 const maxInflightPings = 10
@@ -100,7 +100,7 @@ func (ps *PingStruct) handlepong(b interfaces.BufferInterface) {
 		// Update stats @HERE
 		//
 	} else {
-		loggy.Errorf("%s Ping[%c] already tracked",ps.Id(), c)
+		loggy.Errorf("%s Ping[%c] already tracked", ps.Id(), c)
 	}
 	loggy.Debug("%s -> PONG(%d)", ps.Id(), c)
 }
