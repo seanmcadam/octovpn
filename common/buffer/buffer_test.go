@@ -99,6 +99,7 @@ func TestData(t *testing.T) {
 		buf.GetType()
 		buf.Bytes()
 		buf.ReadRaw()
+		buf.Serial()
 		datapop := buf.Pop()
 		if datapop.Length() != ta[i].length {
 			e := fmt.Sprintf("[%d]%s %d <> %d failed", i, ta[i].name, ta[i].length, datapop.Length())
@@ -162,9 +163,18 @@ func TestDataCount(t *testing.T) {
 	if data82.Length() != 10 {
 		t.Errorf("NewCount Pop length:%d", data82.Length())
 	}
-	buf.Truncate()
-
 }
+
+//func TestDataSetDestName(t *testing.T) {
+//
+//	data4 := data.NewEmpty(datatypes.PD_Local)
+//	buf := New()
+//	buf.Push(data4)
+//
+//	buf.SetDest(datatypes.PD_Error)
+//	//buf.SetName(datatypes.PN_Empty)
+//	buf.Truncate()
+//}
 
 func TestDataRecv(t *testing.T) {
 	data1 := data.NewRecv(datatypes.PD_Local, 0x01)
