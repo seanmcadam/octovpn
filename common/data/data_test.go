@@ -64,8 +64,6 @@ func TestCount(t *testing.T) {
 		{Name: "Count64S", Data: data64S, Count: i64, Dest: datatypes.PD_Site, Type: datatypes.PT_Count64, Len: 10},
 	}
 
-	data8E.(*DataCountStruct).CountPop() 
-
 	for _, datatest := range ta {
 		testDataset(t, datatest)
 	}

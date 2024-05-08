@@ -1,0 +1,19 @@
+{
+    "name": "TestNodeName",
+    "sites": [
+        {
+            "name": "Site1-09",
+            "mtu": 1400,
+            "servers": [
+                {
+                    "name": "server1",
+                    "proto": "tcp",
+                    "host": "localhost",
+                    "port": 100000,
+                    "mtu": 1400,
+                    "auth": "myauthstring"
+                }
+            ]
+        }
+    ]
+}

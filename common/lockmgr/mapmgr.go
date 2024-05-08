@@ -3,6 +3,7 @@ package lockmgr
 import (
 	"sync"
 
+	"github.com/seanmcadam/loggy"
 	"golang.org/x/exp/constraints"
 )
 
@@ -21,6 +22,7 @@ func NewMapLockUint[K constraints.Unsigned, T any]() *MapLockUint[K, T] {
 }
 
 func (mu *MapLockUint[K, T]) Range() (keys []K) {
+	mu.checkmethodfornil()
 	mu.RLock()
 	defer mu.RUnlock()
 	for key := range mu.m {
@@ -33,6 +35,7 @@ func (mu *MapLockUint[K, T]) RangePairs() []struct {
 	Key   K
 	Value T
 } {
+	mu.checkmethodfornil()
 	mu.RLock()
 	defer mu.RUnlock()
 	var pairs []struct {
@@ -49,6 +52,7 @@ func (mu *MapLockUint[K, T]) RangePairs() []struct {
 }
 
 func (mu *MapLockUint[K, T]) Len() (count uint64) {
+	mu.checkmethodfornil()
 	mu.RLock()
 	defer mu.RUnlock()
 	count = uint64(len(mu.m))
@@ -56,6 +60,7 @@ func (mu *MapLockUint[K, T]) Len() (count uint64) {
 }
 
 func (mu *MapLockUint[K, T]) Get(i K) T {
+	mu.checkmethodfornil()
 	mu.RLock()
 	defer mu.RUnlock()
 
@@ -67,12 +72,15 @@ func (mu *MapLockUint[K, T]) Get(i K) T {
 }
 
 func (mu *MapLockUint[K, T]) Add(i K, new T) {
+	mu.checkmethodfornil()
+	mu.checkmapfornil()
 	mu.Lock()
 	defer mu.Unlock()
 	mu.m[i] = new
 }
 
 func (mu *MapLockUint[K, T]) Delete(i K) T {
+	mu.checkmethodfornil()
 	mu.Lock()
 	defer mu.Unlock()
 	if pt, ok := mu.m[i]; ok {
@@ -98,6 +106,7 @@ func NewMapLockString[T any]() *MapLockString[T] {
 }
 
 func (mu *MapLockString[T]) Get(i string) (t T) {
+	mu.checkmethodfornil()
 	mu.RLock()
 	defer mu.RUnlock()
 	ok := false
@@ -109,12 +118,14 @@ func (mu *MapLockString[T]) Get(i string) (t T) {
 }
 
 func (mu *MapLockString[T]) Add(i string, t T) {
+	mu.checkmethodfornil()
 	mu.Lock()
 	defer mu.Unlock()
 	mu.m[i] = t
 }
 
 func (mu *MapLockString[T]) Delete(i string) (t T) {
+	mu.checkmethodfornil()
 	mu.Lock()
 	defer mu.Unlock()
 	ok := false
@@ -124,4 +135,28 @@ func (mu *MapLockString[T]) Delete(i string) (t T) {
 		return t
 	}
 	return t
+}
+
+func (mu *MapLockString[T]) checkmethodfornil() {
+	if mu == nil {
+		loggy.FatalStack("nil method")
+	}
+}
+
+func (mu *MapLockUint[K, T]) checkmethodfornil() {
+	if mu == nil {
+		loggy.FatalStack("nil method")
+	}
+}
+
+func (mu *MapLockString[T]) checkmapfornil() {
+	if mu.m == nil {
+		loggy.FatalStack("nil map")
+	}
+}
+
+func (mu *MapLockUint[K, T]) checkmapfornil() {
+	if mu.m == nil {
+		loggy.FatalStack("nil map")
+	}
 }

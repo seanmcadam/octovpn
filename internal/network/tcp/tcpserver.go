@@ -55,6 +55,8 @@ func Server(cx *ctx.Ctx, addr net.Addr) (ch chan interfaces.LayerInterface, serv
 
 			}
 
+			loggy.Debug("New TCP Conn: %s:%s",conn.LocalAddr().String(), conn.RemoteAddr().String())
+
 			clientcx := cx.WithCancel()
 			go func(cx *ctx.Ctx, conn net.Conn) {
 				ch <- connection.New(clientcx, conn, conn.Write, conn.Read)

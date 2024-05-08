@@ -16,7 +16,8 @@ type ErrBufferInvalid error
 type VersionType uint16
 
 const bufferHeaderLen uint16 = 8
-const minBufferLen uint16 = bufferHeaderLen + 2 // Min Data Size
+const emptyBufferLen uint16 = bufferHeaderLen 
+const minBufferLen uint16 =  + 2 // Min Data Size
 const maxBufferLen uint16 = 2048
 
 const versionLoc = 0
@@ -63,7 +64,7 @@ func (b *Buffer) ValidateErr() error {
 	if len < int(minBufferLen) || len > int(maxBufferLen) {
 		e := fmt.Sprintf("[%d]BUF size of %d | %d | %d", b.serial, minBufferLen, len, maxBufferLen)
 		//loggy.Errorf(e)
-		loggy.FatalfStack(e)
+		//loggy.FatalfStack(e)
 		return ErrBufferInvalid(fmt.Errorf(e))
 	}
 

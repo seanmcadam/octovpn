@@ -100,12 +100,21 @@ func TestData(t *testing.T) {
 		buf.Bytes()
 		buf.ReadRaw()
 		buf.Serial()
-		datapop := buf.Pop()
-		if datapop.Length() != ta[i].length {
-			e := fmt.Sprintf("[%d]%s %d <> %d failed", i, ta[i].name, ta[i].length, datapop.Length())
+		buf.SetName(datatypes.PN_Empty)
+		buf.SetDest(datatypes.PD_Remote)
+		datacopy := buf.PopCopy()
+		if datacopy.Length() != ta[i].length {
+			e := fmt.Sprintf("[%d]%s %d <> %d PopCopy() failed", i, ta[i].name, ta[i].length, datacopy.Length())
 			loggy.Error(e)
 			t.Error(e)
 		}
+		datapop := buf.Pop()
+		if datapop.Length() != ta[i].length {
+			e := fmt.Sprintf("[%d]%s %d <> %d Pop() failed", i, ta[i].name, ta[i].length, datapop.Length())
+			loggy.Error(e)
+			t.Error(e)
+		}
+		_ = buf.String()
 		buf.Truncate()
 	}
 }

@@ -17,10 +17,10 @@ const (
 	PD_Site       PDest = 0x03
 	PD_Router     PDest = 0x04
 	PD_Transport  PDest = 0x05
-	PD_Local      PDest = 0x10
-	PD_Remote     PDest = 0x20
-	PD_Gateway    PDest = 0x30
-	PD_Parent     PDest = 0x40
+	PD_Local      PDest = 0x10 // Destined for me
+	PD_Remote     PDest = 0x20 // Find me the gateway
+	PD_Gateway    PDest = 0x30 // Path to the other side
+	PD_Parent     PDest = 0x40 // Send up the chain
 	PD_Error      PDest = 0xFF
 )
 

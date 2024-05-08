@@ -6,10 +6,10 @@ import (
 	"time"
 
 	"github.com/seanmcadam/ctx"
-	"github.com/seanmcadam/octovpn/common/bufpool"
 	"github.com/seanmcadam/octovpn/common/data"
 	"github.com/seanmcadam/octovpn/common/datatypes"
 	"github.com/seanmcadam/octovpn/interfaces"
+	"github.com/seanmcadam/octovpn/service/bufpool"
 	"github.com/seanmcadam/testlib/netlib"
 )
 
@@ -44,10 +44,8 @@ func TestUseConnection(t *testing.T) {
 
 	cliconn.Send(b2)
 	time.Sleep(time.Millisecond * 100)
-	sb2 := srvconn.GetRecv()
-	_ = sb2
+	_ = <-srvconn.ParentChan()
 
-	time.Sleep(3 * time.Second)
 }
 
 //

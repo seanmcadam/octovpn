@@ -1,0 +1,8 @@
+{
+    "name": "TestNodeName",
+    "sites": [
+        {
+            "name": "mytestditename"
+        }
+    ]
+}

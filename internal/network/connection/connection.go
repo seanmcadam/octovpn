@@ -5,27 +5,23 @@ import (
 	"fmt"
 	"io"
 	"net"
-	"time"
 
 	"github.com/seanmcadam/ctx"
 	"github.com/seanmcadam/loggy"
-	"github.com/seanmcadam/octovpn/common/bufpool"
 	"github.com/seanmcadam/octovpn/common/data"
 	"github.com/seanmcadam/octovpn/common/datatypes"
 	"github.com/seanmcadam/octovpn/common/layers"
 	"github.com/seanmcadam/octovpn/interfaces"
-	"github.com/seanmcadam/octovpn/internal/ping"
-	"github.com/seanmcadam/octovpn/internal/status"
-	"github.com/seanmcadam/octovpn/internal/tracker"
+	"github.com/seanmcadam/octovpn/service/bufpool"
 )
 
 type ConnectionStruct struct {
 	layers.LayerStruct
-	conn       net.Conn
-	id         string
-	ping       *ping.PingStruct
-	status     *status.StatusStruct
-	tracker    *tracker.TrackerStruct
+	conn net.Conn
+	id   string
+	//ping       *ping.PingStruct
+	//status     *status.StatusStruct
+	//tracker    *tracker.TrackerStruct
 	write      func([]byte) (int, error)
 	read       func([]byte) (int, error)
 	readcount  int
@@ -38,19 +34,19 @@ func New(cx *ctx.Ctx, conn net.Conn, rw ...func([]byte) (int, error)) interfaces
 	}
 
 	cs := &ConnectionStruct{
-		conn:       conn,
-		ping:       ping.New(cx, time.Millisecond*300, time.Millisecond*300).(*ping.PingStruct),
-		status:     status.New(cx).(*status.StatusStruct),
-		tracker:    tracker.New(cx, 3, time.Millisecond*200).(*tracker.TrackerStruct),
+		conn: conn,
+		//ping:       ping.New(cx, time.Millisecond*300, time.Millisecond*300).(*ping.PingStruct),
+		//status:     status.New(cx).(*status.StatusStruct),
+		//tracker:    tracker.New(cx, 3, time.Millisecond*200).(*tracker.TrackerStruct),
 		write:      nil,
 		read:       nil,
 		readcount:  0,
 		writecount: 0,
 	}
-	cs.LayerInit(cx, datatypes.PD_Protocol, "ProConn")
-	cs.AddChild(cs.ping)
-	cs.AddChild(cs.status)
-	cs.AddChild(cs.tracker)
+	cs.LayerInit(cx, datatypes.PD_Protocol, "ProtoConn")
+	//cs.AddChild(cs.ping)
+	//cs.AddChild(cs.status)
+	//cs.AddChild(cs.tracker)
 
 	if len(rw) > 0 {
 		cs.write = rw[0]
@@ -65,10 +61,14 @@ func New(cx *ctx.Ctx, conn net.Conn, rw ...func([]byte) (int, error)) interfaces
 	cs.AddDestFunc(datatypes.PD_Gateway, cs.sendToChild)
 
 	if conn != nil {
+		var r string
 		p := cs.conn.LocalAddr().Network()
 		l := cs.conn.LocalAddr().String()
-		r := cs.conn.RemoteAddr().String()
-		//r := "remote"
+		if ra := cs.conn.RemoteAddr(); ra != nil {
+			r = cs.conn.RemoteAddr().String()
+		} else {
+			r = "remote"
+		}
 
 		cs.id = fmt.Sprintf("%s %s:%s->%s", cs.Id(), p, l, r)
 	} else {
@@ -137,9 +137,9 @@ func (cs *ConnectionStruct) goReadServices() {
 		select {
 		case <-cs.Cx.DoneChan():
 			return
-		case b = <-cs.ping.ParentChan():
-		case b = <-cs.status.ParentChan():
-		case b = <-cs.tracker.ParentChan():
+			//case b = <-cs.ping.ParentChan():
+			//case b = <-cs.status.ParentChan():
+			//case b = <-cs.tracker.ParentChan():
 		}
 		loggy.Debugf("[%s]:goReadServices() Read Packet %s %s", cs.Id(), b.GetDest(), b.GetName())
 		cs.Send(b)

@@ -9,12 +9,12 @@ import (
 
 	"github.com/seanmcadam/ctx"
 	"github.com/seanmcadam/loggy"
-	"github.com/seanmcadam/octovpn/common/bufpool"
 	"github.com/seanmcadam/octovpn/common/data"
 	"github.com/seanmcadam/octovpn/common/datatypes"
 	"github.com/seanmcadam/octovpn/interfaces"
 	"github.com/seanmcadam/octovpn/internal/network/tcp"
 	"github.com/seanmcadam/octovpn/internal/network/udp"
+	"github.com/seanmcadam/octovpn/service/bufpool"
 )
 
 // Used for debugging, set high for manual, low for automated
@@ -23,7 +23,7 @@ var establishTimeout time.Duration = time.Second
 func TestCompile(t *testing.T) {}
 
 func TestTCPPair(t *testing.T) {
-	s, c, e := createTCPPair(t)
+	s, c, e := CreateTCPPair(t)
 	if e != nil {
 		t.Fatalf("TCPPair Err:%s", e)
 	}
@@ -33,7 +33,7 @@ func TestTCPPair(t *testing.T) {
 	c.Close()
 }
 func TestUDPPair(t *testing.T) {
-	s, c, e := createUDPPair(t)
+	s, c, e := CreateUDPPair(t)
 	if e != nil {
 		t.Fatalf("UDPPair Err:%s", e)
 	}
@@ -54,7 +54,7 @@ func TestTCPConnection(t *testing.T) {
 	var server, client interfaces.LayerInterface
 	var err error
 
-	server, client, err = createTCPPair(t)
+	server, client, err = CreateTCPPair(t)
 	if err != nil {
 		t.Errorf("Error:%s", err)
 		return
@@ -67,7 +67,7 @@ func TestUDPConnection(t *testing.T) {
 	var server, client interfaces.LayerInterface
 	var err error
 
-	server, client, err = createUDPPair(t)
+	server, client, err = CreateUDPPair(t)
 	if err != nil {
 		t.Errorf("Error:%s", err)
 		return
@@ -76,17 +76,17 @@ func TestUDPConnection(t *testing.T) {
 
 }
 
-func createTCPPair(t *testing.T) (server interfaces.LayerInterface, client interfaces.LayerInterface, err error) {
+func CreateTCPPair(t *testing.T) (server interfaces.LayerInterface, client interfaces.LayerInterface, err error) {
 	cx := ctx.New()
 	return tcp.TCPPair(cx)
 }
 
-func createUDPPair(t *testing.T) (server interfaces.LayerInterface, client interfaces.LayerInterface, err error) {
+func CreateUDPPair(t *testing.T) (server interfaces.LayerInterface, client interfaces.LayerInterface, err error) {
 	cx := ctx.New()
 	return udp.UDPPair(cx)
 }
 
-func createPair(t *testing.T, cx *ctx.Ctx, addr net.Addr) (server interfaces.LayerInterface, client interfaces.LayerInterface, err error) {
+func CreatePair(t *testing.T, cx *ctx.Ctx, addr net.Addr) (server interfaces.LayerInterface, client interfaces.LayerInterface, err error) {
 	serverch, err := Server(cx, addr)
 	if err != nil {
 		t.Errorf("Server Err:%s", err)
@@ -129,29 +129,28 @@ func connectionValidate(t *testing.T, server interfaces.LayerInterface, client i
 
 	var wait sync.WaitGroup
 
-	packetLog := func(b interfaces.BufferInterface) {
-		loggy.Debugf("Packet: %s", b)
-		wait.Done()
-	}
-
-	server.AddChildDestNameHandle(datatypes.PD_Any, datatypes.PN_Raw, packetLog)
-	client.AddChildDestNameHandle(datatypes.PD_Any, datatypes.PN_Raw, packetLog)
-	server.AddChildDestNameHandle(datatypes.PD_Any, datatypes.PN_Raw, server.SendToChild)
-	client.AddChildDestNameHandle(datatypes.PD_Any, datatypes.PN_Raw, client.SendToChild)
-	server.AddParentDestNameHandle(datatypes.PD_Any, datatypes.PN_Raw, server.SendToChild)
-	client.AddParentDestNameHandle(datatypes.PD_Any, datatypes.PN_Raw, client.SendToChild)
-
-	server.Start()
-	client.Start()
+	//packetLog := func(b interfaces.BufferInterface) {
+	//	loggy.Debugf("Packet: %s", b)
+	//	wait.Done()
+	//}
 
 	b1 := bufpool.Pool.Get()
 	b2 := bufpool.Pool.Get()
-	b1.Push(data.NewRaw(datatypes.PD_Any, []byte("Hi There")))
-	b2.Push(data.NewRaw(datatypes.PD_Any, []byte("Hello There")))
+	b1.Push(data.NewRaw(datatypes.PD_Remote, []byte("Hi There")))
+	b2.Push(data.NewRaw(datatypes.PD_Remote, []byte("Hello There")))
 	wait.Add(1)
 	server.Send(b1)
 	wait.Add(1)
 	client.Send(b2)
+
+	go func() {
+		<-server.ParentChan()
+		wait.Done()
+	}()
+	go func() {
+		<-client.ParentChan()
+		wait.Done()
+	}()
 
 	wait.Wait()
 

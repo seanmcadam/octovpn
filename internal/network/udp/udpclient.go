@@ -20,9 +20,7 @@ type UDPClientStruct struct {
 // Client()
 // Will connect to a target host:port
 // If the connection closes it will reconnect
-func Client(cx *ctx.Ctx, raddr *net.UDPAddr, active ...int) (ch chan interfaces.LayerInterface, err error) {
-
-	_ = active
+func Client(cx *ctx.Ctx, raddr *net.UDPAddr) (ch chan interfaces.LayerInterface, err error) {
 
 	ch = make(chan interfaces.LayerInterface, 1)
 	client := &UDPClientStruct{

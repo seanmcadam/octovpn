@@ -10,11 +10,11 @@ import (
 
 	"github.com/seanmcadam/ctx"
 	"github.com/seanmcadam/loggy"
-	"github.com/seanmcadam/octovpn/service/bufpool"
 	"github.com/seanmcadam/octovpn/common/counter"
 	"github.com/seanmcadam/octovpn/common/data"
 	"github.com/seanmcadam/octovpn/common/datatypes"
 	"github.com/seanmcadam/octovpn/interfaces"
+	"github.com/seanmcadam/octovpn/service/bufpool"
 )
 
 type LayerSerial uint64
@@ -121,6 +121,16 @@ func (l *LayerStruct) ParentChan() chan interfaces.BufferInterface {
 
 func (l *LayerStruct) Id() string {
 	return fmt.Sprintf("[%d]%s ", l.S, l.name)
+}
+
+func (l *LayerStruct) AddService(service interfaces.LayerInterface) {
+	if service == nil {
+		loggy.FatalStack("")
+	}
+	if l.children == nil {
+		loggy.FatalStack("Children not inialized, forget to run LayerInit()?")
+	}
+	l.AddChild(service)
 }
 
 func (l *LayerStruct) AddChild(child interfaces.LayerInterface) {

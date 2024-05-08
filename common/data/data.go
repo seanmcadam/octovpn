@@ -155,6 +155,10 @@ func (d *Data) PopCopy() interfaces.DataInterface {
 		return d.PingPopCopy()
 	case datatypes.PN_Pong:
 		return d.PongPopCopy()
+	case datatypes.PN_Status:
+		return d.StatusPopCopy()
+	case datatypes.PN_Raw:
+		return d.RawPopCopy()
 	case datatypes.PN_Empty:
 		return d.EmptyPopCopy()
 
