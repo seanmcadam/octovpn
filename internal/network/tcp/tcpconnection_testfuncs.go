@@ -1,36 +1,50 @@
 package tcp
 
 import (
-	"net"
 	"time"
 
 	"github.com/seanmcadam/ctx"
 	"github.com/seanmcadam/loggy"
+	"github.com/seanmcadam/octovpn/common/settings"
 	"github.com/seanmcadam/octovpn/interfaces"
 	"github.com/seanmcadam/testlib/netlib"
 )
 
 func TCPPair(cx *ctx.Ctx) (srv interfaces.LayerInterface, cli interfaces.LayerInterface, err error) {
 
-	ip := net.IPv4(127, 0, 0, 1)
-	port := int(netlib.GetRandomNetworkPort())
-	addr := &net.TCPAddr{IP: ip, Port: port}
+	port := settings.ConfigPortType(netlib.GetRandomNetworkPort())
+	inactive := false
 
-	_, srv, cli = MakeTCPConnection(cx, addr)
+	config := settings.ConfigConnectionStruct{
+		Name:     "TCPTestFunc",
+		Server:   false,
+		Proto:    "tcp",
+		Host:     "127.0.0.1",
+		Port:     port,
+		Mtu:      nil,
+		Auth:     nil,
+		Inactive: &inactive,
+	}
+	srv, cli = MakeTCPConnection(cx, config)
 	return srv, cli, nil
 
 }
 
-func MakeTCPConnection(cx *ctx.Ctx, addr net.Addr) (server *TCPServerStruct, srvconn interfaces.LayerInterface, cliconn interfaces.LayerInterface) {
+func MakeTCPConnection(cx *ctx.Ctx, config settings.ConfigConnectionStruct) (srvconn interfaces.LayerInterface, cliconn interfaces.LayerInterface) {
 
-	srvch, server, srverr := Server(cx, addr)
+	srvconfig := config
+	cliconfig := config
+
+	srvconfig.Server = true
+
+	srvch, srverr := Server(cx, srvconfig)
 	if srverr != nil {
 		loggy.Fatalf("Server Error:%s", srverr)
 	}
 
 	time.Sleep(time.Millisecond * 100)
 
-	clich, clierr := Client(cx, addr)
+	clich, clierr := Client(cx, cliconfig)
 	if clierr != nil {
 		loggy.Fatalf("Server Error:%s", clierr)
 	}

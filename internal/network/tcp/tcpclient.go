@@ -5,6 +5,7 @@ import (
 
 	"github.com/seanmcadam/ctx"
 	"github.com/seanmcadam/loggy"
+	"github.com/seanmcadam/octovpn/common/settings"
 	"github.com/seanmcadam/octovpn/interfaces"
 	"github.com/seanmcadam/octovpn/internal/network/connection"
 )
@@ -12,7 +13,11 @@ import (
 // Client()
 // Will connect to a target host:port
 // If the connection closes it will reconnect
-func Client(cx *ctx.Ctx, addr net.Addr) (ch chan interfaces.LayerInterface, err error) {
+func Client(cx *ctx.Ctx, config settings.ConfigConnectionStruct) (ch chan interfaces.LayerInterface, err error) {
+	var addr *net.TCPAddr
+	if addr, err = net.ResolveTCPAddr(config.Proto.String(), config.Address()); err != nil {
+		return nil, err
+	}
 
 	ch = make(chan interfaces.LayerInterface, 1)
 
@@ -30,7 +35,7 @@ func Client(cx *ctx.Ctx, addr net.Addr) (ch chan interfaces.LayerInterface, err 
 			}
 
 			clientcx := cx.WithCancel()
-			ch <- connection.New(clientcx, conn, conn.Write, conn.Read)
+			ch <- connection.New(clientcx, config, conn, conn.Write, conn.Read)
 
 			select {
 			case <-clientcx.DoneChan():

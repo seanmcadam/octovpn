@@ -6,27 +6,34 @@ import (
 
 	"github.com/seanmcadam/ctx"
 	"github.com/seanmcadam/loggy"
+	"github.com/seanmcadam/octovpn/common/settings"
 	"github.com/seanmcadam/octovpn/interfaces"
 	"github.com/seanmcadam/octovpn/internal/network/connection"
 )
 
 type UDPClientStruct struct {
-	cx    *ctx.Ctx
-	ch    chan interfaces.LayerInterface
-	conn  *net.UDPConn
-	raddr *net.UDPAddr
+	cx     *ctx.Ctx
+	ch     chan interfaces.LayerInterface
+	config settings.ConfigConnectionStruct
+	conn   *net.UDPConn
+	raddr  *net.UDPAddr
 }
 
 // Client()
 // Will connect to a target host:port
 // If the connection closes it will reconnect
-func Client(cx *ctx.Ctx, raddr *net.UDPAddr) (ch chan interfaces.LayerInterface, err error) {
+func Client(cx *ctx.Ctx, config settings.ConfigConnectionStruct) (ch chan interfaces.LayerInterface, err error) {
+	var raddr *net.UDPAddr
+	if raddr, err = net.ResolveUDPAddr(config.Proto.String(), config.Address()); err != nil {
+		return nil, err
+	}
 
 	ch = make(chan interfaces.LayerInterface, 1)
 	client := &UDPClientStruct{
-		cx:    cx,
-		ch:    ch,
-		raddr: raddr,
+		cx:     cx,
+		ch:     ch,
+		raddr:  raddr,
+		config: config,
 	}
 	go client.goRecv()
 
@@ -65,7 +72,7 @@ func (uc *UDPClientStruct) goRecv() {
 
 		loggy.Debugf("Dialed() %s", raddrstr)
 		clientcx := uc.cx.WithCancel()
-		uc.ch <- connection.New(clientcx, uc.conn, uc.conn.Write, uc.conn.Read)
+		uc.ch <- connection.New(clientcx, uc.config, uc.conn, uc.conn.Write, uc.conn.Read)
 
 		select {
 		case <-clientcx.DoneChan():

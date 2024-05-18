@@ -9,12 +9,11 @@
 package connmgr
 
 import (
-	"net"
-
 	"github.com/seanmcadam/ctx"
 	"github.com/seanmcadam/octovpn/common/datatypes"
 	"github.com/seanmcadam/octovpn/common/layers"
 	"github.com/seanmcadam/octovpn/common/lockmgr"
+	"github.com/seanmcadam/octovpn/common/settings"
 	"github.com/seanmcadam/octovpn/interfaces"
 	"github.com/seanmcadam/octovpn/internal/network"
 )
@@ -38,16 +37,20 @@ type ConnmgrStruct struct {
 // Calls new Network
 // Waits on, and managed connections
 // Multiplexes the connections
-func New(cx *ctx.Ctx, server bool, addr net.Addr) (ret interfaces.LayerInterface, err error) {
+func New(cx *ctx.Ctx, connmgrConfig settings.ConfigConnMgrStruct) (ret interfaces.LayerInterface, err error) {
 	var ch chan interfaces.LayerInterface
 
-	if server {
-		ch, err = network.Server(cx, addr)
-	} else {
-		ch, err = network.Client(cx, addr)
+	c := &ConnmgrStruct{
+		connectionch: ch,
+		connections:  lockmgr.NewMapLockUint[uint64, interfaces.LayerInterface](),
 	}
+	c.LayerInit(cx, datatypes.PD_Connection, string(connmgrConfig.Name))
 
-	if err != nil {
+	c.RegisterWithParent(datatypes.PD_Gateway, datatypes.PN_Empty)
+
+	go c.goRun()
+
+	if c.connectionch, err = network.New(cx, connmgrConfig.Connection); err != nil {
 		return nil, err
 	}
 
@@ -56,20 +59,15 @@ func New(cx *ctx.Ctx, server bool, addr net.Addr) (ret interfaces.LayerInterface
 	// Examine send and recv packets
 	// Move complexity to the connections package
 	//
-	cm := &ConnmgrStruct{
-		connectionch: ch,
-		connections:  lockmgr.NewMapLockUint[uint64, interfaces.LayerInterface](),
-		//ping:         ping.New(cx, time.Millisecond*300, time.Millisecond*300).(*ping.PingStruct),
-		//status:       status.New(cx).(*status.StatusStruct),
-		//tracker:      tracker.New(cx, 3, time.Millisecond*200).(*tracker.TrackerStruct),
-	}
-	cm.LayerInit(cx, datatypes.PD_Connection, "ConMgr")
+	//cm := &ConnmgrStruct{
+	//	connectionch: ch,
+	//	connections:  lockmgr.NewMapLockUint[uint64, interfaces.LayerInterface](),
+	//	//ping:         ping.New(cx, time.Millisecond*300, time.Millisecond*300).(*ping.PingStruct),
+	//	//status:       status.New(cx).(*status.StatusStruct),
+	//	//tracker:      tracker.New(cx, 3, time.Millisecond*200).(*tracker.TrackerStruct),
+	//}
 
-	cm.RegisterWithParent(datatypes.PD_Gateway, datatypes.PN_Empty)
-
-	go cm.goRun()
-
-	return cm, nil
+	return c, nil
 }
 
 func (c *ConnmgrStruct) goRun() {
@@ -82,6 +80,7 @@ func (c *ConnmgrStruct) goRun() {
 				return
 			}
 			c.connections.Add(newch.Serial(), newch)
+			c.AddChild(newch)
 			go func(newch interfaces.LayerInterface) {
 				<-newch.DoneChan()
 				c.connections.Delete(newch.Serial())

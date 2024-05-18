@@ -11,14 +11,16 @@ import (
 	"github.com/seanmcadam/octovpn/common/data"
 	"github.com/seanmcadam/octovpn/common/datatypes"
 	"github.com/seanmcadam/octovpn/common/layers"
+	"github.com/seanmcadam/octovpn/common/settings"
 	"github.com/seanmcadam/octovpn/interfaces"
 	"github.com/seanmcadam/octovpn/service/bufpool"
 )
 
 type ConnectionStruct struct {
 	layers.LayerStruct
-	conn net.Conn
-	id   string
+	conn   net.Conn
+	id     string
+	config settings.ConfigConnectionStruct
 	//ping       *ping.PingStruct
 	//status     *status.StatusStruct
 	//tracker    *tracker.TrackerStruct
@@ -28,13 +30,14 @@ type ConnectionStruct struct {
 	writecount int
 }
 
-func New(cx *ctx.Ctx, conn net.Conn, rw ...func([]byte) (int, error)) interfaces.LayerInterface {
+func New(cx *ctx.Ctx, config settings.ConfigConnectionStruct, conn net.Conn, rw ...func([]byte) (int, error)) interfaces.LayerInterface {
 	if cx == nil {
 		loggy.FatalStack("nil CTX")
 	}
 
 	cs := &ConnectionStruct{
-		conn: conn,
+		conn:   conn,
+		config: config,
 		//ping:       ping.New(cx, time.Millisecond*300, time.Millisecond*300).(*ping.PingStruct),
 		//status:     status.New(cx).(*status.StatusStruct),
 		//tracker:    tracker.New(cx, 3, time.Millisecond*200).(*tracker.TrackerStruct),

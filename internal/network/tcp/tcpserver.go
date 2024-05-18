@@ -5,6 +5,7 @@ import (
 
 	"github.com/seanmcadam/ctx"
 	"github.com/seanmcadam/loggy"
+	"github.com/seanmcadam/octovpn/common/settings"
 	"github.com/seanmcadam/octovpn/interfaces"
 	"github.com/seanmcadam/octovpn/internal/network/connection"
 )
@@ -12,18 +13,25 @@ import (
 type TCPServerStruct struct {
 	cx       *ctx.Ctx
 	listener *net.TCPListener
+	config   settings.ConfigConnectionStruct
 }
 
-func Server(cx *ctx.Ctx, addr net.Addr) (ch chan interfaces.LayerInterface, server *TCPServerStruct, err error) {
+// func Server(cx *ctx.Ctx, config settings.ConfigConnectionStruct) (ch chan interfaces.LayerInterface, server *TCPServerStruct, err error) {
+func Server(cx *ctx.Ctx, config settings.ConfigConnectionStruct) (ch chan interfaces.LayerInterface, err error) {
+	var addr *net.TCPAddr
+	if addr, err = net.ResolveTCPAddr(config.Proto.String(), config.Address()); err != nil {
+		return nil, err
+	}
 
-	server = &TCPServerStruct{
-		cx: cx,
+	server := &TCPServerStruct{
+		cx:     cx,
+		config: config,
 	}
 
 	ch = make(chan interfaces.LayerInterface, 1)
 	laddr, err := net.ResolveTCPAddr(addr.Network(), addr.String())
 	if err != nil {
-		return nil, nil, err
+		return nil, err
 	}
 
 	go func(cx *ctx.Ctx) {
@@ -55,16 +63,16 @@ func Server(cx *ctx.Ctx, addr net.Addr) (ch chan interfaces.LayerInterface, serv
 
 			}
 
-			loggy.Debug("New TCP Conn: %s:%s",conn.LocalAddr().String(), conn.RemoteAddr().String())
+			loggy.Debug("New TCP Conn: %s:%s", conn.LocalAddr().String(), conn.RemoteAddr().String())
 
 			clientcx := cx.WithCancel()
 			go func(cx *ctx.Ctx, conn net.Conn) {
-				ch <- connection.New(clientcx, conn, conn.Write, conn.Read)
+				ch <- connection.New(clientcx, config, conn, conn.Write, conn.Read)
 			}(clientcx, conn)
 		}
 	}(cx)
 
-	return ch, server, err
+	return ch, err
 }
 
 func (t *TCPServerStruct) Close() {

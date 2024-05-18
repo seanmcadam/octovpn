@@ -8,6 +8,7 @@ import (
 	"github.com/seanmcadam/ctx"
 	"github.com/seanmcadam/loggy"
 	"github.com/seanmcadam/octovpn/common/lockmgr"
+	"github.com/seanmcadam/octovpn/common/settings"
 	"github.com/seanmcadam/octovpn/interfaces"
 	"github.com/seanmcadam/octovpn/internal/network/connection"
 )
@@ -20,6 +21,7 @@ type connStruct struct {
 type UDPServerStruct struct {
 	cx          *ctx.Ctx
 	ch          chan interfaces.LayerInterface
+	config      settings.ConfigConnectionStruct
 	laddr       *net.UDPAddr
 	conn        *net.UDPConn
 	connections *lockmgr.MapLockString[*connStruct]
@@ -34,11 +36,11 @@ type UDPServerStruct struct {
 //
 //
 
-func Server(cx *ctx.Ctx, laddr *net.UDPAddr) (ch chan interfaces.LayerInterface, server *UDPServerStruct, err error) {
-
-	laddr, err = net.ResolveUDPAddr(laddr.Network(), laddr.String())
-	if err != nil {
-		loggy.Fatalf("bad addr %s", laddr)
+// func Server(cx *ctx.Ctx, config settings.ConfigConnectionStruct) (ch chan interfaces.LayerInterface, server *UDPServerStruct, err error) {
+func Server(cx *ctx.Ctx, config settings.ConfigConnectionStruct) (ch chan interfaces.LayerInterface, err error) {
+	var laddr *net.UDPAddr
+	if laddr, err = net.ResolveUDPAddr(config.Proto.String(), config.Address()); err != nil {
+		return nil, err
 	}
 
 	conn, err := net.ListenUDP(laddr.Network(), laddr)
@@ -50,17 +52,18 @@ func Server(cx *ctx.Ctx, laddr *net.UDPAddr) (ch chan interfaces.LayerInterface,
 	loggy.Debugf("Server Listening %s", laddr)
 
 	ch = make(chan interfaces.LayerInterface, 1)
-	server = &UDPServerStruct{
-		cx:    cx,
-		ch:    ch,
-		conn:  conn,
-		laddr: laddr,
+	server := &UDPServerStruct{
+		cx:     cx,
+		ch:     ch,
+		conn:   conn,
+		laddr:  laddr,
+		config: config,
 	}
 	server.connections = lockmgr.NewMapLockString[*connStruct]()
 
 	go server.goListen()
 
-	return ch, server, nil
+	return ch, nil
 }
 
 func (u *UDPServerStruct) goListen() {
@@ -112,7 +115,7 @@ func (u *UDPServerStruct) goListen() {
 				}
 				return n, err
 			}
-			con.conn = connection.New(u.cx.WithCancel(), u.conn, u.conn.Write, read)
+			con.conn = connection.New(u.cx.WithCancel(), u.config, u.conn, u.conn.Write, read)
 			u.connections.Add(addr, con)
 
 			// Clear the connection when Done()

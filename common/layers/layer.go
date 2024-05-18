@@ -120,7 +120,7 @@ func (l *LayerStruct) ParentChan() chan interfaces.BufferInterface {
 }
 
 func (l *LayerStruct) Id() string {
-	return fmt.Sprintf("[%d]%s ", l.S, l.name)
+	return fmt.Sprintf("[%d]%s", l.S, l.name)
 }
 
 func (l *LayerStruct) AddService(service interfaces.LayerInterface) {
@@ -226,7 +226,7 @@ func (l *LayerStruct) GoRunLayer() {
 	l.Checkmethodfornil()
 	defer l.Cx.Cancel()
 
-	loggy.Debugf("[%d] Layer Started", l.S)
+	loggy.Debugf("%s Layer Started", l.Id())
 
 	for {
 		select {

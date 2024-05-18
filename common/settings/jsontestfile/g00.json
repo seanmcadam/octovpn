@@ -7,20 +7,20 @@
             "connmgr": [
                 {
                     "name": "Conmgr1",
-                    "servers": [
+                    "connections": [
                         {
                             "name": "Site1Server1",
+                            "server": true,
                             "proto": "tcp",
                             "host": "localhost",
                             "port": 10000,
                             "mtu": 1400,
                             "auth": "myauthstring",
                             "inactive": false
-                        }
-                    ],
-                    "clients": [
+                        },
                         {
                             "name": "Site1Client1",
+                            "server": false,
                             "proto": "tcp",
                             "host": "localhost",
                             "port": 20000,
