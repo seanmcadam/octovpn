@@ -1,6 +1,8 @@
 package multirouter
 
 import (
+	"fmt"
+
 	"github.com/seanmcadam/ctx"
 	"github.com/seanmcadam/loggy"
 	"github.com/seanmcadam/octovpn/common/counter"
@@ -19,6 +21,7 @@ func init() {
 }
 func (l *LayerTest) LayerInit()     { l.serial = serial.Next().Uint() }
 func (l *LayerTest) Serial() uint64 { return l.serial }
+func (l *LayerTest) Id() string     { return fmt.Sprintf("[%d]LayerTest", l.serial) }
 func (l *LayerTest) ParentChan() chan interfaces.BufferInterface {
 	return make(chan interfaces.BufferInterface)
 }

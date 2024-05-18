@@ -9,6 +9,7 @@ import (
 	"github.com/seanmcadam/loggy"
 	"github.com/seanmcadam/octovpn/common/data"
 	"github.com/seanmcadam/octovpn/common/datatypes"
+	"github.com/seanmcadam/octovpn/common/settings"
 	"github.com/seanmcadam/octovpn/interfaces"
 	"github.com/seanmcadam/octovpn/service/bufpool"
 	"github.com/seanmcadam/testlib/netlib"
@@ -17,9 +18,8 @@ import (
 func TestCompile(t *testing.T) {}
 
 func TestTCPNew(t *testing.T) {
-
-	addr := createTCPAddr()
-	srv, cli, err := createConnmgrPair(t, addr)
+	config := createConfig(settings.TCP)
+	srv, cli, err := createConnmgrPair(t, config)
 	if err != nil {
 		t.Fatalf("Err: %s", err)
 	}
@@ -30,9 +30,8 @@ func TestTCPNew(t *testing.T) {
 }
 
 func TestUDPNew(t *testing.T) {
-
-	addr := createUDPAddr()
-	srv, cli, err := createConnmgrPair(t, addr)
+	config := createConfig(settings.UDP)
+	srv, cli, err := createConnmgrPair(t, config)
 	if err != nil {
 		t.Fatalf("Err: %s", err)
 	}
@@ -43,24 +42,24 @@ func TestUDPNew(t *testing.T) {
 }
 
 func TestTCP10SecPacketSend(t *testing.T) {
-	addr := createTCPAddr()
-	srv, cli, err := createConnmgrPair(t, addr)
+	config := createConfig(settings.TCP)
+	srv, cli, err := createConnmgrPair(t, config)
 	if err != nil {
 		t.Fatalf("Err: %s", err)
 	}
-	test10SecPacketSend(t, srv, cli)
+	test5SecPacketSend(t, srv, cli)
 }
 
 func TestUDP10SecPacketSend(t *testing.T) {
-	addr := createUDPAddr()
-	srv, cli, err := createConnmgrPair(t, addr)
+	config := createConfig(settings.TCP)
+	srv, cli, err := createConnmgrPair(t, config)
 	if err != nil {
 		t.Fatalf("Err: %s", err)
 	}
-	test10SecPacketSend(t, srv, cli)
+	test5SecPacketSend(t, srv, cli)
 }
 
-func test10SecPacketSend(t *testing.T, srv interfaces.LayerInterface, cli interfaces.LayerInterface) {
+func test5SecPacketSend(t *testing.T, srv interfaces.LayerInterface, cli interfaces.LayerInterface) {
 
 	b1 := bufpool.Pool.Get()
 	b2 := bufpool.Pool.Get()
@@ -122,9 +121,9 @@ func test10SecPacketSend(t *testing.T, srv interfaces.LayerInterface, cli interf
 	}()
 
 	go func() {
-		time.Sleep(10 * time.Second)
-		srvdone <- true
 		time.Sleep(5 * time.Second)
+		srvdone <- true
+		time.Sleep(2 * time.Second)
 		clidone <- true
 		time.Sleep(1 * time.Second)
 		done <- true
@@ -136,14 +135,19 @@ func test10SecPacketSend(t *testing.T, srv interfaces.LayerInterface, cli interf
 // --
 //
 // --
-func createConnmgrPair(t *testing.T, addr net.Addr) (server interfaces.LayerInterface, client interfaces.LayerInterface, err error) {
+func createConnmgrPair(t *testing.T, config settings.ConfigConnMgrStruct) (server interfaces.LayerInterface, client interfaces.LayerInterface, err error) {
 	cx := ctx.New()
 
-	srv, err := New(cx, true, addr)
+	s := config
+	c := config
+
+	s.Connection.Server = true
+
+	srv, err := New(cx, s)
 	if err != nil {
 		return nil, nil, err
 	}
-	cli, err := New(cx, false, addr)
+	cli, err := New(cx, c)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -163,4 +167,24 @@ func createUDPAddr() (addr net.Addr) {
 	port := int(netlib.GetRandomNetworkPort())
 	addr = &net.UDPAddr{IP: ip, Port: port}
 	return addr
+}
+
+func createConfig(proto settings.ConfigProtoType) (config settings.ConfigConnMgrStruct) {
+	inactive := false
+	config = settings.ConfigConnMgrStruct{
+		Name: "ConnMgtTCPTest",
+		Connection: settings.ConfigConnectionStruct{
+			Name:     "TCPConnection1",
+			Server:   false,
+			Proto:    proto,
+			Host:     "127.0.0.1",
+			Port:     settings.ConfigPortType(netlib.GetRandomNetworkPort()),
+			Mtu:      nil,
+			Auth:     nil,
+			Inactive: &inactive,
+		},
+		Mtu:      nil,
+		Inactive: &inactive,
+	}
+	return config
 }

@@ -1,13 +1,13 @@
 package udp
 
 import (
-	"net"
 	"testing"
 	"time"
 
 	"github.com/seanmcadam/ctx"
 	"github.com/seanmcadam/octovpn/common/data"
 	"github.com/seanmcadam/octovpn/common/datatypes"
+	"github.com/seanmcadam/octovpn/common/settings"
 	"github.com/seanmcadam/octovpn/interfaces"
 	"github.com/seanmcadam/octovpn/service/bufpool"
 	"github.com/seanmcadam/testlib/netlib"
@@ -172,21 +172,35 @@ func TestUseConnection(t *testing.T) {
 
 func MakeConnection(t *testing.T) (server *UDPServerStruct, srvlayer interfaces.LayerInterface, clilayer interfaces.LayerInterface) {
 
-	cx := ctx.New()
-	ip := net.IPv4(127, 0, 0, 1)
-	port := int(netlib.GetRandomNetworkPort())
-	addr := &net.UDPAddr{IP: ip, Port: port}
+	inactive := false
+	config := settings.ConfigConnectionStruct{
+		Name:     "UDPTestFunc",
+		Server:   false,
+		Proto:    settings.UDP,
+		Host:     "127.0.0.1",
+		Port:     settings.ConfigPortType(netlib.GetRandomNetworkPort()),
+		Mtu:      nil,
+		Auth:     nil,
+		Inactive: &inactive,
+	}
 
-	srvch, server, srverr := Server(cx, addr)
+	srvconfig := config
+	cliconfig := config
+
+	srvconfig.Server = true
+
+	cx := ctx.New()
+
+	srvch, srverr := Server(cx, srvconfig)
 	if srverr != nil {
 		t.Errorf("Server Error:%s", srverr)
 	}
 
 	time.Sleep(time.Millisecond * 50)
 
-	clich, clierr := Client(cx, addr)
+	clich, clierr := Client(cx, cliconfig)
 	if clierr != nil {
-		t.Errorf("Server Error:%s", clierr)
+		t.Errorf("Client Error:%s", clierr)
 	}
 
 	select {

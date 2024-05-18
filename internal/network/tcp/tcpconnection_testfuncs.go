@@ -18,7 +18,7 @@ func TCPPair(cx *ctx.Ctx) (srv interfaces.LayerInterface, cli interfaces.LayerIn
 	config := settings.ConfigConnectionStruct{
 		Name:     "TCPTestFunc",
 		Server:   false,
-		Proto:    "tcp",
+		Proto:    settings.TCP,
 		Host:     "127.0.0.1",
 		Port:     port,
 		Mtu:      nil,

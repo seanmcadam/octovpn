@@ -1,0 +1,83 @@
+{
+    "name": "TestNodeName",
+    "inactive": false,
+    "sites": [
+        {
+            "name": "Site1",
+            "mtu": 1400,
+            "connmgr": [
+                {
+                    "name": "Conmgr1",
+                    "connection": {
+                        "name": "Site1Server1",
+                        "server": true,
+                        "proto": "tcp",
+                        "host": "localhost",
+                        "port": 10000,
+                        "mtu": 1400,
+                        "auth": "myauthstring",
+                        "inactive": false
+                    },
+                    "mtu": 1520,
+                    "inactive": false
+                },
+                {
+                    "name": "Conmgr2",
+                    "connection": {
+                        "name": "Site1Client1",
+                        "server": false,
+                        "proto": "tcp",
+                        "host": "localhost",
+                        "port": 20000,
+                        "mtu": 1400,
+                        "auth": "myauthstring",
+                        "inactive": false
+                    },
+                    "mtu": 1520,
+                    "inactive": false
+                }
+            ]
+        },
+        {
+            "name": "Site2",
+            "mtu": 1400,
+            "connmgr": [
+                {
+                    "name": "Conmgr3",
+                    "connection": {
+                        "name": "Site2Server1",
+                        "proto": "tcp",
+                        "host": "localhost",
+                        "port": 20000,
+                        "mtu": 1400,
+                        "auth": "myauthstring",
+                        "inactive": false
+                    },
+                    "mtu": 1520,
+                    "inactive": false
+                },
+                {
+                    "name": "Conmgr4",
+                    "connection": {
+                        "name": "Site2Client1",
+                        "proto": "tcp",
+                        "host": "localhost",
+                        "port": 10000,
+                        "mtu": 1400,
+                        "auth": "myauthstring",
+                        "inactive": false
+                    }
+                }
+            ]
+        }
+    ],
+    "transport": [
+        {
+            "name": "transporter2",
+            "interface": "tun",
+            "ipv4": "1.2.3.4/24",
+            "ipv6": "[fe80]::1/64",
+            "inactive": false
+        }
+    ]
+}

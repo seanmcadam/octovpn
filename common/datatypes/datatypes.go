@@ -161,7 +161,7 @@ func (p PDest) String() string {
 	case PD_Error:
 		return "PD_Error"
 	default:
-		loggy.FatalfStack("Bad Dest %x", p)
+		loggy.FatalfStack("Bad Dest %s", string(p))
 	}
 	return "This should not happen"
 }

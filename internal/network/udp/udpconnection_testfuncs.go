@@ -18,7 +18,7 @@ func UDPPair(cx *ctx.Ctx) (srv interfaces.LayerInterface, cli interfaces.LayerIn
 	config := settings.ConfigConnectionStruct{
 		Name:     "UDPTestFunc",
 		Server:   false,
-		Proto:    "udp",
+		Proto:    settings.UDP,
 		Host:     "127.0.0.1",
 		Port:     port,
 		Mtu:      nil,
