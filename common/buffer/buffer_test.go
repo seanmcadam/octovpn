@@ -84,16 +84,22 @@ func TestData(t *testing.T) {
 
 		buf := New()
 		buf.Push(d)
+		buf.Hash()
 		if !buf.ValidHash() {
 			e := fmt.Sprintf("[%d]%s Hash Failed", i, ta[i].name)
 			loggy.Error(e)
 			t.Error(e)
 		}
-		buf.GetHash()
-		if buf.GetDest() != ta[i].dest {
-			e := fmt.Sprintf("[%d]%s %s <> %s failed", i, ta[i].name, ta[i].dest.String(), buf.GetDest().String())
-			loggy.Error(e)
-			t.Error(e)
+		buf.GetHeaderHash()
+		if getdest, err := buf.GetDest(); err != nil {
+			t.Errorf("[%d]%s GetDest() Err:%s", i, ta[i].name, err)
+			return
+		} else {
+			if getdest != ta[i].dest {
+				e := fmt.Sprintf("[%d]%s %s <> %s failed", i, ta[i].name, ta[i].dest.String(), getdest.String())
+				loggy.Error(e)
+				t.Error(e)
+			}
 		}
 		buf.GetName()
 		buf.GetType()
@@ -102,13 +108,13 @@ func TestData(t *testing.T) {
 		buf.Serial()
 		buf.SetName(datatypes.PN_Empty)
 		buf.SetDest(datatypes.PD_Remote)
-		datacopy := buf.PopCopy()
+		datacopy, _ := buf.PopCopy()
 		if datacopy.Length() != ta[i].length {
 			e := fmt.Sprintf("[%d]%s %d <> %d PopCopy() failed", i, ta[i].name, ta[i].length, datacopy.Length())
 			loggy.Error(e)
 			t.Error(e)
 		}
-		datapop := buf.Pop()
+		datapop, _ := buf.Pop()
 		if datapop.Length() != ta[i].length {
 			e := fmt.Sprintf("[%d]%s %d <> %d Pop() failed", i, ta[i].name, ta[i].length, datapop.Length())
 			loggy.Error(e)
@@ -149,26 +155,26 @@ func TestDataCount(t *testing.T) {
 	buf.GetType()
 	buf.Bytes()
 	buf.ReadRaw()
-	data12 := buf.Pop()
+	data12, _ := buf.Pop()
 	if data12.Length() != 3 {
 		t.Errorf("NewCount Pop length:%d", data12.Length())
 	}
 	buf.Truncate()
 
 	buf.Push(data2)
-	data22 := buf.Pop()
+	data22, _ := buf.Pop()
 	if data22.Length() != 4 {
 		t.Errorf("NewCount Pop length:%d", data22.Length())
 	}
 	buf.Truncate()
 	buf.Push(data4)
-	data42 := buf.Pop()
+	data42, _ := buf.Pop()
 	if data42.Length() != 6 {
 		t.Errorf("NewCount Pop length:%d", data42.Length())
 	}
 	buf.Truncate()
 	buf.Push(data8)
-	data82 := buf.Pop()
+	data82, _ := buf.Pop()
 	if data82.Length() != 10 {
 		t.Errorf("NewCount Pop length:%d", data82.Length())
 	}
@@ -249,12 +255,12 @@ func TestDataWriteRaw(t *testing.T) {
 	buf := New()
 	buf2 := New()
 	buf.Push(data)
-	_, err := buf2.WriteRaw(buf.ReadRaw())
+	_, err := buf2.WriteRaw(&buf.buffer.Buffer)
 	if err != nil {
 		t.Errorf("WriteRaw Err:%s", err)
 	}
 
-	data12 := buf2.Pop()
+	data12, _ := buf2.Pop()
 	if data12.Length() != 10 {
 		t.Errorf("NewCount Pop length:%d", data12.Length())
 	}

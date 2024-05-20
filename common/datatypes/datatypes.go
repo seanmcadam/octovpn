@@ -25,11 +25,12 @@ const (
 )
 
 const (
-	PL_0  PLen = 0x00
-	PL_8  PLen = 0x01
-	PL_16 PLen = 0x02
-	PL_32 PLen = 0x04
-	PL_64 PLen = 0x08
+	PL_0     PLen = 0x00
+	PL_8     PLen = 0x01
+	PL_16    PLen = 0x02
+	PL_32    PLen = 0x04
+	PL_64    PLen = 0x08
+	PL_Error PLen = 0x0F
 )
 
 const (
@@ -37,13 +38,15 @@ const (
 	PS_Up      PStatus = 0x01
 	PS_Loss    PStatus = 0x02
 	PS_Latency PStatus = 0x03
+	PS_Error   PStatus = 0x0F
 )
 
 const (
-	PC_Chal PChal = 0x01
-	PC_Auth PChal = 0x02
-	PC_Ack  PChal = 0x04
-	PC_Nak  PChal = 0x08
+	PC_Chal  PChal = 0x01
+	PC_Auth  PChal = 0x02
+	PC_Ack   PChal = 0x04
+	PC_Nak   PChal = 0x08
+	PC_Error PChal = 0x0F
 )
 
 const (
@@ -51,6 +54,7 @@ const (
 	PE_IP4   PEth = 0x1
 	PE_IP6   PEth = 0x2
 	PE_Arp   PEth = 0x4
+	PE_Error PEth = 0xF
 )
 
 const (
@@ -66,46 +70,59 @@ const (
 	PN_Router    PName = 0x90
 	PN_Transport PName = 0xA0
 	PN_Unused1   PName = 0xB0
-	PN_Unused2   PName = 0xC0
-	PN_Encrypted PName = 0xD0
-	PN_Raw       PName = 0xE0
-	PN_Register  PName = 0xF0
+	PN_Encrypted PName = 0xC0
+	PN_Raw       PName = 0xD0
+	PN_Register  PName = 0xE0
+	PN_Error     PName = 0xF0
 )
 const (
-	PT_Empty         = PType(PN_Empty)
-	PT_Count8        = PType(PN_Count) | PType(PL_8)
-	PT_Count16       = PType(PN_Count) | PType(PL_16)
-	PT_Count32       = PType(PN_Count) | PType(PL_32)
-	PT_Count64       = PType(PN_Count) | PType(PL_64)
-	PT_Recv8         = PType(PN_Recv) | PType(PL_8)
-	PT_Recv16        = PType(PN_Recv) | PType(PL_16)
-	PT_Recv32        = PType(PN_Recv) | PType(PL_32)
-	PT_Recv64        = PType(PN_Recv) | PType(PL_64)
-	PT_Ping8         = PType(PN_Ping) | PType(PL_8)
-	PT_Ping16        = PType(PN_Ping) | PType(PL_16)
-	PT_Ping32        = PType(PN_Ping) | PType(PL_32)
-	PT_Ping64        = PType(PN_Ping) | PType(PL_64)
-	PT_Pong8         = PType(PN_Pong) | PType(PL_8)
-	PT_Pong16        = PType(PN_Pong) | PType(PL_16)
-	PT_Pong32        = PType(PN_Pong) | PType(PL_32)
-	PT_Pong64        = PType(PN_Pong) | PType(PL_64)
-	PT_StatusDown    = PType(PN_Status) | PType(PS_Down)
-	PT_StatusUp      = PType(PN_Status) | PType(PS_Up)
-	PT_StatusLoss    = PType(PN_Status) | PType(PS_Loss)
-	PT_StatusLatency = PType(PN_Status) | PType(PS_Latency)
-	PT_Chal          = PType(PN_Challenge) | PType(PC_Chal)
-	PT_Auth          = PType(PN_Challenge) | PType(PC_Auth)
-	PT_AuthAck       = PType(PN_Challenge) | PType(PC_Ack)
-	PT_AuthNak       = PType(PN_Challenge) | PType(PC_Nak)
-	PT_Site          = PType(PN_Site)
-	PT_Route         = PType(PN_Router)
-	PT_Ether         = PType(PN_Transport) | PType(PE_Ether)
-	PT_IP4           = PType(PN_Transport) | PType(PE_IP4)
-	PT_IP6           = PType(PN_Transport) | PType(PE_IP6)
-	PT_Arp           = PType(PN_Transport) | PType(PE_Arp)
-	PT_Encrypted     = PType(PN_Encrypted)
-	PT_Raw           = PType(PN_Raw)
-	PT_Register      = PType(PN_Register)
+	ET_Whatever = 0x01
+	ET_General  = 0x0F
+)
+const (
+	PT_Empty          = PType(PN_Empty)
+	PT_Count8         = PType(PN_Count) | PType(PL_8)
+	PT_Count16        = PType(PN_Count) | PType(PL_16)
+	PT_Count32        = PType(PN_Count) | PType(PL_32)
+	PT_Count64        = PType(PN_Count) | PType(PL_64)
+	PT_CountError     = PType(PN_Count) | PType(PL_Error)
+	PT_Recv8          = PType(PN_Recv) | PType(PL_8)
+	PT_Recv16         = PType(PN_Recv) | PType(PL_16)
+	PT_Recv32         = PType(PN_Recv) | PType(PL_32)
+	PT_Recv64         = PType(PN_Recv) | PType(PL_64)
+	PT_RecvError      = PType(PN_Recv) | PType(PL_Error)
+	PT_Ping8          = PType(PN_Ping) | PType(PL_8)
+	PT_Ping16         = PType(PN_Ping) | PType(PL_16)
+	PT_Ping32         = PType(PN_Ping) | PType(PL_32)
+	PT_Ping64         = PType(PN_Ping) | PType(PL_64)
+	PT_PingError      = PType(PN_Ping) | PType(PL_Error)
+	PT_Pong8          = PType(PN_Pong) | PType(PL_8)
+	PT_Pong16         = PType(PN_Pong) | PType(PL_16)
+	PT_Pong32         = PType(PN_Pong) | PType(PL_32)
+	PT_Pong64         = PType(PN_Pong) | PType(PL_64)
+	PT_PongError      = PType(PN_Pong) | PType(PL_Error)
+	PT_StatusDown     = PType(PN_Status) | PType(PS_Down)
+	PT_StatusUp       = PType(PN_Status) | PType(PS_Up)
+	PT_StatusLoss     = PType(PN_Status) | PType(PS_Loss)
+	PT_StatusLatency  = PType(PN_Status) | PType(PS_Latency)
+	PT_StatusError    = PType(PN_Status) | PType(PS_Error)
+	PT_Chal           = PType(PN_Challenge) | PType(PC_Chal)
+	PT_Auth           = PType(PN_Challenge) | PType(PC_Auth)
+	PT_AuthAck        = PType(PN_Challenge) | PType(PC_Ack)
+	PT_AuthNak        = PType(PN_Challenge) | PType(PC_Nak)
+	PT_ChalError      = PType(PN_Challenge) | PType(PC_Error)
+	PT_Site           = PType(PN_Site)
+	PT_Route          = PType(PN_Router)
+	PT_Ether          = PType(PN_Transport) | PType(PE_Ether)
+	PT_IP4            = PType(PN_Transport) | PType(PE_IP4)
+	PT_IP6            = PType(PN_Transport) | PType(PE_IP6)
+	PT_Arp            = PType(PN_Transport) | PType(PE_Arp)
+	PT_TransportError = PType(PN_Transport) | PType(PE_Error)
+	PT_Encrypted      = PType(PN_Encrypted)
+	PT_Raw            = PType(PN_Raw)
+	PT_Register       = PType(PN_Register)
+	PT_Error          = PType(PN_Error)
+	PT_ErrorGeneral   = PType(PN_Error) | PType(ET_General)
 )
 
 func (pt PType) usn() PType {
@@ -228,11 +245,13 @@ func (p PType) String() string {
 		return "RawPType"
 	case PT_Empty:
 		return "EmptyPType"
+	case PT_Error:
+		return "ErrorPType"
 	default:
 		loggy.FatalStack("Bad PType")
 	}
 	loggy.ErrorfStack("PType:%x is not expected", p)
-	return "PType ERROR"
+	return "PType Unknown"
 }
 
 func (n PName) String() string {
@@ -260,15 +279,15 @@ func (n PName) String() string {
 	case PN_Transport:
 		return "Transport"
 	case PN_Unused1:
-		return "UNUSED 1"
-	case PN_Unused2:
-		return "UNUSED 2"
+		return "UNUSED"
 	case PN_Encrypted:
 		return "Encrypted Name"
 	case PN_Register:
 		return "Register Name"
 	case PN_Raw:
 		return "Raw Name"
+	case PN_Error:
+		return "ERROR Name"
 	default:
 		loggy.FatalStack("")
 	}
@@ -285,6 +304,8 @@ func (s PStatus) String() string {
 		return "Loss"
 	case PS_Latency:
 		return "Latency"
+	case PS_Error:
+		return "ERROR"
 	default:
 		loggy.FatalStack("PS")
 	}

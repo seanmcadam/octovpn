@@ -9,9 +9,10 @@ import (
 var mtu ConfigMtuType = 1520
 var port ConfigPortType = 2000
 var auth = ConfigAuthType("authstring")
-var inactive = false
 var ipv4 = ConfigIPv4Type("1.2.3.4/24")
 var ipv6 = ConfigIPv6Type("fe80::1/64")
+var freq = ConfigPingFreqType(PING_DEFAULT_FREQ_MS)
+var to = ConfigPingTimeoutType(PING_DEFAULT_TIMEOUT_MS)
 
 var cli1 = ConfigConnectionStruct{
 	Name:     ConfigNameType("Client1"),
@@ -20,7 +21,14 @@ var cli1 = ConfigConnectionStruct{
 	Port:     port,
 	Mtu:      &mtu,
 	Auth:     &auth,
-	Inactive: &inactive,
+	Inactive: &False,
+	Ping: &ConfigPingStruct{
+		FrequencyMS: &freq,
+		TimeoutMS:   &to,
+		Inactive:    &False,
+	},
+	NoStatus:  &False,
+	NoTracker: &False,
 }
 
 var srv1 = ConfigConnectionStruct{
@@ -31,28 +39,28 @@ var srv1 = ConfigConnectionStruct{
 	Port:     port,
 	Mtu:      &mtu,
 	Auth:     &auth,
-	Inactive: &inactive,
+	Inactive: &False,
 }
 
 var cssrv1 = ConfigConnMgrStruct{
 	Name:       "Connection1Srv1",
 	Connection: srv1,
 	Mtu:        &mtu,
-	Inactive:   &inactive,
+	Inactive:   &False,
 }
 
 var cscli1 = ConfigConnMgrStruct{
 	Name:       "Connection1Cli1",
 	Connection: cli1,
 	Mtu:        &mtu,
-	Inactive:   &inactive,
+	Inactive:   &False,
 }
 
 var css = ConfigSiteStruct{
 	Name:     "Site1",
 	Connmgr:  []ConfigConnMgrStruct{cssrv1, cscli1},
 	Mtu:      &mtu,
-	Inactive: &inactive,
+	Inactive: &False,
 }
 
 var cts = ConfigTransportStruct{
@@ -60,7 +68,7 @@ var cts = ConfigTransportStruct{
 	Interface: "tap",
 	IPv4:      &ipv4,
 	IPv6:      &ipv6,
-	Inactive:  &inactive,
+	Inactive:  &False,
 }
 
 var crs = ConfigRouterStruct{

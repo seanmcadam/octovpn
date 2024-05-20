@@ -7,17 +7,20 @@ import (
 )
 
 type ConfigConnectionStruct struct {
-	Name     ConfigNameType  `json:"name"`
-	Server   bool            `json:"server"`
-	Proto    ConfigProtoType `json:"proto"`
-	Host     ConfigHostType  `json:"host"`
-	Port     ConfigPortType  `json:"port"`
-	Mtu      *ConfigMtuType  `json:"mtu,omitempty"`
-	Auth     *ConfigAuthType `json:"auth,omitempty"`
-	Inactive *bool           `json:"inactive,omitempty"`
+	Name      ConfigNameType    `json:"name"`
+	Server    bool              `json:"server"`
+	Proto     ConfigProtoType   `json:"proto"`
+	Host      ConfigHostType    `json:"host"`
+	Port      ConfigPortType    `json:"port"`
+	Mtu       *ConfigMtuType    `json:"mtu,omitempty"`
+	Auth      *ConfigAuthType   `json:"auth,omitempty"`
+	Ping      *ConfigPingStruct `json:"ping,omitempty"`
+	NoTracker *bool             `json:"notracker,omitempty"`
+	NoStatus  *bool             `json:"nostatus,omitempty"`
+	Inactive  *bool             `json:"inactive,omitempty"`
 }
 
-func (c ConfigConnectionStruct) Address() string{
+func (c ConfigConnectionStruct) Address() string {
 	return fmt.Sprintf("%s:%d", c.Host, c.Port)
 }
 
@@ -53,6 +56,11 @@ func (c ConfigConnectionStruct) validate() (err error) {
 			return err
 		}
 	}
+	if c.Ping != nil {
+		if err = c.Ping.Validate(); err != nil {
+			return err
+		}
+	}
 	return nil
 }
 
@@ -64,6 +72,7 @@ func NewConnectionStruct(
 	port ConfigPortType,
 	mtu *ConfigMtuType,
 	auth *ConfigAuthType,
+	ping *ConfigPingStruct,
 	inactive *bool) (c *ConfigConnectionStruct) {
 
 	name.validateFatal()
@@ -72,6 +81,7 @@ func NewConnectionStruct(
 	port.validateFatal()
 	mtu.validateFatal()
 	auth.validateFatal()
+	ping.validateFatal()
 
 	c = &ConfigConnectionStruct{
 		Name:     name,
@@ -81,6 +91,7 @@ func NewConnectionStruct(
 		Port:     port,
 		Mtu:      mtu,
 		Auth:     auth,
+		Ping:     ping,
 		Inactive: inactive,
 	}
 

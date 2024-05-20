@@ -96,26 +96,21 @@ func (u *UDPServerStruct) goListen() {
 			// Read()
 			// Assumed that Dst has capacity, and is zeroed out already
 			// --
-			read := func(dst []byte) (n int, err error) {
+			rfunc := func(dst *bytes.Buffer) (n int, err error) {
+				n = 0
 				select {
 				case <-u.cx.DoneChan():
-					n = 0
 				case src := <-con.ch:
-					defer u.put(src)
 					if src == nil {
-						return 0, fmt.Errorf("No Data to return")
+						err = fmt.Errorf("Channel Closed")
+					} else if src.Len() > 0 {
+						n, err = dst.Write(src.Next(src.Len()))
 					}
-					ls := src.Len()
-					cd := cap(dst)
-					if ls > cd {
-						return 0, fmt.Errorf("Dst to small")
-					}
-					dst = append(dst, src.Bytes()...)
-					n = len(dst)
 				}
 				return n, err
 			}
-			con.conn = connection.New(u.cx.WithCancel(), u.config, u.conn, u.conn.Write, read)
+			wfunc := connection.NewWriteFunc(u.conn)
+			con.conn = connection.New(u.cx.WithCancel(), u.config, u.conn, wfunc, rfunc)
 			u.connections.Add(addr, con)
 
 			// Clear the connection when Done()

@@ -26,6 +26,7 @@ func (l *LayerStruct) Send(b interfaces.BufferInterface) {
 		return
 	}
 
+	loggy.Debugf("Dump:%s", b.Dump() )
 	if err := b.ValidateErr(); err != nil {
 		loggy.FatalfStack("Err:%s", err)
 	}

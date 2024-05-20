@@ -1,29 +1,35 @@
 package interfaces
 
 import (
+	"bytes"
+
 	"github.com/seanmcadam/octovpn/common/datatypes"
 )
 
 type BufferInterface interface {
 	Serial() uint32
 	Bytes() []byte
-	Len() int
-	GetVersion() uint16
-	GetHash() uint16
-	GetCount() uint16
-	GetLength() uint16
+	Len() (int, error)
+	GetHeaderVersion() uint16
+	GetHeaderHash() uint16
+	GetHeaderCount() uint16
+	GetHeaderLength() uint16
 	GetDest() datatypes.PDest
-	SetDest(datatypes.PDest)
+	SetDest(datatypes.PDest) error
 	GetName() datatypes.PName
-	SetName(datatypes.PName)
+	SetName(datatypes.PName) error
 	GetType() datatypes.PType
-	PopCopy() DataInterface
-	Pop() DataInterface
-	Push(DataInterface)
+	PopCopy() (DataInterface, error)
+	Pop() (DataInterface, error)
+	Push(DataInterface) error
 	Truncate()
-	ReadRaw() (buf []byte)
-	WriteRaw(buf []byte) (int, error)
+	ReadRaw() []byte
+	RawBytesBuffer() *bytes.Buffer
+	Clone() *bytes.Buffer
+	WriteRaw(*bytes.Buffer) (int, error)
 	String() string
 	Dump() string
 	ValidateErr() error
+	SetActive()
+	SetInactive()
 }

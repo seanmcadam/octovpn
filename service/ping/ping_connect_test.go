@@ -3,13 +3,13 @@ package ping
 import (
 	"sync"
 	"testing"
-	"time"
 
 	"github.com/seanmcadam/ctx"
 	"github.com/seanmcadam/loggy"
-	"github.com/seanmcadam/octovpn/service/bufpool"
 	"github.com/seanmcadam/octovpn/common/datatypes"
 	"github.com/seanmcadam/octovpn/common/layers"
+	"github.com/seanmcadam/octovpn/common/settings"
+	"github.com/seanmcadam/octovpn/service/bufpool"
 )
 
 func TestConnection(t *testing.T) {
@@ -18,8 +18,15 @@ func TestConnection(t *testing.T) {
 	// Creates two Protocol layers with parent out to connection layer
 	l1, l2 := layers.NewConnect(datatypes.PD_Protocol, datatypes.PD_Connection)
 
-	ping1 := New(ctx.New(), time.Second, time.Second)
-	ping2 := New(ctx.New(), time.Second, time.Second)
+	freq := settings.ConfigPingFreqType(10)
+	config, err := settings.NewConfigPing(&freq, nil, nil)
+	if err != nil {
+		t.Errorf("NewConfigPing failed:%s", err)
+		return 
+	}
+
+	ping1 := New(ctx.New(), config)
+	ping2 := New(ctx.New(), config)
 
 	l1.AddChild(ping1)
 	l2.AddChild(ping2)

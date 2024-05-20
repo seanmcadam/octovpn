@@ -67,7 +67,9 @@ func Server(cx *ctx.Ctx, config settings.ConfigConnectionStruct) (ch chan interf
 
 			clientcx := cx.WithCancel()
 			go func(cx *ctx.Ctx, conn net.Conn) {
-				ch <- connection.New(clientcx, config, conn, conn.Write, conn.Read)
+				rfunc := connection.NewReadFunc(conn)
+				wfunc := connection.NewWriteFunc(conn)
+				ch <- connection.New(clientcx, config, conn, wfunc, rfunc)
 			}(clientcx, conn)
 		}
 	}(cx)

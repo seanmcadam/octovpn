@@ -1,6 +1,7 @@
 package connection
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
 	"io"
@@ -8,46 +9,49 @@ import (
 
 	"github.com/seanmcadam/ctx"
 	"github.com/seanmcadam/loggy"
+	"github.com/seanmcadam/octovpn/common/buffer"
 	"github.com/seanmcadam/octovpn/common/data"
 	"github.com/seanmcadam/octovpn/common/datatypes"
 	"github.com/seanmcadam/octovpn/common/layers"
 	"github.com/seanmcadam/octovpn/common/settings"
 	"github.com/seanmcadam/octovpn/interfaces"
 	"github.com/seanmcadam/octovpn/service/bufpool"
+	"github.com/seanmcadam/octovpn/service/ping"
 )
+
+const MAXREADRETRIES = 8
 
 type ConnectionStruct struct {
 	layers.LayerStruct
-	conn   net.Conn
-	id     string
-	config settings.ConfigConnectionStruct
-	//ping       *ping.PingStruct
-	//status     *status.StatusStruct
-	//tracker    *tracker.TrackerStruct
-	write      func([]byte) (int, error)
-	read       func([]byte) (int, error)
+	conn       net.Conn
+	id         string
+	config     settings.ConfigConnectionStruct
+	write      func(*bytes.Buffer) (int, error)
+	read       func(*bytes.Buffer) (int, error)
 	readcount  int
 	writecount int
 }
 
-func New(cx *ctx.Ctx, config settings.ConfigConnectionStruct, conn net.Conn, rw ...func([]byte) (int, error)) interfaces.LayerInterface {
+func New(cx *ctx.Ctx, config settings.ConfigConnectionStruct, conn net.Conn, rw ...func(*bytes.Buffer) (int, error)) interfaces.LayerInterface {
 	if cx == nil {
 		loggy.FatalStack("nil CTX")
 	}
 
 	cs := &ConnectionStruct{
-		conn:   conn,
-		config: config,
-		//ping:       ping.New(cx, time.Millisecond*300, time.Millisecond*300).(*ping.PingStruct),
-		//status:     status.New(cx).(*status.StatusStruct),
-		//tracker:    tracker.New(cx, 3, time.Millisecond*200).(*tracker.TrackerStruct),
+		conn:       conn,
+		config:     config,
 		write:      nil,
 		read:       nil,
 		readcount:  0,
 		writecount: 0,
 	}
 	cs.LayerInit(cx, datatypes.PD_Protocol, "ProtoConn")
-	//cs.AddChild(cs.ping)
+
+	if config.Ping != nil && config.Ping.Inactive != nil && !*config.Ping.Inactive {
+		cs.AddChild(ping.New(cx, config.Ping))
+	}
+	//status:     status.New(cx).(*status.StatusStruct),
+	//tracker:    tracker.New(cx, 3, time.Millisecond*200).(*tracker.TrackerStruct),
 	//cs.AddChild(cs.status)
 	//cs.AddChild(cs.tracker)
 
@@ -107,25 +111,24 @@ func (cs *ConnectionStruct) sendToChild(_ interfaces.LayerInterface, b interface
 
 	defer bufpool.Pool.Return(b)
 
-	//loggy.Errorf("%s:SendToChild() %s", cs.id, b)
+	var len int
+	var err error
 
-	if b.Len() == 0 {
-		loggy.FatalStack("Trying to Write empty buffer")
+	if len, err = b.Len(); err != nil {
+		loggy.FatalfStack("Trying to Write empty buffer:%v", b)
 	}
 
-	loggy.Debugf("[%s]write() :%s", cs.Id(), b)
-
-	n, err := cs.write(b.ReadRaw())
+	n, err := cs.write(b.RawBytesBuffer())
 	if err != nil {
 		loggy.Errorf("%s:SendToChild() ERROR Write() Write %s", cs.id, err)
 		return
 	}
-	if n != b.Len() {
-		loggy.Errorf("%s:SendToChild() ERROR Write() Size mismatch %s", cs.id, b.Len(), n)
+
+	if n != len {
+		loggy.Errorf("%s:SendToChild() ERROR Write() Size mismatch wrote:%d, Len:%d", cs.id, n, len)
 		return
 	}
 	cs.writecount += 1
-	loggy.Debugf("%s write count %d", cs.Id(), cs.writecount)
 
 }
 
@@ -155,51 +158,87 @@ func (cs *ConnectionStruct) goReadServices() {
 // --
 func (cs *ConnectionStruct) goReadChild() {
 	cs.Checkmethodfornil()
+	var tcp bool = false
+	var BytesBuffer *bytes.Buffer
+
+	BytesBuffer = bytes.NewBuffer(make([]byte, 4096))
+	BytesBuffer.Truncate(0)
 
 	if cs.read == nil {
 		return
 	}
 
-INNERLOOP:
-	for {
+	switch cs.conn.LocalAddr().Network() {
+	case "tcp":
+		fallthrough
+	case "tcp4":
+		fallthrough
+	case "tcp6":
+		tcp = true
+	}
 
+OUTTERLOOP:
+	for {
 		//
 		// Load the receive buffer
 		//
-		buf := bufpool.Pool.Get()
-		b := make([]byte, 2048)
-		n, err := cs.read(b)
+		var err error
+		readtries := 0
 
-		cs.readcount += 1
-		loggy.Debugf("[%s]:goReadChild() count:%d read:%d", cs.Id(), cs.readcount, n)
-		//loggy.Debugf("[%s]:goRecv() read() n:%d", cs.id, n)
-
-		if err != nil {
-			if err == io.EOF || isNetClosingError(err) {
-				loggy.Debugf("%s:goRecv Read Close Error %s", cs.id, err)
-			} else {
-				loggy.FatalfStack("%s:Read() Error:%s", cs.id, err)
+	INNERLOOP:
+		for {
+			var n int
+			readtries++
+			n, err = cs.read(BytesBuffer)
+			if err != nil {
+				if err == io.EOF || isNetClosingError(err) {
+					loggy.Debugf("%s:goRecv Read Close Error %s", cs.id, err)
+				} else {
+					loggy.FatalfStack("%s:Read() Error:%s", cs.id, err)
+				}
+				loggy.Debugf("%s:goRecv Read Error %s", cs.id, err)
+				return
 			}
-			loggy.Debugf("%s:goRecv Read Error %s", cs.id, err)
-			return
-		}
 
-		if n == 0 {
-			loggy.Debugf("%s:goRecv() Read Zero", cs.id)
-			continue INNERLOOP
-		}
+			if n == 0 {
+				loggy.Debugf("%s:goRecv() Read Zero", cs.id)
+				continue INNERLOOP
+			}
+			bufLen := BytesBuffer.Len()
 
-		//loggy.Debugf("%s:goRecv Read Size=%d", cs.id, n)
-		m, err := buf.WriteRaw(b[:n])
-		if err != nil {
-			loggy.FatalfStack("m:%d n:%d Err:%s", m, n, err)
-		}
-		if n != m {
-			loggy.FatalfStack("WriteRaw() Size mismatch Got:%d Wrote:%d", n, m)
-		}
+			if n > bufLen {
+				loggy.FatalfStack("%s:goRecv() Read:%n > BytesBuffer Len:%d", cs.id, n, bufLen)
+			}
 
-		loggy.Printf("%s:goRecv Buffer(%d) %s", cs.id, m, buf.String())
-		cs.Send(buf)
+			cs.readcount += 1
+			if bufLen < int(buffer.BufferHeaderLen) && bufLen > int(buffer.GetRawLength(BytesBuffer.Bytes())) {
+				if tcp {
+					if readtries > MAXREADRETRIES {
+						loggy.Errorf("MAXREADRETRIES reached... closing connection")
+						return
+					}
+					continue INNERLOOP
+				}
+				continue OUTTERLOOP
+			}
+
+			rawLength := int(buffer.GetRawLength(BytesBuffer.Bytes()))
+			//
+			// Validate that b[] has the signature, and is the appropriate size
+			//
+			buf := bufpool.Pool.Get()
+			// m, err := buf.WriteRaw(BytesBuffer.Bytes()[:pl])
+			m, err := buf.WriteRaw(BytesBuffer)
+			if err != nil {
+				loggy.FatalfStack("m:%d n:%d Err:%s", m, n, err)
+			}
+			if rawLength != m {
+				loggy.FatalfStack("WriteRaw() Size mismatch Got:%d Wrote:%d", rawLength, m)
+			}
+
+			loggy.Printf("%s:goRecv Buffer(%d) %s", cs.id, m, buf.String())
+			cs.Send(buf)
+		}
 	}
 }
 

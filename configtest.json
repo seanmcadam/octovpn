@@ -16,7 +16,12 @@
                         "port": 10000,
                         "mtu": 1400,
                         "auth": "myauthstring",
-                        "inactive": false
+                        "inactive": false,
+                        "ping": {
+                            "frequencyms": 1000,
+                            "timeoutms": 1000,
+                            "inactive": false
+                        }
                     },
                     "mtu": 1520,
                     "inactive": false
@@ -31,7 +36,12 @@
                         "port": 20000,
                         "mtu": 1400,
                         "auth": "myauthstring",
-                        "inactive": false
+                        "inactive": false,
+                        "ping": {
+                            "frequencyms": 1000,
+                            "timeoutms": 1000,
+                            "inactive": false
+                        }
                     },
                     "mtu": 1520,
                     "inactive": false
@@ -54,7 +64,12 @@
                         "inactive": false
                     },
                     "mtu": 1520,
-                    "inactive": false
+                    "inactive": false,
+                    "ping": {
+                        "frequencyms": 1000,
+                        "timeoutms": 1000,
+                        "inactive": false
+                    }
                 },
                 {
                     "name": "Conmgr4",
@@ -65,7 +80,12 @@
                         "port": 10000,
                         "mtu": 1400,
                         "auth": "myauthstring",
-                        "inactive": false
+                        "inactive": false,
+                        "ping": {
+                            "frequencyms": 1000,
+                            "timeoutms": 1000,
+                            "inactive": false
+                        }
                     }
                 }
             ]

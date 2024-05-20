@@ -14,6 +14,17 @@ type ConfigRouterStruct struct {
 	Inactive     *bool                   `json:"inactive,omitempty"`
 }
 
+func NewConfigRouter(name ConfigNameType, sites []ConfigSiteStruct, transports []ConfigTransportStruct) (config ConfigRouterStruct) {
+	config = ConfigRouterStruct{
+		Name:         name,
+		Sites:        sites,
+		Transports:   transports,
+		StaticRoutes: "",
+		Inactive:     new(bool),
+	}
+	return config
+}
+
 func (c *ConfigRouterStruct) Validate() (err error) {
 	if c == nil {
 		loggy.FatalStack("nil method ptr")
@@ -25,10 +36,6 @@ func (c *ConfigRouterStruct) Validate() (err error) {
 
 	if len(c.Sites) == 0 {
 		return loggy.Err("ConfigRouterValidate: No Sites defined")
-	}
-
-	if len(c.Transports) == 0 {
-		loggy.Debug("No Transport Configs defined")
 	}
 
 	for i, site := range c.Sites {

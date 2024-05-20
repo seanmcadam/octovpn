@@ -34,8 +34,10 @@ func Client(cx *ctx.Ctx, config settings.ConfigConnectionStruct) (ch chan interf
 				return
 			}
 
+			rfunc := connection.NewReadFunc(conn)
+			wfunc := connection.NewWriteFunc(conn)
 			clientcx := cx.WithCancel()
-			ch <- connection.New(clientcx, config, conn, conn.Write, conn.Read)
+			ch <- connection.New(clientcx, config, conn, wfunc, rfunc)
 
 			select {
 			case <-clientcx.DoneChan():

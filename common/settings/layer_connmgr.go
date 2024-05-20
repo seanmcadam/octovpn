@@ -7,6 +7,9 @@ type ConfigConnMgrStruct struct {
 	Connection ConfigConnectionStruct `json:"connection"`
 	Mtu        *ConfigMtuType         `json:"mtu,omitempty"`
 	Inactive   *bool                  `json:"inactive,omitempty"`
+	NoPing    *bool           `json:"noping,omitempty"`
+	NoTracker *bool           `json:"notracker,omitempty"`
+	NoStatus  *bool           `json:"nostatus,omitempty"`
 }
 
 func (connection ConfigConnMgrStruct) validate() (err error) {

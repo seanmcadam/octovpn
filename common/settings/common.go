@@ -2,6 +2,7 @@ package settings
 
 import (
 	"fmt"
+	"time"
 
 	"github.com/seanmcadam/loggy"
 )
@@ -14,8 +15,11 @@ type ConfigProtoType string
 type ConfigEndpointNameType string
 type ConfigIPv4Type string
 type ConfigIPv6Type string
+
 type ConfigPortType uint16
 type ConfigMtuType uint16
+type ConfigPingFreqType time.Duration
+type ConfigPingTimeoutType time.Duration
 
 const TUN ConfigInterfaceType = "tun"
 const TAP ConfigInterfaceType = "tap"
@@ -29,6 +33,9 @@ const ConfigMtuMin ConfigMtuType = 512
 const ConfigMtuMax ConfigMtuType = 1520
 const ConfigPortMin ConfigPortType = 1024
 const ConfigPortMax ConfigPortType = 65534
+
+var True bool = true
+var False bool = false
 
 func (n ConfigNameType) validateFatal() {
 	if err := n.validate(); err != nil {
@@ -91,6 +98,30 @@ func (port ConfigPortType) validate() (err error) {
 		return loggy.Errf("MTU Size:%d outside the MIN/MAX boundries %d/%d", port, ConfigPortMin, ConfigPortMax)
 	}
 
+	return nil
+}
+
+func (n ConfigPingFreqType) validateFatal() {
+	if err := n.validate(); err != nil {
+		loggy.Fatalf("")
+	}
+}
+func (freq *ConfigPingFreqType) validate() (err error) {
+	if freq != nil && (*freq < ConfigPingFreqType(PING_MIN_FREQ_MS) || *freq > ConfigPingFreqType(PING_MAX_FREQ_MS)) {
+		return fmt.Errorf("Ping Freq:%d out of range %d<>%d ", *freq, PING_MIN_FREQ_MS, PING_MAX_FREQ_MS)
+	}
+	return nil
+}
+
+func (n ConfigPingTimeoutType) validateFatal() {
+	if err := n.validate(); err != nil {
+		loggy.Fatalf("")
+	}
+}
+func (to *ConfigPingTimeoutType) validate() (err error) {
+	if to != nil && (*to < ConfigPingTimeoutType(PING_MIN_TIMEOUT_MS) || *to > ConfigPingTimeoutType(PING_MAX_TIMEOUT_MS)) {
+		return fmt.Errorf("Ping Timeout:%d out of range %d<>%d ", *to, PING_MIN_TIMEOUT_MS, PING_MAX_TIMEOUT_MS)
+	}
 	return nil
 }
 

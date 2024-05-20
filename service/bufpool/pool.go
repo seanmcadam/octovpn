@@ -46,7 +46,7 @@ func (p *pool) Return(b interfaces.BufferInterface) {
 
 func (p *pool) Clone(b interfaces.BufferInterface) (clone interfaces.BufferInterface) {
 	clone = <-p.getch
-	clone.WriteRaw(b.ReadRaw())
+	clone.WriteRaw(b.RawBytesBuffer())
 	return clone
 }
 
@@ -57,10 +57,12 @@ func (p *pool) get() (b *interfaces.BufferInterface) {
 		b = &c
 		p.count += 1
 	}
+	(*b).SetActive()
 	return b
 }
 
 func (p *pool) put(b *interfaces.BufferInterface) {
+	(*b).SetInactive()
 	p.buffers.Push(b)
 }
 

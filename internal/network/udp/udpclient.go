@@ -72,7 +72,9 @@ func (uc *UDPClientStruct) goRecv() {
 
 		loggy.Debugf("Dialed() %s", raddrstr)
 		clientcx := uc.cx.WithCancel()
-		uc.ch <- connection.New(clientcx, uc.config, uc.conn, uc.conn.Write, uc.conn.Read)
+		rfunc := connection.NewReadFunc(uc.conn)
+		wfunc := connection.NewWriteFunc(uc.conn)
+		uc.ch <- connection.New(clientcx, uc.config, uc.conn, wfunc, rfunc)
 
 		select {
 		case <-clientcx.DoneChan():

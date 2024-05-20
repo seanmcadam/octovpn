@@ -199,10 +199,10 @@ func (d *Data) Pop() interfaces.DataInterface {
 	case datatypes.PN_Transport:
 		fallthrough
 	case datatypes.PN_Encrypted:
+		fallthrough
+	case datatypes.PN_Error:
 		loggy.FatalfStack("Unsupported PType:(0x%02x)%s", pname, pname.String())
 	case datatypes.PN_Unused1:
-		fallthrough
-	case datatypes.PN_Unused2:
 		fallthrough
 	default:
 		loggy.FatalfStack("Unknown PType:(0x%02x) unknown", pname)

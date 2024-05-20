@@ -3,17 +3,24 @@ package ping
 import (
 	"sync"
 	"testing"
-	"time"
 
 	"github.com/seanmcadam/ctx"
 	"github.com/seanmcadam/loggy"
+	"github.com/seanmcadam/octovpn/common/settings"
 	"github.com/seanmcadam/octovpn/service/bufpool"
 )
 
 func TestCompile(t *testing.T) {}
 
 func TestNew(t *testing.T) {
-	ping := New(ctx.New(), time.Second, time.Second)
+
+	freq := settings.ConfigPingFreqType(10)
+	config, err := settings.NewConfigPing(&freq, nil, nil)
+	if err != nil {
+		t.Errorf("NewConfigPing failed:%s", err)
+		return 
+	}
+	ping := New(ctx.New(), config)
 
 	var w sync.WaitGroup
 

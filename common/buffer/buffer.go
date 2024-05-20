@@ -1,6 +1,7 @@
 package buffer
 
 import (
+	"bytes"
 	"fmt"
 
 	"github.com/seanmcadam/ctx"
@@ -8,16 +9,15 @@ import (
 	"github.com/seanmcadam/octovpn/common/counter"
 	"github.com/seanmcadam/octovpn/common/data"
 	"github.com/seanmcadam/octovpn/common/datatypes"
+	"github.com/seanmcadam/octovpn/common/vpnerrors"
 	"github.com/seanmcadam/octovpn/interfaces"
 )
 
-type ErrBufferInvalid error
-
 type VersionType uint16
 
-const bufferHeaderLen uint16 = 8
-const emptyBufferLen uint16 = bufferHeaderLen 
-const minBufferLen uint16 =  + 2 // Min Data Size
+const BufferHeaderLen uint16 = 8
+const emptyBufferLen uint16 = BufferHeaderLen
+const minBufferLen uint16 = +2 // Min Data Size
 const maxBufferLen uint16 = 2048
 
 const versionLoc = 0
@@ -35,11 +35,13 @@ func init() {
 type Buffer struct {
 	serial uint32
 	buffer data.Data
+	active bool
 }
 
 func New() (newb *Buffer) {
 	newb = &Buffer{
 		serial: serial.Next().Uint(),
+		active: false,
 	}
 	newb.init()
 	return newb
@@ -51,180 +53,237 @@ func (b *Buffer) init() {
 		b.buffer.Grow(int(maxBufferLen))
 	}
 	b.buffer.Write([]byte{0, 0, 0, 0, 0, 0, 0, 0})
-	b.SetVersion(Version)
-	b.SetHash(0)
+	b.SetHeaderVersion(Version)
+	b.SetHeaderHash(0)
+	b.active = false
+}
+
+func (b *Buffer) SetActive() {
+	b.active = true
+}
+func (b *Buffer) SetInactive() {
+	b.active = false
+}
+func (b *Buffer) IsActive() bool {
+	return b.active
 }
 
 // Validate()
 // Header Version
 // Hash Match
 func (b *Buffer) ValidateErr() error {
-
-	len := b.Len()
-	if len < int(minBufferLen) || len > int(maxBufferLen) {
-		e := fmt.Sprintf("[%d]BUF size of %d | %d | %d", b.serial, minBufferLen, len, maxBufferLen)
-		//loggy.Errorf(e)
-		//loggy.FatalfStack(e)
-		return ErrBufferInvalid(fmt.Errorf(e))
+	if !b.IsActive() {
+		loggy.FatalStack( "Buffer is Inactive")
 	}
 
-	if uint16(Version) != b.GetVersion() {
-		loggy.FatalStack("Bad Version")
+	if b == nil {
+		return vpnerrors.NewErrNilMethod("ValidateErr()")
 	}
 
-	h := b.GetHash()
-	if h == 0 {
-		loggy.FatalStack("Bad Hash")
+	bufsize := b.buffer.Len()
+	if bufsize < int(minBufferLen) || bufsize > int(maxBufferLen) {
+		return vpnerrors.NewErrBufferInvalidHeader("Bad Header: %s", b.DumpHeader())
 	}
 
-	bufsize := uint16(b.buffer.Len())
-	l := b.GetLength() // Header Length (which should be the payload)
-	if bufsize != (l + bufferHeaderLen) {
-		loggy.FatalfStack("Header Length mismatch Bufsize:%d != (4 + Length:%d)", bufsize, l)
+	if uint16(Version) != b.GetHeaderVersion() {
+		return vpnerrors.NewErrBufferUnknownVersion("Bad Version: %s", b.DumpHeader())
 	}
 
-	if !b.ValidHash() {
-		h := b.GetHash()
-		return ErrBufferInvalid(fmt.Errorf("Bad Hash Header:%d", h))
-	}
-
-	g := b.GetLength()
-	if len != int(g+uint16(bufferHeaderLen)) {
-		loggy.FatalStack(b.Dump())
-		return ErrBufferInvalid(fmt.Errorf("Bad Hash Header:%02x != Calc:%02x", b.GetHash(), b.GenHash()))
+	l := b.GetHeaderLength() // Header Length (which should be the payload)
+	if bufsize != int(l+BufferHeaderLen) {
+		return vpnerrors.NewErrBufferInvalidHeader("Bu and Header lenths dont match: %s", b.DumpHeader())
 	}
 
 	return nil
 }
 
 func (b *Buffer) Serial() uint32 {
+	if err := b.ValidateErr(); err != nil {
+		return 0
+	}
 	return b.serial
 }
 
 // Check for and remove the header
-func (b *Buffer) Bytes() []byte {
-	b.checkmethodfornil()
-	if b.GetCount() == 0 {
+func (b *Buffer) Bytes() (n []byte) {
+	if err := b.ValidateErr(); err != nil {
 		return nil
 	}
 	return b.buffer.Bytes()
 }
 
-func (b *Buffer) Len() int {
-	b.checkmethodfornil()
-	return b.buffer.Len()
+func (b *Buffer) Len() (n int, err error) {
+	if err = b.ValidateErr(); err != nil {
+		return 0, err
+	}
+	return b.buffer.Len(), nil
 }
 
 func (b *Buffer) GetDest() datatypes.PDest {
-	b.checkmethodfornil()
+	if err := b.ValidateErr(); err != nil {
+		return datatypes.PD_Error
+	}
 	return b.buffer.GetDest()
 }
 
-func (b *Buffer) SetDest(d datatypes.PDest) {
-	b.checkmethodfornil()
+func (b *Buffer) SetDest(d datatypes.PDest) (err error) {
+	if err = b.ValidateErr(); err != nil {
+		return err
+	}
 	b.buffer.SetDest(d)
 	b.Hash()
+	return nil
 }
 
 func (b *Buffer) GetName() datatypes.PName {
-	b.checkmethodfornil()
+	if err := b.ValidateErr(); err != nil {
+		return datatypes.PN_Empty
+	}
 	return b.buffer.GetName()
 }
 
-func (b *Buffer) SetName(n datatypes.PName) {
-	b.checkmethodfornil()
+func (b *Buffer) SetName(n datatypes.PName) (err error) {
+	if err = b.ValidateErr(); err != nil {
+		return err
+	}
 	b.buffer.SetName(n)
 	b.Hash()
+	return nil
 }
 
 func (b *Buffer) GetType() datatypes.PType {
-	b.checkmethodfornil()
+	if err := b.ValidateErr(); err != nil {
+		return datatypes.PT_Empty
+	}
 	return b.buffer.GetPType()
 }
 
-func (b *Buffer) PopCopy() (di interfaces.DataInterface) {
-	b.checkmethodfornil()
-	return b.buffer.PopCopy()
+func (b *Buffer) PopCopy() (di interfaces.DataInterface, err error) {
+	if err = b.ValidateErr(); err != nil {
+		return nil, err
+	}
+	return b.buffer.PopCopy(), nil
 }
 
-func (b *Buffer) Pop() (di interfaces.DataInterface) {
-	b.checkmethodfornil()
-	if b.GetCount() == 0 {
-		return nil
+func (b *Buffer) Pop() (di interfaces.DataInterface, err error) {
+	if err = b.ValidateErr(); err != nil {
+		return nil, err
 	}
 	di = b.buffer.Pop()
-	b.DecCount()
-	b.DecLength(di.Length())
+	b.DecHeaderCount()
+	b.DecHeaderLength(di.Length())
 	b.Hash()
-	return di
+	return di, nil
 }
 
-func (b *Buffer) Push(di interfaces.DataInterface) {
-	b.checkmethodfornil()
+func (b *Buffer) Push(di interfaces.DataInterface) (err error) {
+	if di == nil {
+		return vpnerrors.NewErrBufferInvalidData("Push nil")
+	}
 	b.buffer.Write(di.ToByte())
-	b.IncLength(di.Length())
-	b.IncCount()
+	b.IncHeaderLength(di.Length())
+	b.IncHeaderCount()
 	b.Hash()
+	return nil
 }
 func (b *Buffer) Truncate() {
-	b.checkmethodfornil()
-	b.buffer.Truncate(int(bufferHeaderLen))
-	b.SetVersion(Version)
-	b.SetLength(0)
-	b.SetCount(0)
-	b.SetHash(0)
+	if b == nil {
+		return
+	}
+	b.init()
 }
 
-func (b *Buffer) ReadRaw() (buf []byte) {
-	b.checkmethodfornil()
+// func (b *Buffer) ReadRaw() bytes.Buffer {
+func (b *Buffer) ReadRaw() []byte {
+	if err := b.ValidateErr(); err != nil {
+		loggy.Errorf("ReadRaw() failed: %s", err)
+		return nil
+	}
 	b.Hash()
-	//err := b.ValidateErr()
-	//if err != nil {
-	//	loggy.FatalfStack("ValidateErr() on ReadRaw Err:%s", err)
-	//	b.init()
-	//	return nil
-	//}
-	return b.buffer.Bytes()
+	return b.buffer.Buffer.Bytes()
+}
+
+func (b *Buffer) RawBytesBuffer() *bytes.Buffer {
+	if err := b.ValidateErr(); err != nil {
+		return nil
+	}
+	b.Hash()
+	return &b.buffer.Buffer
+}
+
+func (b *Buffer) Clone() (clone *bytes.Buffer) {
+	if err := b.ValidateErr(); err != nil {
+		return nil
+	}
+	b.Hash()
+	clone = bytes.NewBuffer(b.buffer.Buffer.Bytes())
+	return clone
 }
 
 // Typically this is called from the network connection
 // Validate the buffer after it is written
-func (b *Buffer) WriteRaw(buf []byte) (n int, err error) {
-	b.checkmethodfornil()
-	b.buffer.Truncate(0)
-	if len(buf) > b.buffer.Cap() {
-		loggy.FatalfStack(" buf:%d > cap:%d", len(buf), b.buffer.Cap())
+func (b *Buffer) WriteRaw(bb *bytes.Buffer) (n int, err error) {
+	if err = b.ValidateErr(); err != nil {
+		return 0, nil
 	}
-	//loggy.Debugf("Before BUFFER len:%d, %s %v", b.Len(), b.Dump(), buf)
-	n, err = b.buffer.Write(buf)
-	//loggy.Debugf("After BUFFER %s", b.Dump())
-	if err != nil {
-		loggy.Debugf("buffer.Write() Err:%s", err)
-		b.init()
-		return n, err
-	}
-	err = b.ValidateErr()
-	// loggy.Debugf("Validate BUFFER %s", b.Dump())
-	if err != nil {
-		loggy.FatalfStack("ValidateErr() on WriteRaw Err:%s", err)
-		b.init()
-		return n, err
+	// Read raw buffer header info...
+	totalLen := bb.Len()
+	if totalLen < int(BufferHeaderLen) {
+		return 0, vpnerrors.NewErrBufferShort("Needed:%d, Actual:%d", BufferHeaderLen, totalLen)
 	}
 
-	return n, err
+	neededLength := int(GetRawLength(bb.Bytes()))
+	if totalLen < neededLength {
+		return 0, vpnerrors.NewErrBufferShort("Needed:%d, Actual:%d", totalLen, neededLength)
+	}
+
+	b.buffer.Truncate(0)
+	if neededLength > b.buffer.Cap() {
+		return 0, vpnerrors.NewErrBufferCapShort("Needed:%d, Actual:%d", neededLength, b.buffer.Cap())
+	}
+
+	n, err = b.buffer.Write(bb.Next(neededLength))
+	if err != nil {
+		b.init()
+		return 0, vpnerrors.NewErrBufferWrite("%s", err)
+	}
+
+	if n != neededLength {
+		b.init()
+		return 0, vpnerrors.NewErrBufferWrite("Needed:%d, Wrote:%d, dropping", neededLength, n)
+	}
+
+	if err = b.ValidateErr(); err != nil {
+		b.init()
+		return 0, err
+	}
+
+	return n, nil
+}
+
+// --
+//
+// --
+func (b *Buffer) DumpHeader() (ret string) {
+	if b == nil {
+		return fmt.Sprintf("DumpHeader Error Nil Buffer Pointer")
+	}
+	return fmt.Sprintf("Buffer[%d]:V:0x%02x H:0x%02x L:0x%02x C:0x%02x", b.serial, b.GetHeaderVersion(), b.GetHeaderHash(), b.GetHeaderLength(), b.GetHeaderCount())
 }
 
 // --
 //
 // --
 func (b *Buffer) Dump() (ret string) {
-	b.checkmethodfornil()
+	if b == nil {
+		return fmt.Sprintf("Dump Error Nil Buffer Pointer")
+	}
 
-	ret = ret + fmt.Sprintf("Buffer[%d]:V:0x%02x H:0x%02x L:0x%02x C:0x%02x ", b.serial, b.GetVersion(), b.GetHash(), b.GetLength(), b.GetCount())
+	ret = b.DumpHeader() + "Bytes:"
 
 	by := b.buffer.Bytes()
 	j := 0
-	for i := b.buffer.Len(); i > int(bufferHeaderLen); i-- {
+	for i := b.buffer.Len(); i > int(BufferHeaderLen); i-- {
 		ret = ret + fmt.Sprintf("%02x", by[i-1])
 		if j%4 == 0 {
 			ret = ret + " "
@@ -239,15 +298,26 @@ func (b *Buffer) Dump() (ret string) {
 //
 // --
 func (b *Buffer) String() (ret string) {
-	b.checkmethodfornil()
+	if err := b.ValidateErr(); err != nil {
+		return fmt.Sprintf("String Error Nil Buffer Pointer")
+	}
 
 	copy := New()
-	copy.WriteRaw(b.ReadRaw())
+	copy.SetActive()
+	copy.WriteRaw(b.Clone())
 
-	ret = ret + fmt.Sprintf("Buffer[%d]:V:0x%02x H:0x%02x L:0x%02x C:0x%02x ", copy.serial, copy.GetVersion(), copy.GetHash(), copy.GetLength(), copy.GetCount())
+	ret = b.DumpHeader()
 
-	for i := copy.GetCount(); i > 0; i = copy.GetCount() {
-		ret = ret + fmt.Sprintf(" [%d]%s:%s", i, copy.GetDest(), copy.GetType())
+	for i := copy.GetHeaderCount(); i > 0; i = copy.GetHeaderCount() {
+		var d datatypes.PDest
+		var t datatypes.PType
+		if d = copy.GetDest(); d == datatypes.PD_Error {
+			return fmt.Sprintf("String Error GetDest()")
+		}
+		if t = copy.GetType(); t == datatypes.PT_Empty {
+			return fmt.Sprintf("String Error GetType()")
+		}
+		ret = ret + fmt.Sprintf(" [%d]%s:%s", i, d, t)
 		copy.Pop()
 	}
 
@@ -255,36 +325,38 @@ func (b *Buffer) String() (ret string) {
 }
 
 func (b *Buffer) ValidHash() bool {
-	if b.buffer.Len() < int(bufferHeaderLen) {
+
+	if b.buffer.Len() < int(BufferHeaderLen) {
 		return false
 	}
 
-	get := b.GetHash()
-	gen := b.GenHash()
-	//loggy.Debugf("ValidHash Get:%d Gen:%d", get, gen)
-	return get == gen
-}
-
-func (b *Buffer) Hash() {
-	if b.buffer.Len() < int(bufferHeaderLen) {
-		b.SetHash(0)
-	}
-	b.SetHash(b.GenHash())
-}
-
-func (b *Buffer) checkmethodfornil() {
-	if b == nil {
-		loggy.FatalStack("*Buffer Nil Method")
+	get := b.GetHeaderHash()
+	if gen, err := b.GenHash(); err != nil {
+		return false
+	} else {
+		return get == gen
 	}
 }
 
-func (b *Buffer) GenHash() uint16 {
+func (b *Buffer) Hash() (err error) {
+	if err = b.ValidateErr(); err != nil {
+		return vpnerrors.NewErrBufferInvalidHash("Nil pointer")
+	}
+	if h, err := b.GenHash(); err != nil {
+		return err
+	} else {
+		b.SetHeaderHash(h)
+	}
+	return nil
+}
+
+func (b *Buffer) GenHash() (u uint16, err error) {
+	if err = b.ValidateErr(); err != nil {
+		return 0, vpnerrors.NewErrBufferInvalidHash("Nil pointer")
+	}
+
 	var hash uint16 = uint16(Version)
-
-	for _, b := range b.buffer.Bytes()[bufferHeaderLen:] {
-		//if i < int(bufferHeaderLen) {
-		//	continue
-		//}
+	for _, b := range b.buffer.Bytes()[BufferHeaderLen:] {
 		b0 := uint8(hash)
 		b1 := uint8(hash >> 8)
 		b1 ^= b0
@@ -296,5 +368,5 @@ func (b *Buffer) GenHash() uint16 {
 	if hash == 0 {
 		hash++
 	}
-	return hash
+	return hash, nil
 }

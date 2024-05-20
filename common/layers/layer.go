@@ -83,7 +83,7 @@ func (l *LayerStruct) drop(li interfaces.LayerInterface, b interfaces.BufferInte
 		s = l.Serial()
 	}
 
-	loggy.Debugf("%s Drop Buffer:%d, Buffer:%s", l.Id(), s, b)
+	loggy.Errorf("%s Drop Buffer:%d, Buffer:%s", l.Id(), s, b)
 	bufpool.Pool.Return(b)
 }
 
@@ -110,7 +110,7 @@ func (l *LayerStruct) deliverLocal(li interfaces.LayerInterface, b interfaces.Bu
 // Grab the Remote request, rebrand it a the current layer
 // --
 func (l *LayerStruct) sendRemote(li interfaces.LayerInterface, b interfaces.BufferInterface) {
-	loggy.Debugf("%s Deliver Remote %s %s", l.Id(), b.GetDest(), b.GetName())
+	// loggy.Debugf("%s Deliver Remote %s %s", l.Id(), b.GetDest(), b.GetName())
 	b.SetDest(l.local)
 	l.inMatrix.matrixSendRemoteGateway(b)
 }
@@ -179,7 +179,7 @@ func (l *LayerStruct) register(_ interfaces.LayerInterface, b interfaces.BufferI
 
 	defer bufpool.Pool.Return(b)
 
-	reg := b.Pop()
+	reg, _ := b.Pop()
 	if _, ok := reg.(*data.DataRegisterStruct); !ok {
 		loggy.Fatalf("Bad data type, not register")
 	}
@@ -237,8 +237,7 @@ func (l *LayerStruct) GoRunLayer() {
 				loggy.Debug("Parent Chan Closed")
 				return
 			}
-			rawbuf := b.String()
-			loggy.Debugf("%s Got Buffer:%s", l.Id(), rawbuf)
+			// loggy.Debugf("%s Got Buffer:%s", l.Id(), b.String())
 			l.HandleBuffer(nil, b)
 		}
 	}
@@ -304,9 +303,7 @@ func (l *LayerStruct) HandleBuffer(li interfaces.LayerInterface, b interfaces.Bu
 	l.Checkmethodfornil()
 	l.Checkbufferfornil(b)
 
-	d := b.GetDest()
-	n := b.GetName()
-	loggy.Debugf("%s Handle Buffer %s, %s", l.Id(), d, n)
+	// loggy.Debugf("%s Handle Buffer %s, %s", l.Id(), b.GetDest(), b.GetName())
 
 	l.inMatrix.matrixHandleBuffer(li, b)
 }

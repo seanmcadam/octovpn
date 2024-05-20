@@ -10,6 +10,7 @@ import (
 	"github.com/seanmcadam/octovpn/common/datatypes"
 	"github.com/seanmcadam/octovpn/common/layers"
 	"github.com/seanmcadam/octovpn/common/lockmgr"
+	"github.com/seanmcadam/octovpn/common/settings"
 	"github.com/seanmcadam/octovpn/interfaces"
 	"github.com/seanmcadam/octovpn/service/bufpool"
 )
@@ -30,15 +31,24 @@ type PingStruct struct {
 	pingtimer   *time.Timer
 }
 
-func New(cx *ctx.Ctx, pingfreq time.Duration, pingtimeout time.Duration) (ping interfaces.LayerInterface) {
+// func New(cx *ctx.Ctx, pingfreq time.Duration, pingtimeout time.Duration) (ping interfaces.LayerInterface) {
+func New(cx *ctx.Ctx, config *settings.ConfigPingStruct) (ping interfaces.LayerInterface) {
 	if cx == nil {
 		loggy.FatalStack("nil CTX")
 	}
 
+	if config != nil {
+		if config.Inactive != nil && *config.Inactive {
+			loggy.FatalStack("Ping New() but inactive...")
+		}
+	} else {
+		config, _ = settings.NewConfigPing(nil, nil, nil)
+	}
+
 	ps := &PingStruct{
 		counter:     counter.New64(cx),
-		pingtimeout: pingtimeout,
-		pingfreq:    pingfreq,
+		pingfreq:    time.Millisecond * time.Duration(config.Freq()),
+		pingtimeout: time.Millisecond * time.Duration(config.Timeout()),
 	}
 
 	ps.pings = lockmgr.NewMapLockUint[uint64, *pingTracker]()
@@ -84,25 +94,28 @@ func (ps *PingStruct) handleping(b interfaces.BufferInterface) {
 	b.SetDest(datatypes.PD_Remote)
 	ps.SendToParent(b)
 
-	c := b.PopCopy().GetCount()
-	loggy.Debugf("%s PING(%d) -> PONG", ps.Id(), c)
+	// c := b.PopCopy().GetCount()
+	// loggy.Debugf("%s PING(%d) -> PONG", ps.Id(), c)
 }
 
 func (ps *PingStruct) handlepong(b interfaces.BufferInterface) {
 	ps.Checkmethodfornil()
 	ps.Checkbufferfornil(b)
 	defer bufpool.Pool.Return(b)
-	pong := b.PopCopy().(*data.DataPongStruct)
-	c := pong.GetCount()
-	if pt := ps.pings.Delete(c); pt != nil {
-		ps.pingtimer.Stop()
-		//
-		// Update stats @HERE
-		//
-	} else {
-		loggy.Errorf("%s Ping[%c] already tracked", ps.Id(), c)
+	pc, _ := b.PopCopy()
+	if pong, ok := pc.(*data.DataPongStruct); ok {
+		c := pong.GetCount()
+		if pt := ps.pings.Delete(c); pt != nil {
+			ps.pingtimer.Stop()
+			//
+			// Update stats @HERE
+			//
+		} else {
+			loggy.Errorf("%s Ping[%c] already tracked", ps.Id(), c)
+		}
+		return
 	}
-	loggy.Debug("%s -> PONG(%d)", ps.Id(), c)
+	loggy.Errorf("ERROR bad data type for Pong: %t", pc)
 }
 
 // Timeout Function, which puts the count on to the timeoutchan
@@ -113,9 +126,9 @@ func (ps *PingStruct) timeout(c uint64) {
 		buf.Push(data.NewStatus(datatypes.PD_Local, datatypes.PS_Loss))
 		buf.GetDest() // Error @HERE
 		ps.SendToParent(buf)
-		loggy.Debug("%s PING(%d) Timeout ", ps.Id(), c)
+		// loggy.Debug("%s PING(%d) Timeout ", ps.Id(), c)
 	} else {
-		loggy.Debugf("ping count:%d does not exists", c)
+		loggy.Warnf("ping count:%d does not exists", c)
 	}
 }
 
@@ -135,5 +148,5 @@ func (ps *PingStruct) pingTimer() {
 	buf.GetDest() // Error @HERE
 	ps.SendToParent(buf)
 	ps.pingtimer.Reset(ps.pingfreq)
-	loggy.Debugf("%s PING(%d) -> ", ps.Id(), c)
+	// loggy.Debugf("%s PING(%d) -> ", ps.Id(), c)
 }
