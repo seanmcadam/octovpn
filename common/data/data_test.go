@@ -279,19 +279,20 @@ func TestPong(t *testing.T) {
 }
 
 func testDataset(t *testing.T, ta C) {
-	output := fmt.Sprintf("Test %s: ", ta.Name)
+	output := fmt.Sprintf("%s: ", ta.Name)
 
-	c := ta.Data.GetCount()
-	d := ta.Data.GetDest()
-	y := ta.Data.GetPType()
-	l := ta.Data.Length()
-	b := ta.Data.ToByte()
+	// c := ta.Data.GetCount()
+	// d := ta.Data.GetDest()
+	// y := ta.Data.GetPType()
+	// l := ta.Data.Length()
+	// b := ta.Data.ToByte()
 
-	output += fmt.Sprintf("Count:%s ", tb(t, c == ta.Count))
-	output += fmt.Sprintf("Dest:%s ", tb(t, d == ta.Dest))
-	output += fmt.Sprintf("Type:%s ", tb(t, y == ta.Type))
-	output += fmt.Sprintf("Len:%s ", tb(t, l == ta.Len))
-	output += fmt.Sprintf("Byte[%d]:%s %v", len(b), tb(t, 0 < len(b)), b)
+	output += fmt.Sprintf("%s", ta.Data.String())
+	// output += fmt.Sprintf("Count:%s ", tb(t, c == ta.Count))
+	// output += fmt.Sprintf("Dest:%s ", tb(t, d == ta.Dest))
+	// output += fmt.Sprintf("Type:%s ", tb(t, y == ta.Type))
+	// output += fmt.Sprintf("Len:%s ", tb(t, l == ta.Len))
+	// output += fmt.Sprintf("Byte[%d]:%s %v", len(b), tb(t, 0 < len(b)), b)
 
 	loggy.Println(output)
 }

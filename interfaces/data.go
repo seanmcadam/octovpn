@@ -10,4 +10,5 @@ type DataInterface interface {
 	GetPType() datatypes.PType
 	ToByte() []byte
 	Length() uint16
+	String() string
 }

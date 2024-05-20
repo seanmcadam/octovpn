@@ -31,7 +31,7 @@ func TestConnection(t *testing.T) {
 	l1.AddChild(ping1)
 	l2.AddChild(ping2)
 
-	w.Add(20)
+	w.Add(1000)
 	go func() {
 		for {
 			b := <-l2.ParentChan()
@@ -39,7 +39,10 @@ func TestConnection(t *testing.T) {
 				return
 			}
 			defer bufpool.Pool.Return(b)
-			di := b.Pop()
+			di, err := b.Pop()
+			if err != nil {
+				t.Errorf("L2 Pop() Err: %s",err)
+			}
 			loggy.Debugf("Parent Chan2: DI%s:%s ", di.GetDest(), di.GetPType())
 			w.Done()
 		}
@@ -52,7 +55,10 @@ func TestConnection(t *testing.T) {
 				return
 			}
 			defer bufpool.Pool.Return(b)
-			di := b.Pop()
+			di, err := b.Pop()
+			if err != nil {
+				t.Errorf("L1 Pop() Err: %s",err)
+			}
 			loggy.Debugf("Parent Chan1: DI%s:%s ", di.GetDest(), di.GetPType())
 			w.Done()
 		}

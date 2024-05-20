@@ -1,6 +1,8 @@
 package data
 
 import (
+	"fmt"
+
 	"github.com/seanmcadam/loggy"
 	"github.com/seanmcadam/octovpn/common/dataconv"
 	"github.com/seanmcadam/octovpn/common/datatypes"
@@ -130,6 +132,10 @@ func (r DataRecvStruct) ToByte() []byte {
 	b = append(b, byte(r.Pdest))
 
 	return b
+}
+
+func (c *DataRecvStruct) String() string {
+	return fmt.Sprintf("Data Recv Dest:%s Ptype:%s Count:%d", c.GetDest(), c.GetPType(), c.GetCount())
 }
 
 func (p *DataRecvStruct) checkmethodfornil() {

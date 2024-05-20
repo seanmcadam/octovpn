@@ -1,6 +1,8 @@
 package data
 
 import (
+	"fmt"
+
 	"github.com/seanmcadam/loggy"
 	"github.com/seanmcadam/octovpn/common/dataconv"
 	"github.com/seanmcadam/octovpn/common/datatypes"
@@ -97,6 +99,10 @@ func (c DataRawStruct) ToByte() []byte {
 	b = append(b, byte(c.Pdest))
 
 	return b
+}
+
+func (c *DataRawStruct) String() string {
+	return fmt.Sprintf("Data Pong Dest:%s Ptype:%s", c.GetDest(), c.GetPType())
 }
 
 func (c *DataRawStruct) checkmethodfornil() {

@@ -2,7 +2,6 @@ package data
 
 import (
 	"bytes"
-	"fmt"
 
 	"github.com/seanmcadam/loggy"
 	"github.com/seanmcadam/octovpn/common/datatypes"
@@ -216,28 +215,28 @@ func (d *Data) String() string {
 	switch pname {
 	case datatypes.PN_Count:
 		data := d.CountPopCopy()
-		return fmt.Sprintf("Dest:%s Name:%s Count:%d", data.GetDest(), data.GetPType(), data.GetCount())
+		return data.String()
 	case datatypes.PN_Recv:
 		data := d.RecvPopCopy()
-		return fmt.Sprintf("Dest:%s Name:%s Count:%d", data.GetDest(), data.GetPType(), data.GetCount())
+		return data.String()
 	case datatypes.PN_Ping:
 		data := d.PingPopCopy()
-		return fmt.Sprintf("Dest:%s Name:%s Count:%d Time:%s", data.GetDest(), data.GetPType(), data.GetCount(), data.GetTime())
+		return data.String()
 	case datatypes.PN_Pong:
 		data := d.PongPopCopy()
-		return fmt.Sprintf("Dest:%s Name:%s Count:%d Time:%s", data.GetDest(), data.GetPType(), data.GetCount(), data.GetTime())
+		return data.String()
 	case datatypes.PN_Status:
 		data := d.StatusPopCopy()
-		return fmt.Sprintf("Dest:%s Name:%s", data.GetDest(), data.GetPType())
+		return data.String()
 	case datatypes.PN_Register:
 		data := d.RegisterPopCopy()
-		return fmt.Sprintf("Dest:%s Name:%s RDest:%s RName:%s", data.GetDest(), data.GetPType(), data.GetRDest(), data.GetRName())
+		return data.String()
 	case datatypes.PN_Raw:
 		data := d.RawPopCopy()
-		return fmt.Sprintf("Dest:%s Name:%s", data.GetDest(), data.GetPType())
+		return data.String()
 	case datatypes.PN_Empty:
 		data := d.EmptyPopCopy()
-		return fmt.Sprintf("Dest:%s Name:%s", data.GetDest(), data.GetPType())
+		return data.String()
 	default:
 		loggy.FatalfStack("Unknown PType:%x", pname)
 	}

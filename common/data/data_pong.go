@@ -1,6 +1,7 @@
 package data
 
 import (
+	"fmt"
 	"time"
 
 	"github.com/seanmcadam/loggy"
@@ -105,7 +106,6 @@ func (d *Data) PongPopCopy() (dp *DataPongStruct) {
 	return dp
 }
 
-
 func NewPongFromPing(ping *DataPingStruct) interfaces.DataInterface {
 
 	count := ping.GetCount()
@@ -171,6 +171,10 @@ func (c DataPongStruct) ToByte() []byte {
 	b = append(b, byte(c.Pdest))
 
 	return b
+}
+
+func (c *DataPongStruct) String() string {
+	return fmt.Sprintf("Data Pong Dest:%s Ptype:%s Count:%d Time:%s", c.GetDest(), c.GetPType(), c.GetCount(), c.GetTime())
 }
 
 func (p *DataPongStruct) checkmethodfornil() {

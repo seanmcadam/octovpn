@@ -1,6 +1,7 @@
 package data
 
 import (
+	"fmt"
 	"time"
 
 	"github.com/seanmcadam/loggy"
@@ -103,7 +104,6 @@ func (d *Data) PingPopCopy() (dp *DataPingStruct) {
 	return dp
 }
 
-
 func (p *DataPingStruct) GetDest() datatypes.PDest {
 	p.checkmethodfornil()
 	return p.Pdest
@@ -144,6 +144,10 @@ func (c *DataPingStruct) ToByte() []byte {
 	b = append(b, byte(c.Pdest))
 
 	return b
+}
+
+func (c *DataPingStruct) String() string {
+	return fmt.Sprintf("Data Ping Dest:%s Ptype:%s Count:%d Time:%s", c.GetDest(), c.GetPType(), c.GetCount(), c.GetTime())
 }
 
 func (p *DataPingStruct) checkmethodfornil() {

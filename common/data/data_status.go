@@ -1,6 +1,8 @@
 package data
 
 import (
+	"fmt"
+
 	"github.com/seanmcadam/loggy"
 	"github.com/seanmcadam/octovpn/common/datatypes"
 	"github.com/seanmcadam/octovpn/interfaces"
@@ -45,7 +47,6 @@ func (d *Data) StatusPopCopy() (dss *DataStatusStruct) {
 	return dss
 }
 
-
 func (p DataStatusStruct) GetCount() uint64 {
 	return 0
 }
@@ -69,6 +70,10 @@ func (c DataStatusStruct) ToByte() []byte {
 	b = append(b, byte(c.Ptype))
 	b = append(b, byte(c.Pdest))
 	return b
+}
+
+func (c *DataStatusStruct) String() string {
+	return fmt.Sprintf("Data Status Dest:%s Ptype:%s ", c.GetDest(), c.GetPType())
 }
 
 func (p *DataStatusStruct) checkmethodfornil() {

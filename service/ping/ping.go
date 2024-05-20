@@ -86,7 +86,10 @@ func (ps *PingStruct) defaulthandle(l interfaces.LayerInterface, b interfaces.Bu
 	}
 }
 
+// --
 // Send Pong back
+// Recycle the buffer
+// --
 func (ps *PingStruct) handleping(b interfaces.BufferInterface) {
 	ps.Checkmethodfornil()
 	ps.Checkbufferfornil(b)
@@ -118,6 +121,7 @@ func (ps *PingStruct) handlepong(b interfaces.BufferInterface) {
 	loggy.Errorf("ERROR bad data type for Pong: %t", pc)
 }
 
+// --
 // Timeout Function, which puts the count on to the timeoutchan
 func (ps *PingStruct) timeout(c uint64) {
 	ps.Checkmethodfornil()

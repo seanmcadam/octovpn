@@ -1,6 +1,8 @@
 package data
 
 import (
+	"fmt"
+
 	"github.com/seanmcadam/loggy"
 	"github.com/seanmcadam/octovpn/common/datatypes"
 	"github.com/seanmcadam/octovpn/interfaces"
@@ -52,7 +54,6 @@ func (d *Data) EmptyPopCopy() (dse *DataEmptyStruct) {
 	return dse
 }
 
-
 func (c DataEmptyStruct) GetDest() datatypes.PDest {
 	c.checkmethodfornil()
 	return c.Pdest
@@ -81,6 +82,10 @@ func (c DataEmptyStruct) ToByte() []byte {
 	b = append(b, byte(c.Pdest))
 
 	return b
+}
+
+func (c *DataEmptyStruct) String() string {
+	return fmt.Sprintf("Data Empty Dest:%s Ptype:%s ", c.GetDest(), c.GetPType())
 }
 
 func (c *DataEmptyStruct) checkmethodfornil() {

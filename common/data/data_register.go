@@ -1,6 +1,8 @@
 package data
 
 import (
+	"fmt"
+
 	"github.com/seanmcadam/loggy"
 	"github.com/seanmcadam/octovpn/common/dataconv"
 	"github.com/seanmcadam/octovpn/common/datatypes"
@@ -96,6 +98,10 @@ func (c DataRegisterStruct) ToByte() []byte {
 	b = append(b, byte(c.Pdest))
 
 	return b
+}
+
+func (c *DataRegisterStruct) String() string {
+	return fmt.Sprintf("Data Register Dest:%s Ptype:%s ", c.GetDest(), c.GetPType())
 }
 
 func (c *DataRegisterStruct) checkmethodfornil() {

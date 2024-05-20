@@ -32,7 +32,10 @@ func TestNew(t *testing.T) {
 				return
 			}
 			defer bufpool.Pool.Return(b)
-			di := b.Pop()
+			di, err := b.Pop()
+			if err != nil {
+				t.Errorf("Pop() Err: %s",err)
+			}
 			loggy.Debugf("Parent Chan: DI %s:%s ", di.GetDest(), di.GetPType())
 			w.Done()
 		}
