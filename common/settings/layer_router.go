@@ -1,9 +1,7 @@
 package settings
 
 import (
-	"fmt"
-
-	"github.com/seanmcadam/loggy"
+	"github.com/seanmcadam/octovpn/common/vpnerrors"
 )
 
 type ConfigRouterStruct struct {
@@ -26,35 +24,27 @@ func NewConfigRouter(name ConfigNameType, sites []ConfigSiteStruct, transports [
 }
 
 func (c *ConfigRouterStruct) Validate() (err error) {
-	if c == nil {
-		loggy.FatalStack("nil method ptr")
+	if err = vpnerrors.CheckForNil(c); err != nil {
+		return vpnerrors.NewErrConfigRouter("Nil Ptr")
 	}
 
 	if err = c.Name.validate(); err != nil {
-		return fmt.Errorf("ConfigRouterValidate: %s", err)
+		return vpnerrors.NewErrConfigRouter("Name")
 	}
 
 	if len(c.Sites) == 0 {
-		return loggy.Err("ConfigRouterValidate: No Sites defined")
+		return vpnerrors.NewErrConfigRouter("Not Sites Defined")
 	}
 
-	for i, site := range c.Sites {
-		if err = site.Name.validate(); err != nil {
-			return fmt.Errorf("ConfigRouterValidate: Site[%d] %s", i, err)
-		}
+	for _, site := range c.Sites {
 		if err = site.validate(); err != nil {
-			loggy.Errorf("[%d]%s: %s", i, site.Name, err)
-			return err
+			return vpnerrors.NewErrConfigRouter("Name:%s\n%s", c.Name, err)
 		}
 	}
 	if len(c.Transports) > 0 {
-		for i, transport := range c.Transports {
-			if err = transport.Name.validate(); err != nil {
-				return fmt.Errorf("ConfigRouterValidate: Transport[%d] %s", i, err)
-			}
+		for _, transport := range c.Transports {
 			if err = transport.validate(); err != nil {
-				loggy.Errorf("[%d]%s: %s", i, transport.Name, err)
-				return err
+				return vpnerrors.NewErrConfigRouter("Name:%s\n%s", c.Name, err)
 			}
 		}
 	}

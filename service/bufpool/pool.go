@@ -6,6 +6,7 @@ import (
 	"github.com/seanmcadam/octovpn/common/buffer"
 	"github.com/seanmcadam/octovpn/common/counter"
 	"github.com/seanmcadam/octovpn/common/lockmgr"
+	"github.com/seanmcadam/octovpn/common/vpnerrors"
 	"github.com/seanmcadam/octovpn/interfaces"
 )
 
@@ -29,10 +30,12 @@ func init() {
 }
 
 func (p *pool) SetMax(max int) {
+	vpnerrors.CheckForNilFatal(p)
 	MaxBuffers = max + 10
 }
 
 func (p *pool) Get() interfaces.BufferInterface {
+	vpnerrors.CheckForNilFatal(p)
 	if p.count > MaxBuffers {
 		loggy.FatalfStack("Exceeded maximum number of buffers:%d", p.count)
 	}
@@ -40,17 +43,21 @@ func (p *pool) Get() interfaces.BufferInterface {
 }
 
 func (p *pool) Return(b interfaces.BufferInterface) {
+	vpnerrors.CheckForNilFatal(p)
 	b.Truncate()
 	p.put(&b)
 }
 
 func (p *pool) Clone(b interfaces.BufferInterface) (clone interfaces.BufferInterface) {
+	vpnerrors.CheckForNilFatal(p)
+	vpnerrors.CheckForNilFatal(b)
 	clone = <-p.getch
 	clone.WriteRaw(b.RawBytesBuffer())
 	return clone
 }
 
 func (p *pool) get() (b *interfaces.BufferInterface) {
+	vpnerrors.CheckForNilFatal(p)
 	b = p.buffers.Pop()
 	if b == nil {
 		c := interfaces.BufferInterface(buffer.New())
@@ -62,11 +69,14 @@ func (p *pool) get() (b *interfaces.BufferInterface) {
 }
 
 func (p *pool) put(b *interfaces.BufferInterface) {
+	vpnerrors.CheckForNilFatal(p)
+	vpnerrors.CheckForNilFatal(b)
 	(*b).SetInactive()
 	p.buffers.Push(b)
 }
 
 func (p *pool) goPool() {
+	vpnerrors.CheckForNilFatal(p)
 	for {
 		p.getch <- *p.get()
 	}

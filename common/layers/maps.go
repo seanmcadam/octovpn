@@ -7,7 +7,7 @@ import (
 	"github.com/seanmcadam/octovpn/interfaces"
 )
 
-type MatrixFunction func(interfaces.LayerInterface, interfaces.BufferInterface)
+type MatrixFunction func(interfaces.LayerInterface, interfaces.BufferInterface) error
 
 type Children struct {
 	*lockmgr.MapLockUint[uint64, interfaces.LayerInterface]

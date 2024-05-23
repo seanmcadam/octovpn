@@ -7,7 +7,7 @@
             "connmgr": [
                 {
                     "name": "Conmgr1",
-                    "connections": [
+                    "connection": [
                         {
                             "name": "Site1Client1",
                             "proto": "tcp",

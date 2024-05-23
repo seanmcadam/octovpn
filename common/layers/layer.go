@@ -13,6 +13,7 @@ import (
 	"github.com/seanmcadam/octovpn/common/counter"
 	"github.com/seanmcadam/octovpn/common/data"
 	"github.com/seanmcadam/octovpn/common/datatypes"
+	"github.com/seanmcadam/octovpn/common/vpnerrors"
 	"github.com/seanmcadam/octovpn/interfaces"
 	"github.com/seanmcadam/octovpn/service/bufpool"
 )
@@ -39,12 +40,13 @@ func init() {
 	serial.Next() // Get 0, so we start at 1
 }
 
-func (l *LayerStruct) LayerInit(cx *ctx.Ctx, local datatypes.PDest, name string, debug ...bool) {
+func (l *LayerStruct) LayerInit(cx *ctx.Ctx, local datatypes.PDest, name string, debug ...bool) (err error) {
+	vpnerrors.CheckForNilFatal(l)
+
 	if len(debug) > 0 {
 		l.debug = true
 	}
 
-	l.Checkmethodfornil()
 	l.Cx = cx
 	l.S = LayerSerial(serial.Next().Uint())
 	l.C = counter.New64(cx)
@@ -75,9 +77,13 @@ func (l *LayerStruct) LayerInit(cx *ctx.Ctx, local datatypes.PDest, name string,
 
 	go l.GoRunLayer()
 	go l.goClose()
+	return nil
 }
 
-func (l *LayerStruct) drop(li interfaces.LayerInterface, b interfaces.BufferInterface) {
+func (l *LayerStruct) drop(li interfaces.LayerInterface, b interfaces.BufferInterface) (err error) {
+	if err = vpnerrors.CheckForNil(l); err == nil {
+		return err
+	}
 	var s uint64 = 0
 	if li != nil {
 		s = l.Serial()
@@ -85,9 +91,13 @@ func (l *LayerStruct) drop(li interfaces.LayerInterface, b interfaces.BufferInte
 
 	loggy.Errorf("%s Drop Buffer:%d, Buffer:%s", l.Id(), s, b)
 	bufpool.Pool.Return(b)
+	return nil
 }
 
-func (l *LayerStruct) noDefault(li interfaces.LayerInterface, b interfaces.BufferInterface) {
+func (l *LayerStruct) noDefault(li interfaces.LayerInterface, b interfaces.BufferInterface) (err error ){
+	if err = vpnerrors.CheckForNil(l); err == nil {
+		return err
+	}
 	var s uint64 = 0
 	if li != nil {
 		s = li.Serial()
@@ -95,56 +105,83 @@ func (l *LayerStruct) noDefault(li interfaces.LayerInterface, b interfaces.Buffe
 
 	loggy.Errorf("%s No DefFunc:%d, DEst:%s, Name:%s Buffer:%s", l.Id(), s, b.GetDest(), b.GetName(), b)
 	bufpool.Pool.Return(b)
+	return nil
 }
 
-func (l *LayerStruct) deliverLocal(li interfaces.LayerInterface, b interfaces.BufferInterface) {
+func (l *LayerStruct) deliverLocal(li interfaces.LayerInterface, b interfaces.BufferInterface) (err error) {
+	if err = vpnerrors.CheckForNil(l); err == nil {
+		return err
+	}
 	if b.GetDest() == datatypes.PD_Local {
-		loggy.FatalStack("Local to local...")
+		return vpnerrors.NewErrLayerBadArgs("deliverlocal")
 	}
 	loggy.Debugf("%s Deliver Local %s %s", l.Id(), b.GetDest(), b.GetName())
-	b.SetDest(datatypes.PD_Local)
-	l.Send(b)
+	if err := b.SetDest(datatypes.PD_Local); err != nil {
+		return err
+	}
+	return l.Send(b)
 }
 
 // --
 // Grab the Remote request, rebrand it a the current layer
 // --
-func (l *LayerStruct) sendRemote(li interfaces.LayerInterface, b interfaces.BufferInterface) {
-	// loggy.Debugf("%s Deliver Remote %s %s", l.Id(), b.GetDest(), b.GetName())
-	b.SetDest(l.local)
-	l.inMatrix.matrixSendRemoteGateway(b)
+func (l *LayerStruct) sendRemote(li interfaces.LayerInterface, b interfaces.BufferInterface) (err error) {
+	if err = vpnerrors.CheckForNil(l); err == nil {
+		return err
+	}
+	if l == nil {
+		return vpnerrors.NewErrNilMethod("Layer Nil Method")
+	}
+	if err := b.SetDest(l.local); err != nil {
+		return err
+	}
+	return l.inMatrix.matrixSendRemoteGateway(b)
 }
 
 func (l *LayerStruct) ParentChan() chan interfaces.BufferInterface {
+	vpnerrors.CheckForNilFatal(l)
 	return l.parentOutChan
 }
 
 func (l *LayerStruct) Id() string {
+	vpnerrors.CheckForNilFatal(l)
 	return fmt.Sprintf("[%d]%s", l.S, l.name)
 }
 
-func (l *LayerStruct) AddService(service interfaces.LayerInterface) {
+func (l *LayerStruct) AddService(service interfaces.LayerInterface) (err error) {
+	if err = vpnerrors.CheckForNil(l); err == nil {
+		return err
+	}
+	if l == nil {
+		return vpnerrors.NewErrNilMethod("Layer Nil Method")
+	}
 	if service == nil {
-		loggy.FatalStack("")
+		return vpnerrors.NewErrLayerBadArgs("AddService")
 	}
 	if l.children == nil {
-		loggy.FatalStack("Children not inialized, forget to run LayerInit()?")
+		return vpnerrors.NewErrLayerNotReady("AddService")
 	}
-	l.AddChild(service)
+	return l.AddChild(service)
 }
 
-func (l *LayerStruct) AddChild(child interfaces.LayerInterface) {
+func (l *LayerStruct) AddChild(child interfaces.LayerInterface) (err error) {
+	if err = vpnerrors.CheckForNil(l); err == nil {
+		return err
+	}
 	if child == nil {
-		loggy.FatalStack("")
+		return vpnerrors.NewErrLayerBadArgs("AddChild()")
 	}
 	if l.children == nil {
-		loggy.FatalStack("Children not inialized, forget to run LayerInit()?")
+		return vpnerrors.NewErrLayerNotReady("")
 	}
 	l.children.Add(child.Serial(), child)
 	go l.goHandleChild(child.Serial())
+	return nil
 }
 
 func (l *LayerStruct) goHandleChild(s uint64) {
+	vpnerrors.CheckForNilFatal(l)
+
 	if s == 0 {
 		loggy.FatalStack("")
 	}
@@ -169,13 +206,23 @@ func (l *LayerStruct) goHandleChild(s uint64) {
 }
 
 func (l *LayerStruct) unregister(serial uint64) {
-	l.RemoveRouter(serial)
+	vpnerrors.CheckForNilFatal(l)
+	if err := l.RemoveRouter(serial); err != nil {
+		loggy.Errorf("unregister Err:%s", err)
+	}
 	l.children.Delete(serial)
 }
 
-func (l *LayerStruct) register(_ interfaces.LayerInterface, b interfaces.BufferInterface) {
-	l.Checkmethodfornil()
-	l.Checkbufferfornil(b)
+func (l *LayerStruct) register(_ interfaces.LayerInterface, b interfaces.BufferInterface) (err error) {
+	if err = vpnerrors.CheckForNil(l); err == nil {
+		return err
+	}
+	if err = vpnerrors.CheckForNil(b); err == nil {
+		return err
+	}
+	if err = b.ValidateErr(); err != nil {
+		return err
+	}
 
 	defer bufpool.Pool.Return(b)
 
@@ -198,32 +245,40 @@ func (l *LayerStruct) register(_ interfaces.LayerInterface, b interfaces.BufferI
 			l.AddDestNameRouter(rdest, rname, layer)
 		}
 	}
+	return nil
 }
 
 // -
 // Layer Counter
 // -
 func (l *LayerStruct) NextCount() uint64 {
-	l.Checkmethodfornil()
+	vpnerrors.CheckForNilFatal(l)
 	return l.C.Next().Uint()
 }
 
 func (l *LayerStruct) Serial() uint64 {
-	l.Checkmethodfornil()
+	vpnerrors.CheckForNilFatal(l)
 	return uint64(l.S)
 }
 
 func (l *LayerStruct) Discard(b interfaces.BufferInterface) {
+	vpnerrors.CheckForNilFatal(l)
+
+	if err := vpnerrors.CheckForNil(b); err == nil {
+		loggy.Errorf("%s", err)
+	}
+
 	loggy.Debugf("DISCARD:%s", b)
+	bufpool.Pool.Return(b)
 }
 
 func (l *LayerStruct) Close() {
-	l.Checkmethodfornil()
+	vpnerrors.CheckForNilFatal(l)
 	l.Cx.Cancel()
 }
 
 func (l *LayerStruct) GoRunLayer() {
-	l.Checkmethodfornil()
+	vpnerrors.CheckForNilFatal(l)
 	defer l.Cx.Cancel()
 
 	loggy.Debugf("%s Layer Started", l.Id())
@@ -244,10 +299,13 @@ func (l *LayerStruct) GoRunLayer() {
 }
 
 func (l *LayerStruct) DoneChan() <-chan struct{} {
+	vpnerrors.CheckForNilFatal(l)
 	return l.Cx.DoneChan()
 }
 
 func (l *LayerStruct) goClose() {
+	vpnerrors.CheckForNilFatal(l)
+
 	<-l.Cx.DoneChan()
 	if l.debug {
 		loggy.Debugf("Layer Closing")
@@ -257,74 +315,73 @@ func (l *LayerStruct) goClose() {
 }
 
 func (l *LayerStruct) layerErrorString(s string, e error) string {
+	if err := vpnerrors.CheckForNil(l); err == nil {
+		return fmt.Sprintf("%s", err)
+	}
 	return fmt.Sprintf("[%s:%s:%d] %s Err:%s", l.local.String(), l.name, l.S, s, e)
 }
-func (l *LayerStruct) RemoveRouter(s uint64) {
-	l.Checkmethodfornil()
-	l.inMatrix.matrixRemoveRouter(s)
-}
-func (l *LayerStruct) AddDestNameRouter(d datatypes.PDest, n datatypes.PName, li interfaces.LayerInterface) {
-	l.Checkmethodfornil()
-	l.Checklayerfornil(l)
-	l.inMatrix.matrixAddDestNameRouter(d, n, li)
-	loggy.Debugf("%s Handle Buffer %s, %s", l.Id(), d, n)
-}
-func (l *LayerStruct) AddDestRouter(d datatypes.PDest, li interfaces.LayerInterface) {
-	l.Checkmethodfornil()
-	l.Checklayerfornil(l)
-	l.inMatrix.matrixAddDestRouter(d, li)
-}
-func (l *LayerStruct) AddDestNameFunc(d datatypes.PDest, n datatypes.PName, f MatrixFunction) {
-	l.Checkmethodfornil()
-	l.Checkfuncfornil(f)
-	l.inMatrix.matrixAddDestNameFunc(d, n, f)
-}
-func (l *LayerStruct) AddDestFunc(d datatypes.PDest, f MatrixFunction) {
-	l.Checkmethodfornil()
-	l.Checkfuncfornil(f)
-	l.inMatrix.matrixAddDestFunc(d, f)
-}
-func (l *LayerStruct) AddDefault(f MatrixFunction) {
-	l.Checkmethodfornil()
-	l.Checkfuncfornil(f)
-	l.inMatrix.matrixAddDefault(f)
-}
-func (l *LayerStruct) SendGateway(b interfaces.BufferInterface) {
-	l.Checkmethodfornil()
-	l.Checkbufferfornil(b)
 
-	d := b.GetDest()
-	n := b.GetName()
-	loggy.Debugf("%s Send GateWay Buffer %s, %s", l.Id(), d, n)
-
-	l.inMatrix.matrixSendRemoteGateway(b)
+func (l *LayerStruct) RemoveRouter(s uint64) (err error) {
+	if err = vpnerrors.CheckForNil(l); err == nil {
+		return err
+	}
+	return l.inMatrix.matrixRemoveRouter(s)
 }
-func (l *LayerStruct) HandleBuffer(li interfaces.LayerInterface, b interfaces.BufferInterface) {
-	l.Checkmethodfornil()
-	l.Checkbufferfornil(b)
+
+func (l *LayerStruct) AddDestNameRouter(d datatypes.PDest, n datatypes.PName, li interfaces.LayerInterface) (err error) {
+	if err = vpnerrors.CheckForNil(l); err == nil {
+		return err
+	}
+	// loggy.Debugf("%s Handle Buffer %s, %s", l.Id(), d, n)
+	return l.inMatrix.matrixAddDestNameRouter(d, n, li)
+}
+
+func (l *LayerStruct) AddDestRouter(d datatypes.PDest, li interfaces.LayerInterface) (err error) {
+	if err = vpnerrors.CheckForNil(l); err == nil {
+		return err
+	}
+	return l.inMatrix.matrixAddDestRouter(d, li)
+}
+
+func (l *LayerStruct) AddDestNameFunc(d datatypes.PDest, n datatypes.PName, f MatrixFunction) (err error) {
+	if err = vpnerrors.CheckForNil(l); err == nil {
+		return err
+	}
+	return l.inMatrix.matrixAddDestNameFunc(d, n, f)
+}
+
+func (l *LayerStruct) AddDestFunc(d datatypes.PDest, f MatrixFunction) (err error) {
+	if err = vpnerrors.CheckForNil(l); err == nil {
+		return err
+	}
+	return l.inMatrix.matrixAddDestFunc(d, f)
+}
+
+func (l *LayerStruct) AddDefault(f MatrixFunction) (err error) {
+	if err = vpnerrors.CheckForNil(l); err == nil {
+		return err
+	}
+	return l.inMatrix.matrixAddDefault(f)
+}
+
+func (l *LayerStruct) SendGateway(b interfaces.BufferInterface) (err error) {
+	if err = vpnerrors.CheckForNil(l); err == nil {
+		return err
+	}
+
+	//d := b.GetDest()
+	//n := b.GetName()
+	//loggy.Debugf("%s Send GateWay Buffer %s, %s", l.Id(), d, n)
+
+	return l.inMatrix.matrixSendRemoteGateway(b)
+}
+
+func (l *LayerStruct) HandleBuffer(li interfaces.LayerInterface, b interfaces.BufferInterface) (err error) {
+	if err = vpnerrors.CheckForNil(l); err == nil {
+		return err
+	}
 
 	// loggy.Debugf("%s Handle Buffer %s, %s", l.Id(), b.GetDest(), b.GetName())
 
-	l.inMatrix.matrixHandleBuffer(li, b)
-}
-
-func (l *LayerStruct) Checklayerfornil(li interfaces.LayerInterface) {
-	if li == nil {
-		loggy.FatalStack("nil layer")
-	}
-}
-func (l *LayerStruct) Checkbufferfornil(b interfaces.BufferInterface) {
-	if b == nil {
-		loggy.FatalStack("nil buffer")
-	}
-}
-func (l *LayerStruct) Checkfuncfornil(f any) {
-	if l == nil {
-		loggy.FatalStack("nil function")
-	}
-}
-func (l *LayerStruct) Checkmethodfornil() {
-	if l == nil {
-		loggy.FatalStack("nil method")
-	}
+	return l.inMatrix.matrixHandleBuffer(li, b)
 }

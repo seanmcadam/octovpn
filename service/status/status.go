@@ -3,11 +3,12 @@ package status
 import (
 	"github.com/seanmcadam/ctx"
 	"github.com/seanmcadam/loggy"
-	"github.com/seanmcadam/octovpn/service/bufpool"
 	"github.com/seanmcadam/octovpn/common/data"
 	"github.com/seanmcadam/octovpn/common/datatypes"
 	"github.com/seanmcadam/octovpn/common/layers"
+	"github.com/seanmcadam/octovpn/common/vpnerrors"
 	"github.com/seanmcadam/octovpn/interfaces"
+	"github.com/seanmcadam/octovpn/service/bufpool"
 )
 
 type StatusStruct struct {
@@ -16,6 +17,7 @@ type StatusStruct struct {
 }
 
 func New(cx *ctx.Ctx) (status interfaces.LayerInterface) {
+	vpnerrors.CheckForNilFatal(cx)
 	if cx == nil {
 		loggy.FatalStack("nil CTX")
 	}
@@ -33,15 +35,23 @@ func New(cx *ctx.Ctx) (status interfaces.LayerInterface) {
 
 }
 
-func (ss *StatusStruct) defaulthandler(l interfaces.LayerInterface, b interfaces.BufferInterface) {
-	ss.Checkmethodfornil()
-	ss.Checkbufferfornil(b)
+func (ss *StatusStruct) defaulthandler(l interfaces.LayerInterface, b interfaces.BufferInterface) (err error) {
+	if err = vpnerrors.CheckForNil(ss); err != nil {
+		return err
+	}
+	if err = vpnerrors.CheckForNil(b); err != nil {
+		return err
+	}
+	if err = vpnerrors.CheckForNil(l); err != nil {
+		return err
+	}
 	loggy.FatalStack("")
+	return nil
 }
 
-func (ss *StatusStruct) handlestatus(l interfaces.LayerInterface, b interfaces.BufferInterface) {
-	ss.Checkmethodfornil()
-	ss.Checkbufferfornil(b)
+func (ss *StatusStruct) handlestatus(l interfaces.LayerInterface, b interfaces.BufferInterface) (err error) {
+	vpnerrors.CheckForNilFatal(ss)
+	vpnerrors.CheckForNilFatal(b)
 	defer bufpool.Pool.Return(b)
 	t := b.GetType()
 
@@ -53,19 +63,24 @@ func (ss *StatusStruct) handlestatus(l interfaces.LayerInterface, b interfaces.B
 	case datatypes.PT_StatusUp:
 		ss.up = true
 		b := bufpool.Pool.Get()
-		b.Push(data.NewStatus(datatypes.PD_Parent, datatypes.PS_Up))
+		if err = b.Push(data.NewStatus(datatypes.PD_Parent, datatypes.PS_Up)); err != nil {
+			return vpnerrors.NewErrStatusError("")
+		}
 		b.GetDest() // Error @HERE
 		ss.SendToParent(b)
 	case datatypes.PT_StatusDown:
 		ss.up = false
 		b := bufpool.Pool.Get()
-		b.Push(data.NewStatus(datatypes.PD_Parent, datatypes.PS_Down))
+		if err = b.Push(data.NewStatus(datatypes.PD_Parent, datatypes.PS_Down)); err != nil {
+			return vpnerrors.NewErrStatusError("")
+		}
 		b.GetDest() // Error @HERE
 		ss.SendToParent(b)
 	case datatypes.PT_StatusLoss:
-		loggy.Errorf("Status Loss not handled")
+		return vpnerrors.NewErrStatusError("")
 	case datatypes.PT_StatusLatency:
-		loggy.Errorf("Status Latency not handled")
+		return vpnerrors.NewErrStatusError("")
 	}
 
+	return nil
 }

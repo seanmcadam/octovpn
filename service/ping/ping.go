@@ -11,6 +11,7 @@ import (
 	"github.com/seanmcadam/octovpn/common/layers"
 	"github.com/seanmcadam/octovpn/common/lockmgr"
 	"github.com/seanmcadam/octovpn/common/settings"
+	"github.com/seanmcadam/octovpn/common/vpnerrors"
 	"github.com/seanmcadam/octovpn/interfaces"
 	"github.com/seanmcadam/octovpn/service/bufpool"
 )
@@ -33,9 +34,7 @@ type PingStruct struct {
 
 // func New(cx *ctx.Ctx, pingfreq time.Duration, pingtimeout time.Duration) (ping interfaces.LayerInterface) {
 func New(cx *ctx.Ctx, config *settings.ConfigPingStruct) (ping interfaces.LayerInterface) {
-	if cx == nil {
-		loggy.FatalStack("nil CTX")
-	}
+	vpnerrors.CheckForNilFatal(cx)
 
 	if config != nil {
 		if config.Inactive != nil && *config.Inactive {
@@ -60,11 +59,13 @@ func New(cx *ctx.Ctx, config *settings.ConfigPingStruct) (ping interfaces.LayerI
 }
 
 func (ps *PingStruct) register() {
+	vpnerrors.CheckForNilFatal(ps)
 	ps.RegisterWithParent(datatypes.PD_Local, datatypes.PN_Ping)
 	ps.RegisterWithParent(datatypes.PD_Local, datatypes.PN_Pong)
 }
 
 func (ps *PingStruct) Start() (err error) {
+	vpnerrors.CheckForNilFatal(ps)
 	loggy.Debugf("[%d]Ping Started", ps.S)
 	ps.register()
 
@@ -74,7 +75,13 @@ func (ps *PingStruct) Start() (err error) {
 	return nil
 }
 
-func (ps *PingStruct) defaulthandle(l interfaces.LayerInterface, b interfaces.BufferInterface) {
+func (ps *PingStruct) defaulthandle(l interfaces.LayerInterface, b interfaces.BufferInterface) (err error) {
+	if err = vpnerrors.CheckForNil(ps); err == nil {
+		return err
+	}
+	vpnerrors.CheckForNilFatal(l)
+	vpnerrors.CheckForNilFatal(b)
+
 	pname := b.GetName()
 	switch pname {
 	case datatypes.PN_Ping:
@@ -82,8 +89,9 @@ func (ps *PingStruct) defaulthandle(l interfaces.LayerInterface, b interfaces.Bu
 	case datatypes.PN_Pong:
 		ps.handlepong(b)
 	default:
-		loggy.FatalfStack("Default PNmae for Ping recieved:%s", pname)
+		return vpnerrors.NewErrPingBadArgs("GetName() returned %s", pname.String())
 	}
+	return nil
 }
 
 // --
@@ -91,8 +99,8 @@ func (ps *PingStruct) defaulthandle(l interfaces.LayerInterface, b interfaces.Bu
 // Recycle the buffer
 // --
 func (ps *PingStruct) handleping(b interfaces.BufferInterface) {
-	ps.Checkmethodfornil()
-	ps.Checkbufferfornil(b)
+	vpnerrors.CheckForNilFatal(ps)
+	vpnerrors.CheckForNilFatal(b)
 	b.SetName(datatypes.PN_Pong)
 	b.SetDest(datatypes.PD_Remote)
 	ps.SendToParent(b)
@@ -102,8 +110,8 @@ func (ps *PingStruct) handleping(b interfaces.BufferInterface) {
 }
 
 func (ps *PingStruct) handlepong(b interfaces.BufferInterface) {
-	ps.Checkmethodfornil()
-	ps.Checkbufferfornil(b)
+	vpnerrors.CheckForNilFatal(ps)
+	vpnerrors.CheckForNilFatal(b)
 	defer bufpool.Pool.Return(b)
 	pc, _ := b.PopCopy()
 	if pong, ok := pc.(*data.DataPongStruct); ok {
@@ -124,7 +132,7 @@ func (ps *PingStruct) handlepong(b interfaces.BufferInterface) {
 // --
 // Timeout Function, which puts the count on to the timeoutchan
 func (ps *PingStruct) timeout(c uint64) {
-	ps.Checkmethodfornil()
+	vpnerrors.CheckForNilFatal(ps)
 	if pt := ps.pings.Delete(c); pt != nil {
 		buf := bufpool.Pool.Get()
 		buf.Push(data.NewStatus(datatypes.PD_Local, datatypes.PS_Loss))
@@ -137,7 +145,7 @@ func (ps *PingStruct) timeout(c uint64) {
 }
 
 func (ps *PingStruct) newTimer(c uint64) *time.Timer {
-	ps.Checkmethodfornil()
+	vpnerrors.CheckForNilFatal(ps)
 	f := func() {
 		ps.timeout(c)
 	}
@@ -145,7 +153,7 @@ func (ps *PingStruct) newTimer(c uint64) *time.Timer {
 }
 
 func (ps *PingStruct) pingTimer() {
-	ps.Checkmethodfornil()
+	vpnerrors.CheckForNilFatal(ps)
 	c := ps.C.Next().Uint()
 	buf := bufpool.Pool.Get()
 	buf.Push(data.NewPing(datatypes.PD_Remote, c))

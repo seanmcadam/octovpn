@@ -3,6 +3,7 @@ package multirouter
 import (
 	"github.com/seanmcadam/loggy"
 	"github.com/seanmcadam/octovpn/common/lockmgr"
+	"github.com/seanmcadam/octovpn/common/vpnerrors"
 	"github.com/seanmcadam/octovpn/interfaces"
 	"github.com/seanmcadam/octovpn/service/bufpool"
 )
@@ -29,8 +30,7 @@ func NewMultiRouter(l interfaces.LayerInterface) (mr *MultiRouter) {
 }
 
 func (mr *MultiRouter) Len() (l uint64) {
-	mr.checkmethodfornil()
-	mr.checkmissingchild()
+	vpnerrors.CheckForNilFatal(mr)
 
 	if mr.child != nil {
 		return 1
@@ -42,8 +42,8 @@ func (mr *MultiRouter) Len() (l uint64) {
 }
 
 func (mr *MultiRouter) Add(l interfaces.LayerInterface) {
-	mr.checkmethodfornil()
-	mr.checklayerfornil(l)
+	vpnerrors.CheckForNilFatal(mr)
+	vpnerrors.CheckForNilFatal(l)
 
 	if mr.child == nil && mr.children == nil {
 		mr.child = l
@@ -65,7 +65,7 @@ func (mr *MultiRouter) Add(l interfaces.LayerInterface) {
 
 // Delete
 func (mr *MultiRouter) Delete(s uint64) bool {
-	mr.checkmethodfornil()
+	vpnerrors.CheckForNilFatal(mr)
 
 	// Single child, if match, remove and return true
 	if mr.child != nil {
@@ -94,50 +94,48 @@ func (mr *MultiRouter) Delete(s uint64) bool {
 	return false
 }
 
-func (mr *MultiRouter) Route(b interfaces.BufferInterface) {
-	mr.checkmethodfornil()
-	mr.checkbufferfornil(b)
-
-	if mr.child != nil {
-		mr.child.Send(b)
-		return
+// --
+// Route()
+// Takes a buffer(b) and finds the best path to send it
+// There could be a single child (most of the time) and the b is sent to it
+// If there are children then child will be null, and the one of the children will have to chosen
+// --
+func (mr *MultiRouter) Route(b interfaces.BufferInterface) (err error) {
+	if err = vpnerrors.CheckForNil(mr); err == nil {
+		return err
+	}
+	if err = vpnerrors.CheckForNil(b); err == nil {
+		return err
 	}
 
-	// LOTS TO DO HERE
-	// @HERE routing needed here
-	//
+	if !(mr.child == nil && mr.children == nil) {
 
-	if mr.children != nil {
-		rp := mr.children.RangePairs()
-
-		for _, k := range rp {
-			if l := mr.children.Get(k.Key); l != nil {
-				l.Send(b)
-				return
-			}
-
-			loggy.Error("mr.children failed to route")
-			bufpool.Pool.Return(b)
+		if mr.child != nil {
+			return mr.child.Send(b)
 		}
-	}
 
-	loggy.Debug("No Available Layers for routing")
-	// Route buffer here
-}
+		if mr.children != nil {
+			// RangePairs will lock the children when creating the list
+			rp := mr.children.RangePairs()
 
-func (mr *MultiRouter) checkmethodfornil() {
-	if mr == nil {
-		loggy.FatalStack("Nil Method")
-	}
-}
+			// LOTS TO DO HERE
+			// @HERE routing needed here
+			//
 
-func (mr *MultiRouter) checkmissingchild() {
-	if mr.child == nil && mr.children == nil {
-		loggy.FatalStack("Missing Child")
+			for _, k := range rp {
+				if l := mr.children.Get(k.Key); l != nil {
+					return l.Send(b)
+				}
+
+			}
+		}
+		return vpnerrors.NewErrMatrixRouteFailed("")
+
+	} else {
+		vpnerrors.NewErrMatrixNoChildRoutes("")
 	}
-	if mr.child != nil && mr.children != nil {
-		loggy.FatalStack("Too Many Child")
-	}
+	bufpool.Pool.Return(b)
+	return nil
 }
 
 func (mr *MultiRouter) checkbufferfornil(b interfaces.BufferInterface) {

@@ -1,6 +1,8 @@
 package settings
 
-import "github.com/seanmcadam/loggy"
+import (
+	"github.com/seanmcadam/octovpn/common/vpnerrors"
+)
 
 type ConfigSiteStruct struct {
 	Name      ConfigNameType        `json:"name"`
@@ -21,23 +23,29 @@ func NewConfigSite(name ConfigNameType, connmgr []ConfigConnMgrStruct, mtu *Conf
 	return config
 }
 
-func (site ConfigSiteStruct) validate() (err error) {
-	if len(site.Name) == 0 {
-		return loggy.Err("Not Site Name")
+func (s ConfigSiteStruct) validate() (err error) {
+	if err = vpnerrors.CheckForNil(s); err != nil {
+		return vpnerrors.NewErrConfigSite("Nil Ptr")
 	}
 
-	if len(site.Connmgr) == 0 {
-		return loggy.Err("Need One Server or Client Connection specified")
+	if err = s.Name.validate(); err != nil {
+		return vpnerrors.NewErrConfigSite("Name")
 	}
 
-	for _, connmgr := range site.Connmgr {
-		if err = connmgr.validate(); err != nil {
-			return err
+	if len(s.Connmgr) == 0 {
+		return vpnerrors.NewErrConfigSite("No Connmgr defined")
+	}
+
+	if s.Mtu != nil {
+		if err = s.Mtu.validate(); err != nil {
+			return vpnerrors.NewErrConfigSite("Name:%s\n%s", s.Name, err)
 		}
 	}
 
-	if err = site.Mtu.validate(); err != nil {
-		return err
+	for _, connmgr := range s.Connmgr {
+		if err = connmgr.validate(); err != nil {
+			return vpnerrors.NewErrConfigSite("Name:%s\n%s", s.Name, err)
+		}
 	}
 
 	return nil

@@ -14,6 +14,7 @@ import (
 	"github.com/seanmcadam/octovpn/common/datatypes"
 	"github.com/seanmcadam/octovpn/common/layers"
 	"github.com/seanmcadam/octovpn/common/settings"
+	"github.com/seanmcadam/octovpn/common/vpnerrors"
 	"github.com/seanmcadam/octovpn/interfaces"
 	"github.com/seanmcadam/octovpn/service/bufpool"
 	"github.com/seanmcadam/octovpn/service/ping"
@@ -33,9 +34,7 @@ type ConnectionStruct struct {
 }
 
 func New(cx *ctx.Ctx, config settings.ConfigConnectionStruct, conn net.Conn, rw ...func(*bytes.Buffer) (int, error)) interfaces.LayerInterface {
-	if cx == nil {
-		loggy.FatalStack("nil CTX")
-	}
+	vpnerrors.CheckForNilFatal(cx)
 
 	cs := &ConnectionStruct{
 		conn:       conn,
@@ -105,14 +104,17 @@ func New(cx *ctx.Ctx, config settings.ConfigConnectionStruct, conn net.Conn, rw 
 // Adds packet to the Tracker
 //
 
-func (cs *ConnectionStruct) sendToChild(_ interfaces.LayerInterface, b interfaces.BufferInterface) {
-	cs.Checkmethodfornil()
-	cs.Checkbufferfornil(b)
+func (cs *ConnectionStruct) sendToChild(_ interfaces.LayerInterface, b interfaces.BufferInterface) (err error) {
+	if err = vpnerrors.CheckForNil(cs); err == nil {
+		return err
+	}
+	if err = vpnerrors.CheckForNil(b); err != nil {
+		return err
+	}
 
 	defer bufpool.Pool.Return(b)
 
 	var len int
-	var err error
 
 	if len, err = b.Len(); err != nil {
 		loggy.FatalfStack("Trying to Write empty buffer:%v", b)
@@ -130,13 +132,14 @@ func (cs *ConnectionStruct) sendToChild(_ interfaces.LayerInterface, b interface
 	}
 	cs.writecount += 1
 
+	return nil
 }
 
 // --
 //
 // --
 func (cs *ConnectionStruct) goReadServices() {
-	cs.Checkmethodfornil()
+	vpnerrors.CheckForNilFatal(cs)
 	for {
 
 		var b interfaces.BufferInterface
@@ -157,7 +160,7 @@ func (cs *ConnectionStruct) goReadServices() {
 //
 // --
 func (cs *ConnectionStruct) goReadChild() {
-	cs.Checkmethodfornil()
+	vpnerrors.CheckForNilFatal(cs)
 	var tcp bool = false
 	var BytesBuffer *bytes.Buffer
 
@@ -207,7 +210,7 @@ OUTTERLOOP:
 			bufLen := BytesBuffer.Len()
 
 			if n > bufLen {
-				loggy.FatalfStack("%s:goRecv() Read:%n > BytesBuffer Len:%d", cs.id, n, bufLen)
+				loggy.FatalfStack("%s:goRecv() Read:%d > BytesBuffer Len:%d", cs.id, n, bufLen)
 			}
 
 			cs.readcount += 1

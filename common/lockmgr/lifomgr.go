@@ -9,7 +9,7 @@ type Lifo[T any] struct {
 	arr []*T
 }
 
-func (mu *Lifo[T]) Pop()(pop *T){
+func (mu *Lifo[T]) Pop() (pop *T) {
 	mu.Lock()
 	defer mu.Unlock()
 

@@ -8,10 +8,10 @@ import (
 	"time"
 
 	"github.com/seanmcadam/ctx"
-	"github.com/seanmcadam/loggy"
 	"github.com/seanmcadam/octovpn/common/datatypes"
 	"github.com/seanmcadam/octovpn/common/layers"
 	"github.com/seanmcadam/octovpn/common/lockmgr"
+	"github.com/seanmcadam/octovpn/common/vpnerrors"
 	"github.com/seanmcadam/octovpn/interfaces"
 	"github.com/seanmcadam/octovpn/service/bufpool"
 )
@@ -32,9 +32,7 @@ type TrackerStruct struct {
 }
 
 func New(cx *ctx.Ctx, retrycount uint8, retrytime time.Duration) (pst interfaces.LayerInterface) {
-	if cx == nil {
-		loggy.FatalStack("nil CTX")
-	}
+	vpnerrors.CheckForNilFatal(cx)
 
 	ts := &TrackerStruct{
 		retrytime:  retrytime,
@@ -53,27 +51,43 @@ func New(cx *ctx.Ctx, retrycount uint8, retrytime time.Duration) (pst interfaces
 	return ts
 }
 
-func (ts *TrackerStruct) handlecount(l interfaces.LayerInterface, b interfaces.BufferInterface) {
-	ts.Checkmethodfornil()
-	ts.Checkbufferfornil(b)
-	defer bufpool.Pool.Return(b)
-	count := b.PopCopy().GetCount()
-	if pt := ts.packetmap.Get(count); pt == nil {
-		f := func() {
-			ts.timeout(count)
-		}
-		ts.packetmap.Add(count, &packetTracker{
-			retry:   0,
-			buf:     b,
-			timeout: time.AfterFunc(ts.retrytime, f),
-		})
-		return
+func (ts *TrackerStruct) handlecount(l interfaces.LayerInterface, b interfaces.BufferInterface) (err error) {
+	if err = vpnerrors.CheckForNil(ts); err == nil {
+		return err
 	}
+	vpnerrors.CheckForNilFatal(l)
+	vpnerrors.CheckForNilFatal(b)
+	defer bufpool.Pool.Return(b)
+	if data, err := b.PopCopy(); err != nil {
+		return err
+	} else {
+		count := data.GetCount()
+		if pt := ts.packetmap.Get(count); pt == nil {
+			f := func() {
+				ts.timeout(count)
+			}
+			ts.packetmap.Add(count, &packetTracker{
+				retry:   0,
+				buf:     b,
+				timeout: time.AfterFunc(ts.retrytime, f),
+			})
+		} else {
+			return vpnerrors.NewErrTrackerDupPacket("")
+		}
+	}
+	return nil
 }
 
-func (ts *TrackerStruct) handlerecv(l interfaces.LayerInterface, b interfaces.BufferInterface) {
-	ts.Checkmethodfornil()
-	ts.Checkbufferfornil(b)
+func (ts *TrackerStruct) handlerecv(l interfaces.LayerInterface, b interfaces.BufferInterface) (err error) {
+	if err = vpnerrors.CheckForNil(ts); err == nil {
+		return err
+	}
+	if err = vpnerrors.CheckForNil(l); err == nil {
+		return err
+	}
+	if err = vpnerrors.CheckForNil(b); err == nil {
+		return err
+	}
 	defer bufpool.Pool.Return(b)
 	count := b.PopCopy().GetCount()
 	if pt := ts.packetmap.Delete(count); pt != nil {
@@ -84,7 +98,7 @@ func (ts *TrackerStruct) handlerecv(l interfaces.LayerInterface, b interfaces.Bu
 
 // Timeout Function, which puts the count on to the timeoutchan
 func (ts *TrackerStruct) timeout(c uint64) {
-	ts.Checkmethodfornil()
+	vpnerrors.CheckForNilFatal(ts)
 	if pt := ts.packetmap.Get(c); pt != nil {
 		pt.retry++
 		if pt.retry < ts.retrycount {

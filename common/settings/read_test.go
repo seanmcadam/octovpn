@@ -8,7 +8,7 @@ import (
 	"github.com/seanmcadam/loggy"
 )
 
-func TestReadConfig_compile(t *testing.T) {
+func TestReadConfigs(t *testing.T) {
 
 	testfiledir := "jsontestfile"
 
@@ -18,7 +18,7 @@ func TestReadConfig_compile(t *testing.T) {
 	}
 	for _, file := range errorFiles {
 		if _, err := ReadConfig(testfiledir + "/" + file); err == nil {
-			t.Errorf("ERROR Test:%s FAIL", file)
+			t.Errorf("E-Test:%s FAIL", file)
 		} else {
 			loggy.Infof("PASS:%s", file)
 		}
@@ -30,9 +30,9 @@ func TestReadConfig_compile(t *testing.T) {
 	}
 	for _, file := range goodFiles {
 		if _, err := ReadConfig(testfiledir + "/" + file); err != nil {
-			t.Errorf("GOOD Test:%s FAIL:%s", file, err)
+			t.Errorf("G-Test:%s FAIL:%s", file, err)
 		} else {
-			loggy.Infof("GOOD Test:%s: PASS", file)
+			loggy.Infof("PASS:%s", file)
 		}
 	}
 }

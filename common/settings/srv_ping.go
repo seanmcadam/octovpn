@@ -50,12 +50,7 @@ func NewConfigPing(freq *ConfigPingFreqType, timeout *ConfigPingTimeoutType, ina
 	return config, err
 }
 
-func (p *ConfigPingStruct) validateFatal() {
-	if err := p.Validate(); err != nil {
-		loggy.FatalfStack("")
-	}
-}
-func (p *ConfigPingStruct) Validate() (err error) {
+func (p *ConfigPingStruct) validate() (err error) {
 	if p == nil {
 		loggy.FatalStack("nil method ptr")
 	}

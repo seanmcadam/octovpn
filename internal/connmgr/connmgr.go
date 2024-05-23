@@ -14,6 +14,7 @@ import (
 	"github.com/seanmcadam/octovpn/common/layers"
 	"github.com/seanmcadam/octovpn/common/lockmgr"
 	"github.com/seanmcadam/octovpn/common/settings"
+	"github.com/seanmcadam/octovpn/common/vpnerrors"
 	"github.com/seanmcadam/octovpn/interfaces"
 	"github.com/seanmcadam/octovpn/internal/network"
 )
@@ -38,15 +39,20 @@ type ConnmgrStruct struct {
 // Waits on, and managed connections
 // Multiplexes the connections
 func New(cx *ctx.Ctx, connmgrConfig settings.ConfigConnMgrStruct) (ret interfaces.LayerInterface, err error) {
+	vpnerrors.CheckForNilFatal(cx)
 	var ch chan interfaces.LayerInterface
 
 	c := &ConnmgrStruct{
 		connectionch: ch,
 		connections:  lockmgr.NewMapLockUint[uint64, interfaces.LayerInterface](),
 	}
-	c.LayerInit(cx, datatypes.PD_Connection, string(connmgrConfig.Name))
+	if err = c.LayerInit(cx, datatypes.PD_Connection, string(connmgrConfig.Name)); err != nil {
+		return nil, err
+	}
 
-	c.RegisterWithParent(datatypes.PD_Gateway, datatypes.PN_Empty)
+	if err = c.RegisterWithParent(datatypes.PD_Gateway, datatypes.PN_Empty); err != nil {
+		return nil, err
+	}
 
 	go c.goRun()
 
@@ -71,6 +77,7 @@ func New(cx *ctx.Ctx, connmgrConfig settings.ConfigConnMgrStruct) (ret interface
 }
 
 func (c *ConnmgrStruct) goRun() {
+	vpnerrors.CheckForNilFatal(c)
 	for {
 		select {
 		case <-c.Cx.DoneChan():

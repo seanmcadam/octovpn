@@ -56,6 +56,7 @@
                     "name": "Conmgr3",
                     "connection": {
                         "name": "Site2Server1",
+                        "server": true,
                         "proto": "tcp",
                         "host": "localhost",
                         "port": 20000,
@@ -75,6 +76,7 @@
                     "name": "Conmgr4",
                     "connection": {
                         "name": "Site2Client1",
+                        "server": false,
                         "proto": "tcp",
                         "host": "localhost",
                         "port": 10000,

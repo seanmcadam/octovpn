@@ -7,29 +7,29 @@ import (
 )
 
 type BufferInterface interface {
-	Serial() uint32
 	Bytes() []byte
-	Len() (int, error)
-	GetHeaderVersion() uint16
-	GetHeaderHash() uint16
-	GetHeaderCount() uint16
-	GetHeaderLength() uint16
+	Clone() *bytes.Buffer
+	Dump() string
 	GetDest() datatypes.PDest
-	SetDest(datatypes.PDest) error
+	GetHeaderVersion() uint16
+	GetHeaderCount() uint16
+	GetHeaderHash() uint16
+	GetHeaderLength() uint16
 	GetName() datatypes.PName
-	SetName(datatypes.PName) error
 	GetType() datatypes.PType
+	Len() (int, error)
 	PopCopy() (DataInterface, error)
 	Pop() (DataInterface, error)
 	Push(DataInterface) error
-	Truncate()
-	ReadRaw() []byte
-	RawBytesBuffer() *bytes.Buffer
-	Clone() *bytes.Buffer
-	WriteRaw(*bytes.Buffer) (int, error)
-	String() string
-	Dump() string
-	ValidateErr() error
+	Serial() uint32
 	SetActive()
+	SetDest(datatypes.PDest) error
 	SetInactive()
+	SetName(datatypes.PName) error
+	String() string
+	RawBytesBuffer() *bytes.Buffer
+	ReadRaw() []byte
+	Truncate()
+	ValidateErr() error
+	WriteRaw(*bytes.Buffer) (int, error)
 }

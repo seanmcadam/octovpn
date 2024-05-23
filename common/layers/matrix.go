@@ -2,10 +2,11 @@ package layers
 
 import (
 	"github.com/seanmcadam/loggy"
-	"github.com/seanmcadam/octovpn/service/bufpool"
 	"github.com/seanmcadam/octovpn/common/datatypes"
 	"github.com/seanmcadam/octovpn/common/multirouter"
+	"github.com/seanmcadam/octovpn/common/vpnerrors"
 	"github.com/seanmcadam/octovpn/interfaces"
+	"github.com/seanmcadam/octovpn/service/bufpool"
 )
 
 type Matrix struct {
@@ -25,8 +26,10 @@ func NewMatrix() (m *Matrix) {
 // RemoveRouter()
 // Search the depths of the aps in each interface.LayerInterface for the serial
 // --
-func (m *Matrix) matrixRemoveRouter(s uint64) {
-	m.checkmethodfornil()
+func (m *Matrix) matrixRemoveRouter(s uint64) (err error) {
+	if err = vpnerrors.CheckForNil(m); err == nil {
+		return err
+	}
 
 	if m.DestNameRouter != nil {
 		for _, dRP := range m.DestNameRouter.RangePairs() {
@@ -42,11 +45,16 @@ func (m *Matrix) matrixRemoveRouter(s uint64) {
 		}
 	}
 
+	return nil
 }
 
-func (m *Matrix) matrixAddDestNameRouter(d datatypes.PDest, n datatypes.PName, l interfaces.LayerInterface) {
-	m.checkmethodfornil()
-	m.checklayerfornil(l)
+func (m *Matrix) matrixAddDestNameRouter(d datatypes.PDest, n datatypes.PName, l interfaces.LayerInterface) (err error) {
+	if err = vpnerrors.CheckForNil(m); err == nil {
+		return err
+	}
+	if err = vpnerrors.CheckForNil(l); err == nil {
+		return err
+	}
 
 	if m.DestNameRouter == nil {
 		m.DestNameRouter = NewDestNameRouter()
@@ -64,10 +72,16 @@ func (m *Matrix) matrixAddDestNameRouter(d datatypes.PDest, n datatypes.PName, l
 	} else {
 		ser.Add(l)
 	}
+	return nil
 }
 
-func (m *Matrix) matrixAddDestRouter(d datatypes.PDest, l interfaces.LayerInterface) {
-	m.checkmethodfornil()
+func (m *Matrix) matrixAddDestRouter(d datatypes.PDest, l interfaces.LayerInterface) (err error) {
+	if err = vpnerrors.CheckForNil(m); err == nil {
+		return err
+	}
+	if err = vpnerrors.CheckForNil(l); err == nil {
+		return err
+	}
 
 	if m.DestRouter == nil {
 		m.DestRouter = NewDestRouter()
@@ -79,11 +93,16 @@ func (m *Matrix) matrixAddDestRouter(d datatypes.PDest, l interfaces.LayerInterf
 	} else {
 		ser.Add(l)
 	}
+	return nil
 }
 
-func (m *Matrix) matrixAddDestNameFunc(d datatypes.PDest, n datatypes.PName, f MatrixFunction) {
-	m.checkmethodfornil()
-	m.checkfuncfornil(f)
+func (m *Matrix) matrixAddDestNameFunc(d datatypes.PDest, n datatypes.PName, f MatrixFunction) (err error) {
+	if err = vpnerrors.CheckForNil(m); err == nil {
+		return err
+	}
+	if err = vpnerrors.CheckForNil(f); err == nil {
+		return err
+	}
 
 	if m.DestNameFunc == nil {
 		m.DestNameFunc = NewDestNameFunc()
@@ -97,29 +116,43 @@ func (m *Matrix) matrixAddDestNameFunc(d datatypes.PDest, n datatypes.PName, f M
 
 	name.Add(n, f)
 
+	return nil
 }
 
-func (m *Matrix) matrixAddDestFunc(d datatypes.PDest, f MatrixFunction) {
-	m.checkmethodfornil()
-	m.checkfuncfornil(f)
+func (m *Matrix) matrixAddDestFunc(d datatypes.PDest, f MatrixFunction) (err error) {
+	if err = vpnerrors.CheckForNil(m); err == nil {
+		return err
+	}
+	if err = vpnerrors.CheckForNil(f); err == nil {
+		return err
+	}
 
 	if m.DestFunc == nil {
 		m.DestFunc = NewDestFunc()
 	}
 
 	m.DestFunc.Add(d, f)
-
+	return nil
 }
 
-func (m *Matrix) matrixAddDefault(f MatrixFunction) {
-	m.checkmethodfornil()
-	m.checkfuncfornil(f)
+func (m *Matrix) matrixAddDefault(f MatrixFunction) (err error) {
+	if err = vpnerrors.CheckForNil(m); err == nil {
+		return err
+	}
+	if err = vpnerrors.CheckForNil(f); err == nil {
+		return err
+	}
 	m.DefaultFunc = f
+	return nil
 }
 
-func (m *Matrix) matrixSendRemoteGateway(b interfaces.BufferInterface) {
-	m.checkmethodfornil()
-	m.checkbufferfornil(b)
+func (m *Matrix) matrixSendRemoteGateway(b interfaces.BufferInterface) (err error) {
+	if err = vpnerrors.CheckForNil(m); err == nil {
+		return err
+	}
+	if err = vpnerrors.CheckForNil(b); err == nil {
+		return err
+	}
 
 	d := b.GetDest()
 	n := b.GetName()
@@ -133,7 +166,7 @@ func (m *Matrix) matrixSendRemoteGateway(b interfaces.BufferInterface) {
 		if name := m.DestNameRouter.Get(datatypes.PD_Gateway); name != nil {
 			if sr := name.Get(n); sr != nil {
 				sr.Route(b)
-				return
+				return nil
 			}
 		}
 	}
@@ -142,7 +175,7 @@ func (m *Matrix) matrixSendRemoteGateway(b interfaces.BufferInterface) {
 	if m.DestRouter != nil {
 		if sr := m.DestRouter.Get(datatypes.PD_Gateway); sr != nil {
 			sr.Route(b)
-			return
+			return nil
 		}
 	}
 
@@ -151,7 +184,7 @@ func (m *Matrix) matrixSendRemoteGateway(b interfaces.BufferInterface) {
 		if name := m.DestNameFunc.Get(datatypes.PD_Gateway); name != nil {
 			if f := name.Get(n); f != nil {
 				f(nil, b)
-				return
+				return nil
 			}
 		}
 	}
@@ -160,12 +193,13 @@ func (m *Matrix) matrixSendRemoteGateway(b interfaces.BufferInterface) {
 	if m.DestFunc != nil {
 		if f := m.DestFunc.Get(datatypes.PD_Gateway); f != nil {
 			f(nil, b)
-			return
+			return nil
 		}
 	}
 
 	loggy.Debugf("No Gateway defined, Dropping Buf:%s", b)
 	bufpool.Pool.Return(b)
+	return nil
 }
 
 // HandleBuffer
@@ -175,9 +209,16 @@ func (m *Matrix) matrixSendRemoteGateway(b interfaces.BufferInterface) {
 // >> [Dest]        -> [Func]
 // >> [default]     -> [Func]
 // --
-func (m *Matrix) matrixHandleBuffer(l interfaces.LayerInterface, b interfaces.BufferInterface) {
-	m.checkmethodfornil()
-	m.checkbufferfornil(b)
+func (m *Matrix) matrixHandleBuffer(l interfaces.LayerInterface, b interfaces.BufferInterface) (err error) {
+	if err = vpnerrors.CheckForNil(m); err == nil {
+		return err
+	}
+	if err = vpnerrors.CheckForNil(b); err == nil {
+		return err
+	}
+	if err = vpnerrors.CheckForNil(l); err == nil {
+		return err
+	}
 
 	d := b.GetDest()
 	n := b.GetName()
@@ -188,8 +229,7 @@ func (m *Matrix) matrixHandleBuffer(l interfaces.LayerInterface, b interfaces.Bu
 	if m.DestNameRouter != nil {
 		if name := m.DestNameRouter.Get(d); name != nil {
 			if sr := name.Get(n); sr != nil {
-				sr.Route(b)
-				return
+				return sr.Route(b)
 			}
 		}
 	}
@@ -197,8 +237,7 @@ func (m *Matrix) matrixHandleBuffer(l interfaces.LayerInterface, b interfaces.Bu
 	// Dest -> Router
 	if m.DestRouter != nil {
 		if sr := m.DestRouter.Get(d); sr != nil {
-			sr.Route(b)
-			return
+			return sr.Route(b)
 		}
 	}
 
@@ -206,8 +245,7 @@ func (m *Matrix) matrixHandleBuffer(l interfaces.LayerInterface, b interfaces.Bu
 	if m.DestNameFunc != nil {
 		if name := m.DestNameFunc.Get(d); name != nil {
 			if f := name.Get(n); f != nil {
-				f(l, b)
-				return
+				return f(l, b)
 			}
 		}
 	}
@@ -215,33 +253,9 @@ func (m *Matrix) matrixHandleBuffer(l interfaces.LayerInterface, b interfaces.Bu
 	// Dest -> Function
 	if m.DestFunc != nil {
 		if f := m.DestFunc.Get(d); f != nil {
-			f(l, b)
-			return
+			return f(l, b)
 		}
 	}
 
-	// Default
-	loggy.Debugf(" DEFAULT buf:%s", b.String())
-	m.DefaultFunc(l, b)
-}
-
-func (m *Matrix) checklayerfornil(l interfaces.LayerInterface) {
-	if l == nil {
-		loggy.FatalStack("nil layer")
-	}
-}
-func (m *Matrix) checkbufferfornil(b interfaces.BufferInterface) {
-	if b == nil {
-		loggy.FatalStack("nil buffer")
-	}
-}
-func (m *Matrix) checkfuncfornil(f any) {
-	if f == nil {
-		loggy.FatalStack("nil function")
-	}
-}
-func (m *Matrix) checkmethodfornil() {
-	if m == nil {
-		loggy.FatalStack("nil method")
-	}
+	return m.DefaultFunc(l, b)
 }

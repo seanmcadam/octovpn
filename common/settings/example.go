@@ -33,7 +33,7 @@ var cli1 = ConfigConnectionStruct{
 
 var srv1 = ConfigConnectionStruct{
 	Name:     ConfigNameType("Server1"),
-	Server:   true,
+	Server:   &True,
 	Proto:    ConfigProtoType("tcp"),
 	Host:     ConfigHostType("localhost"),
 	Port:     port,
@@ -44,14 +44,14 @@ var srv1 = ConfigConnectionStruct{
 
 var cssrv1 = ConfigConnMgrStruct{
 	Name:       "Connection1Srv1",
-	Connection: srv1,
+	Connection: []ConfigConnectionStruct{srv1},
 	Mtu:        &mtu,
 	Inactive:   &False,
 }
 
 var cscli1 = ConfigConnMgrStruct{
 	Name:       "Connection1Cli1",
-	Connection: cli1,
+	Connection: []ConfigConnectionStruct{cli1},
 	Mtu:        &mtu,
 	Inactive:   &False,
 }

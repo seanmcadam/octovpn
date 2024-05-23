@@ -8,10 +8,28 @@ import (
 	"github.com/seanmcadam/loggy"
 	"github.com/seanmcadam/octovpn/common/data"
 	"github.com/seanmcadam/octovpn/common/datatypes"
+	"github.com/seanmcadam/octovpn/common/vpnerrors"
 	"github.com/seanmcadam/octovpn/interfaces"
 )
 
 func TestCompile(t *testing.T) {}
+
+func TestBufferNil(t *testing.T) {
+	var buf *Buffer
+	err := buf.ValidateErr()
+	if _, ok := err.(vpnerrors.ErrNilMethod); !ok {
+		t.Errorf("Buffer not Nil")
+	}
+}
+
+func TestBufferInactive(t *testing.T) {
+	buf := New()
+	err := buf.ValidateErr()
+	if _, ok := err.(vpnerrors.ErrBufferInactive); !ok {
+		t.Errorf("Buffer not Inactive")
+	}
+	loggy.Printf("%s", err)
+}
 
 func TestData(t *testing.T) {
 
@@ -83,6 +101,7 @@ func TestData(t *testing.T) {
 		}
 
 		buf := New()
+		buf.SetActive()
 		buf.Push(d)
 		buf.Hash()
 		if !buf.ValidHash() {
@@ -91,8 +110,8 @@ func TestData(t *testing.T) {
 			t.Error(e)
 		}
 		buf.GetHeaderHash()
-		if getdest, err := buf.GetDest(); err != nil {
-			t.Errorf("[%d]%s GetDest() Err:%s", i, ta[i].name, err)
+		if getdest := buf.GetDest(); getdest == datatypes.PD_Error {
+			t.Errorf("[%d]%s GetDest() returned Error", i, ta[i].name)
 			return
 		} else {
 			if getdest != ta[i].dest {
@@ -145,6 +164,7 @@ func TestDataCount(t *testing.T) {
 	}
 
 	buf := New()
+	buf.SetActive()
 	buf.Push(data1)
 	buf.Hash()
 	if !buf.ValidHash() {
@@ -160,6 +180,7 @@ func TestDataCount(t *testing.T) {
 		t.Errorf("NewCount Pop length:%d", data12.Length())
 	}
 	buf.Truncate()
+	buf.SetActive()
 
 	buf.Push(data2)
 	data22, _ := buf.Pop()
@@ -167,29 +188,20 @@ func TestDataCount(t *testing.T) {
 		t.Errorf("NewCount Pop length:%d", data22.Length())
 	}
 	buf.Truncate()
+	buf.SetActive()
 	buf.Push(data4)
 	data42, _ := buf.Pop()
 	if data42.Length() != 6 {
 		t.Errorf("NewCount Pop length:%d", data42.Length())
 	}
 	buf.Truncate()
+	buf.SetActive()
 	buf.Push(data8)
 	data82, _ := buf.Pop()
 	if data82.Length() != 10 {
 		t.Errorf("NewCount Pop length:%d", data82.Length())
 	}
 }
-
-//func TestDataSetDestName(t *testing.T) {
-//
-//	data4 := data.NewEmpty(datatypes.PD_Local)
-//	buf := New()
-//	buf.Push(data4)
-//
-//	buf.SetDest(datatypes.PD_Error)
-//	//buf.SetName(datatypes.PN_Empty)
-//	buf.Truncate()
-//}
 
 func TestDataRecv(t *testing.T) {
 	data1 := data.NewRecv(datatypes.PD_Local, 0x01)
@@ -254,6 +266,8 @@ func TestDataWriteRaw(t *testing.T) {
 
 	buf := New()
 	buf2 := New()
+	buf.SetActive()
+	buf2.SetActive()
 	buf.Push(data)
 	_, err := buf2.WriteRaw(&buf.buffer.Buffer)
 	if err != nil {

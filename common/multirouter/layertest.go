@@ -24,8 +24,14 @@ func (l *LayerTest) Serial() uint64 { return l.serial }
 func (l *LayerTest) Id() string     { return fmt.Sprintf("[%d]LayerTest", l.serial) }
 func (l *LayerTest) ParentChan() chan interfaces.BufferInterface {
 	return make(chan interfaces.BufferInterface)
+	return nil
 }
-func (l *LayerTest) Send(b interfaces.BufferInterface)  { loggy.Debugf("Drop Buffer:%d", b.Serial()) }
-func (l *LayerTest) AddChild(interfaces.LayerInterface) {}
-func (l *LayerTest) Close()                             {}
-func (l *LayerTest) DoneChan() <-chan struct{}          { return make(<-chan struct{}) }
+func (l *LayerTest) Send(b interfaces.BufferInterface) error {
+	loggy.Debugf("Drop Buffer:%d", b.Serial())
+	return nil
+}
+func (l *LayerTest) AddChild(interfaces.LayerInterface) error {
+	return nil
+}
+func (l *LayerTest) Close()                    {}
+func (l *LayerTest) DoneChan() <-chan struct{} { return make(<-chan struct{}) }

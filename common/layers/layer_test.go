@@ -38,9 +38,10 @@ func TestChildOut(t *testing.T) {
 	w := sync.WaitGroup{}
 
 	w.Add(1)
-	var childhandle MatrixFunction = func(a interfaces.LayerInterface, b interfaces.BufferInterface) {
+	var childhandle MatrixFunction = func(a interfaces.LayerInterface, b interfaces.BufferInterface) error {
 		loggy.Debug("Matrixfunction")
 		w.Done()
+		return nil
 	}
 
 	lt.AddDefault(childhandle)
