@@ -175,7 +175,7 @@ func MakeConnection(t *testing.T) (server *UDPServerStruct, srvlayer interfaces.
 	inactive := false
 	config := settings.ConfigConnectionStruct{
 		Name:     "UDPTestFunc",
-		Server:   false,
+		Server:   &settings.False,
 		Proto:    settings.UDP,
 		Host:     "127.0.0.1",
 		Port:     settings.ConfigPortType(netlib.GetRandomNetworkPort()),
@@ -187,7 +187,7 @@ func MakeConnection(t *testing.T) (server *UDPServerStruct, srvlayer interfaces.
 	srvconfig := config
 	cliconfig := config
 
-	srvconfig.Server = true
+	srvconfig.Server = &settings.True
 
 	cx := ctx.New()
 

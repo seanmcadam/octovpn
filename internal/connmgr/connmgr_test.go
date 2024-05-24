@@ -141,8 +141,6 @@ func createConnmgrPair(t *testing.T, config settings.ConfigConnMgrStruct) (serve
 	s := config
 	c := config
 
-	s.Connection.Server = true
-
 	srv, err := New(cx, s)
 	if err != nil {
 		return nil, nil, err
@@ -171,20 +169,23 @@ func createUDPAddr() (addr net.Addr) {
 
 func createConfig(proto settings.ConfigProtoType) (config settings.ConfigConnMgrStruct) {
 	inactive := false
-	config = settings.ConfigConnMgrStruct{
-		Name: "ConnMgtTCPTest",
-		Connection: settings.ConfigConnectionStruct{
-			Name:     "TCPConnection1",
-			Server:   false,
-			Proto:    proto,
-			Host:     "127.0.0.1",
-			Port:     settings.ConfigPortType(netlib.GetRandomNetworkPort()),
-			Mtu:      nil,
-			Auth:     nil,
-			Inactive: &inactive,
-		},
+
+	conn := settings.ConfigConnectionStruct{
+		Name:     "TCPConnection1",
+		Server:   &settings.False,
+		Proto:    proto,
+		Host:     "127.0.0.1",
+		Port:     settings.ConfigPortType(netlib.GetRandomNetworkPort()),
 		Mtu:      nil,
+		Auth:     nil,
 		Inactive: &inactive,
+	}
+
+	config = settings.ConfigConnMgrStruct{
+		Name:       "ConnMgtTCPTest",
+		Connection: []settings.ConfigConnectionStruct{conn},
+		Mtu:        nil,
+		Inactive:   &inactive,
 	}
 	return config
 }

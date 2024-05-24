@@ -6,7 +6,6 @@ package layers
 
 import (
 	"github.com/seanmcadam/loggy"
-	"github.com/seanmcadam/octovpn/common/datatypes"
 	"github.com/seanmcadam/octovpn/common/vpnerrors"
 	"github.com/seanmcadam/octovpn/interfaces"
 	"github.com/seanmcadam/octovpn/service/bufpool"
@@ -21,11 +20,11 @@ func (l *LayerStruct) Send(b interfaces.BufferInterface) error {
 		return vpnerrors.NewErrNilMethod("Layer Nil Method")
 	}
 
-	if datatypes.PD_Error == b.GetDest() {
+	if _, err := b.GetDest(); err != nil {
 		bufpool.Pool.Return(b)
 		return vpnerrors.NewErrBufferInvalidData("Send")
 	}
-	if datatypes.PN_Empty == b.GetName() {
+	if _, err := b.GetName(); err != nil {
 		bufpool.Pool.Return(b)
 		return vpnerrors.NewErrBufferInvalidData("Send")
 	}
@@ -75,11 +74,11 @@ func (l *LayerStruct) SendToParent(b interfaces.BufferInterface) (err error) {
 		return vpnerrors.NewErrNilMethod("Layer Nil Method")
 	}
 
-	if datatypes.PD_Error == b.GetDest() {
+	if _, err := b.GetDest(); err != nil {
 		bufpool.Pool.Return(b)
 		return vpnerrors.NewErrBufferInvalidData("SendToParent")
 	}
-	if datatypes.PN_Empty == b.GetName() {
+	if _, err := b.GetName(); err != nil {
 		bufpool.Pool.Return(b)
 		return vpnerrors.NewErrBufferInvalidData("SendToParent")
 	}

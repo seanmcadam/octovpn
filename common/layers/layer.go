@@ -103,8 +103,8 @@ func (l *LayerStruct) noDefault(li interfaces.LayerInterface, b interfaces.Buffe
 	if li != nil {
 		s = li.Serial()
 	}
+	_ = s // What is calling this function?
 
-	loggy.Errorf("%s No DefFunc:%d, DEst:%s, Name:%s Buffer:%s", l.Id(), s, b.GetDest(), b.GetName(), b)
 	bufpool.Pool.Return(b)
 	return nil
 }
@@ -113,10 +113,9 @@ func (l *LayerStruct) deliverLocal(li interfaces.LayerInterface, b interfaces.Bu
 	if err = vpnerrors.CheckForNil(l); err == nil {
 		return err
 	}
-	if b.GetDest() == datatypes.PD_Local {
-		return vpnerrors.NewErrLayerBadArgs("deliverlocal")
+	if d, err := b.GetDest(); err != nil || d == datatypes.PD_Local {
+		return vpnerrors.NewErrLayerBadArgs("%s, %s", err, d.String())
 	}
-	loggy.Debugf("%s Deliver Local %s %s", l.Id(), b.GetDest(), b.GetName())
 	if err := b.SetDest(datatypes.PD_Local); err != nil {
 		return err
 	}
@@ -130,9 +129,6 @@ func (l *LayerStruct) sendRemote(li interfaces.LayerInterface, b interfaces.Buff
 	if err = vpnerrors.CheckForNil(l); err == nil {
 		return err
 	}
-	if l == nil {
-		return vpnerrors.NewErrNilMethod("Layer Nil Method")
-	}
 	if err := b.SetDest(l.local); err != nil {
 		return err
 	}
@@ -145,16 +141,15 @@ func (l *LayerStruct) ParentChan() chan interfaces.BufferInterface {
 }
 
 func (l *LayerStruct) Id() string {
-	vpnerrors.CheckForNilFatal(l)
+	if err := vpnerrors.CheckForNil(l); err == nil {
+		loggy.Errorf("%s", err)
+	}
 	return fmt.Sprintf("[%d]%s", l.S, l.name)
 }
 
 func (l *LayerStruct) AddService(service interfaces.LayerInterface) (err error) {
 	if err = vpnerrors.CheckForNil(l); err == nil {
 		return err
-	}
-	if l == nil {
-		return vpnerrors.NewErrNilMethod("Layer Nil Method")
 	}
 	if service == nil {
 		return vpnerrors.NewErrLayerBadArgs("AddService")
@@ -227,14 +222,27 @@ func (l *LayerStruct) register(_ interfaces.LayerInterface, b interfaces.BufferI
 
 	defer bufpool.Pool.Return(b)
 
-	reg, _ := b.Pop()
-	if _, ok := reg.(*data.DataRegisterStruct); !ok {
-		loggy.Fatalf("Bad data type, not register")
-	}
+	var rdest datatypes.PDest
+	var rname datatypes.PName
+	var serial uint64
 
-	rdest := reg.(*data.DataRegisterStruct).GetRDest()
-	rname := reg.(*data.DataRegisterStruct).GetRName()
-	serial := reg.(*data.DataRegisterStruct).GetSerial()
+	if reg, err := b.Pop(); err != nil {
+		return err
+	} else {
+		if _, ok := reg.(*data.DataRegisterStruct); !ok {
+			return vpnerrors.NewErrLayerBadArgs("%t", reg)
+		}
+
+		if rdest, err = reg.(*data.DataRegisterStruct).GetRDest(); err != nil {
+			return err
+		}
+		if rname, err = reg.(*data.DataRegisterStruct).GetRName(); err != nil {
+			return err
+		}
+		if serial, err = reg.(*data.DataRegisterStruct).GetSerial(); err != nil {
+			return err
+		}
+	}
 
 	if layer := l.children.Get(serial); layer == nil {
 		loggy.FatalfStack("%s Register failed on unknown child:%d", l.Id(), serial)

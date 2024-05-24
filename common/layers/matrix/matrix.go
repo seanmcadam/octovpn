@@ -154,10 +154,13 @@ func (m *Matrix) SendRemoteGateway(b interfaces.BufferInterface) (err error) {
 		return err
 	}
 
-	d := b.GetDest()
-	n := b.GetName()
-	_ = d
-	_ = n
+	if _, err = b.GetDest(); err != nil {
+		return err
+	}
+	var n datatypes.PName
+	if n, err = b.GetName(); err != nil {
+		return err
+	}
 
 	//loggy.Debugf("Send Remote Gateway %s %s", d, n )
 
@@ -210,7 +213,7 @@ func (m *Matrix) SendRemoteGateway(b interfaces.BufferInterface) (err error) {
 // >> [default]     -> [Func]
 // --
 func (m *Matrix) HandleBuffer(l interfaces.LayerInterface, b interfaces.BufferInterface) (err error) {
-	// 
+	//
 	// l can be nil
 	//
 	if err = vpnerrors.CheckForNil(m); err != nil {
@@ -220,8 +223,14 @@ func (m *Matrix) HandleBuffer(l interfaces.LayerInterface, b interfaces.BufferIn
 		return err
 	}
 
-	d := b.GetDest()
-	n := b.GetName()
+	var d datatypes.PDest
+	if d, err = b.GetDest(); err != nil {
+		return err
+	}
+	var n datatypes.PName
+	if n, err = b.GetName(); err != nil {
+		return err
+	}
 
 	// loggy.Debugf("Matrix %s %s", d, n )
 

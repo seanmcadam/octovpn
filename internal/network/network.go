@@ -14,7 +14,7 @@ import (
 
 func New(cx *ctx.Ctx, conn settings.ConfigConnectionStruct) (chan interfaces.LayerInterface, error) {
 
-	if conn.Server {
+	if *conn.Server {
 		switch conn.Proto {
 		case settings.TCP:
 			fallthrough

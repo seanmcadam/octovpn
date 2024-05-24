@@ -123,15 +123,16 @@ func (b *Buffer) Serial() uint32 {
 }
 
 // Check for and remove the header
-func (b *Buffer) Bytes() (n []byte, err error) {
+func (b *Buffer) Bytes() (n []byte) {
 	if err := vpnerrors.CheckForNil(b); err != nil {
-		return nil, err
+		loggy.Errorf("%s", err)
+		return nil
 	}
 	if err := b.ValidateErr(); err != nil {
-		loggy.Debugf("ValidateErr: %s", err)
-		return nil, err
+		loggy.Errorf("%s", err)
+		return nil
 	}
-	return b.buffer.Bytes(), nil
+	return b.buffer.Bytes()
 }
 
 func (b *Buffer) Len() (n int, err error) {
@@ -271,16 +272,18 @@ func (b *Buffer) Truncate() {
 }
 
 // func (b *Buffer) ReadRaw() bytes.Buffer {
-func (b *Buffer) ReadRaw() (by []byte, err error) {
+func (b *Buffer) ReadRaw() (by []byte) {
 	if err := vpnerrors.CheckForNil(b); err != nil {
-		return nil, err
+		loggy.Errorf("%s", err)
+		return nil
 	}
 
 	if err := b.ValidateErr(); err != nil {
-		return nil, err
+		loggy.Errorf("%s", err)
+		return nil
 	}
 	b.Hash()
-	return b.buffer.Buffer.Bytes(), nil
+	return b.buffer.Buffer.Bytes()
 }
 
 func (b *Buffer) RawBytesBuffer() *bytes.Buffer {

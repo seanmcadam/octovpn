@@ -17,7 +17,7 @@ func TCPPair(cx *ctx.Ctx) (srv interfaces.LayerInterface, cli interfaces.LayerIn
 
 	config := settings.ConfigConnectionStruct{
 		Name:     "TCPTestFunc",
-		Server:   false,
+		Server:   &settings.False,
 		Proto:    settings.TCP,
 		Host:     "127.0.0.1",
 		Port:     port,
@@ -35,7 +35,7 @@ func MakeTCPConnection(cx *ctx.Ctx, config settings.ConfigConnectionStruct) (srv
 	srvconfig := config
 	cliconfig := config
 
-	srvconfig.Server = true
+	srvconfig.Server = &settings.True
 
 	srvch, srverr := Server(cx, srvconfig)
 	if srverr != nil {

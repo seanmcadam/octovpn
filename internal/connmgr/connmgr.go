@@ -10,6 +10,7 @@ package connmgr
 
 import (
 	"github.com/seanmcadam/ctx"
+	"github.com/seanmcadam/loggy"
 	"github.com/seanmcadam/octovpn/common/datatypes"
 	"github.com/seanmcadam/octovpn/common/layers"
 	"github.com/seanmcadam/octovpn/common/lockmgr"
@@ -42,22 +43,33 @@ func New(cx *ctx.Ctx, connmgrConfig settings.ConfigConnMgrStruct) (ret interface
 	vpnerrors.CheckForNilFatal(cx)
 	var ch chan interfaces.LayerInterface
 
-	c := &ConnmgrStruct{
+	l := &ConnmgrStruct{
 		connectionch: ch,
 		connections:  lockmgr.NewMapLockUint[uint64, interfaces.LayerInterface](),
 	}
-	if err = c.LayerInit(cx, datatypes.PD_Connection, string(connmgrConfig.Name)); err != nil {
+	if err = l.LayerInit(cx, datatypes.PD_Connection, string(connmgrConfig.Name)); err != nil {
 		return nil, err
 	}
 
-	if err = c.RegisterWithParent(datatypes.PD_Gateway, datatypes.PN_Empty); err != nil {
+	if err = l.RegisterWithParent(datatypes.PD_Gateway, datatypes.PN_Empty); err != nil {
 		return nil, err
 	}
 
-	go c.goRun()
+	go l.goRun()
 
-	if c.connectionch, err = network.New(cx, connmgrConfig.Connection); err != nil {
-		return nil, err
+	for _, connConfig := range connmgrConfig.Connection {
+		var connch chan interfaces.LayerInterface
+		if connch, err = network.New(cx, connConfig); err != nil {
+			return nil, err
+		}
+
+		go func(l *ConnmgrStruct, connsh chan interfaces.LayerInterface) {
+			for conn := range connch {
+				if err := l.AddChild(conn); err != nil {
+					loggy.Errorf("%s AddChild Error:%s", vpnerrors.FileLocationData(1), err)
+				}
+			}
+		}(l, connch)
 	}
 
 	//
@@ -73,7 +85,7 @@ func New(cx *ctx.Ctx, connmgrConfig settings.ConfigConnMgrStruct) (ret interface
 	//	//tracker:      tracker.New(cx, 3, time.Millisecond*200).(*tracker.TrackerStruct),
 	//}
 
-	return c, nil
+	return l, nil
 }
 
 func (c *ConnmgrStruct) goRun() {
