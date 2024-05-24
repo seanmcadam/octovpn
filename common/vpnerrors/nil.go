@@ -3,6 +3,7 @@ package vpnerrors
 import (
 	"errors"
 	"fmt"
+	"reflect"
 
 	"github.com/seanmcadam/loggy"
 )
@@ -22,7 +23,7 @@ func CheckForNil(ptr interface{}) error {
 // 1 for the call from the function above
 // 1 for the actial function call
 func checkForNil(ptr interface{}) error {
-	if ptr == nil {
+	if ptr == nil || reflect.ValueOf(ptr).IsNil() {
 		return NewErrNilPtr("ERR Nil Pointer: %s", FileLocationData(3))
 	}
 	return nil

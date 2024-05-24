@@ -3,9 +3,9 @@ package data
 import (
 	"fmt"
 
-	"github.com/seanmcadam/loggy"
 	"github.com/seanmcadam/octovpn/common/dataconv"
 	"github.com/seanmcadam/octovpn/common/datatypes"
+	"github.com/seanmcadam/octovpn/common/vpnerrors"
 	"github.com/seanmcadam/octovpn/interfaces"
 )
 
@@ -31,17 +31,25 @@ func NewRegister(serial uint64, rdest datatypes.PDest, rname datatypes.PName) in
 	return dr
 }
 
-func (d *DataRegisterStruct) GetCount() uint64 {
-	loggy.Warnf("unsupported call for this data type")
-	return uint64(0)
+func (d *DataRegisterStruct) GetCount() (count uint64, err error) {
+	if err = vpnerrors.CheckForNil(d); err != nil {
+		return 0, err
+	}
+
+	return 0, vpnerrors.NewErrInterfaceUnsupportedFunc("")
 }
 
-func (d *DataRegisterStruct) Length() uint16 {
-	return d.length
+func (d *DataRegisterStruct) Length() (l uint16, err error) {
+	if err = vpnerrors.CheckForNil(d); err != nil {
+		return 0, err
+	}
+	return d.length, nil
 }
 
-func (d *Data) RegisterPop() (dr *DataRegisterStruct) {
-	d.checkmethodfornil()
+func (d *Data) RegisterPop() (dr *DataRegisterStruct, err error) {
+	if err = vpnerrors.CheckForNil(d); err != nil {
+		return nil, err
+	}
 	dr = &DataRegisterStruct{
 		Pdest:  datatypes.PDest(d.TrimLastBytes(1)[0]),
 		Ptype:  datatypes.PType(d.TrimLastBytes(1)[0]),
@@ -50,11 +58,13 @@ func (d *Data) RegisterPop() (dr *DataRegisterStruct) {
 		Serial: uint64(dataconv.BytesToUint64BigEndian(d.TrimLastBytes(8))),
 		length: PDestByteLen + PTypeByteLen + PDestByteLen + PNameByteLen + Uint64ByteLen,
 	}
-	return dr
+	return dr, nil
 }
 
-func (d *Data) RegisterPopCopy() (dr *DataRegisterStruct) {
-	d.checkmethodfornil()
+func (d *Data) RegisterPopCopy() (dr *DataRegisterStruct, err error) {
+	if err = vpnerrors.CheckForNil(d); err != nil {
+		return nil, err
+	}
 	dr = &DataRegisterStruct{
 		Pdest:  datatypes.PDest(d.PeekLastBytes(1)[0]),
 		Ptype:  datatypes.PType(d.PeekLastBytes(2)[0]),
@@ -63,33 +73,44 @@ func (d *Data) RegisterPopCopy() (dr *DataRegisterStruct) {
 		Serial: uint64(dataconv.BytesToUint64BigEndian(d.TrimLastBytes(12))),
 		length: PDestByteLen + PTypeByteLen + PDestByteLen + PTypeByteLen + Uint64ByteLen,
 	}
-	return dr
+	return dr, nil
 }
 
-func (c DataRegisterStruct) GetDest() datatypes.PDest {
-	c.checkmethodfornil()
-	return c.Pdest
+func (c *DataRegisterStruct) GetDest() (pd datatypes.PDest, err error) {
+	if err = vpnerrors.CheckForNil(c); err != nil {
+		return datatypes.PD_Error, err
+	}
+	return c.Pdest, nil
 }
 
-func (c DataRegisterStruct) GetPType() datatypes.PType {
-	c.checkmethodfornil()
-	return c.Ptype
+func (c *DataRegisterStruct) GetPType() (pt datatypes.PType, err error) {
+	if err = vpnerrors.CheckForNil(c); err != nil {
+		return datatypes.PT_Error, err
+	}
+	return c.Ptype, nil
 }
-func (c DataRegisterStruct) GetRDest() datatypes.PDest {
-	c.checkmethodfornil()
-	return c.Rdest
+func (c *DataRegisterStruct) GetRDest() (pd datatypes.PDest, err error) {
+	if err = vpnerrors.CheckForNil(c); err != nil {
+		return datatypes.PD_Error, err
+	}
+	return c.Rdest, nil
 }
-func (c DataRegisterStruct) GetRName() datatypes.PName {
-	c.checkmethodfornil()
-	return c.Rname
+func (c *DataRegisterStruct) GetRName() (pn datatypes.PName, err error) {
+	if err = vpnerrors.CheckForNil(c); err != nil {
+		return datatypes.PN_Error, err
+	}
+	return c.Rname, nil
 }
-func (c DataRegisterStruct) GetSerial() uint64 {
-	c.checkmethodfornil()
-	return c.Serial
+func (c *DataRegisterStruct) GetSerial() (s uint64, err error) {
+	if err = vpnerrors.CheckForNil(c); err != nil {
+		return 0, err
+	}
+	return c.Serial, nil
 }
-func (c DataRegisterStruct) ToByte() []byte {
-	c.checkmethodfornil()
-	var b []byte
+func (c *DataRegisterStruct) ToByte() (b []byte, err error) {
+	if err = vpnerrors.CheckForNil(c); err != nil {
+		return nil, err
+	}
 
 	b = append(b, dataconv.Uint64BigEndianToBytes(uint64(c.Serial))...)
 	b = append(b, byte(c.Rname))
@@ -97,15 +118,23 @@ func (c DataRegisterStruct) ToByte() []byte {
 	b = append(b, byte(c.Ptype))
 	b = append(b, byte(c.Pdest))
 
-	return b
+	return b, nil
 }
 
 func (c *DataRegisterStruct) String() string {
-	return fmt.Sprintf("Data Register Dest:%s Ptype:%s ", c.GetDest(), c.GetPType())
-}
-
-func (c *DataRegisterStruct) checkmethodfornil() {
-	if c == nil {
-		loggy.FatalStack("*Data Nil Method")
+	var err error
+	if err = vpnerrors.CheckForNil(c); err != nil {
+		return fmt.Sprintf("%s", err)
 	}
+
+	var d datatypes.PDest
+	var t datatypes.PType
+	if d, err = c.GetDest(); err != nil {
+		return fmt.Sprintf("%s", err)
+	}
+	if t, err = c.GetPType(); err != nil {
+		return fmt.Sprintf("%s", err)
+	}
+
+	return fmt.Sprintf("Data Ping Dest:%s Ptype:%s", d, t)
 }

@@ -1,4 +1,4 @@
-package layers
+package matrix
 
 import (
 	"github.com/seanmcadam/loggy"
@@ -26,8 +26,8 @@ func NewMatrix() (m *Matrix) {
 // RemoveRouter()
 // Search the depths of the aps in each interface.LayerInterface for the serial
 // --
-func (m *Matrix) matrixRemoveRouter(s uint64) (err error) {
-	if err = vpnerrors.CheckForNil(m); err == nil {
+func (m *Matrix) RemoveRouter(s uint64) (err error) {
+	if err = vpnerrors.CheckForNil(m); err != nil {
 		return err
 	}
 
@@ -48,11 +48,11 @@ func (m *Matrix) matrixRemoveRouter(s uint64) (err error) {
 	return nil
 }
 
-func (m *Matrix) matrixAddDestNameRouter(d datatypes.PDest, n datatypes.PName, l interfaces.LayerInterface) (err error) {
-	if err = vpnerrors.CheckForNil(m); err == nil {
+func (m *Matrix) AddDestNameRouter(d datatypes.PDest, n datatypes.PName, l interfaces.LayerInterface) (err error) {
+	if err = vpnerrors.CheckForNil(m); err != nil {
 		return err
 	}
-	if err = vpnerrors.CheckForNil(l); err == nil {
+	if err = vpnerrors.CheckForNil(l); err != nil {
 		return err
 	}
 
@@ -75,11 +75,11 @@ func (m *Matrix) matrixAddDestNameRouter(d datatypes.PDest, n datatypes.PName, l
 	return nil
 }
 
-func (m *Matrix) matrixAddDestRouter(d datatypes.PDest, l interfaces.LayerInterface) (err error) {
-	if err = vpnerrors.CheckForNil(m); err == nil {
+func (m *Matrix) AddDestRouter(d datatypes.PDest, l interfaces.LayerInterface) (err error) {
+	if err = vpnerrors.CheckForNil(m); err != nil {
 		return err
 	}
-	if err = vpnerrors.CheckForNil(l); err == nil {
+	if err = vpnerrors.CheckForNil(l); err != nil {
 		return err
 	}
 
@@ -96,11 +96,11 @@ func (m *Matrix) matrixAddDestRouter(d datatypes.PDest, l interfaces.LayerInterf
 	return nil
 }
 
-func (m *Matrix) matrixAddDestNameFunc(d datatypes.PDest, n datatypes.PName, f MatrixFunction) (err error) {
-	if err = vpnerrors.CheckForNil(m); err == nil {
+func (m *Matrix) AddDestNameFunc(d datatypes.PDest, n datatypes.PName, f MatrixFunction) (err error) {
+	if err = vpnerrors.CheckForNil(m); err != nil {
 		return err
 	}
-	if err = vpnerrors.CheckForNil(f); err == nil {
+	if err = vpnerrors.CheckForNil(f); err != nil {
 		return err
 	}
 
@@ -119,11 +119,11 @@ func (m *Matrix) matrixAddDestNameFunc(d datatypes.PDest, n datatypes.PName, f M
 	return nil
 }
 
-func (m *Matrix) matrixAddDestFunc(d datatypes.PDest, f MatrixFunction) (err error) {
-	if err = vpnerrors.CheckForNil(m); err == nil {
+func (m *Matrix) AddDestFunc(d datatypes.PDest, f MatrixFunction) (err error) {
+	if err = vpnerrors.CheckForNil(m); err != nil {
 		return err
 	}
-	if err = vpnerrors.CheckForNil(f); err == nil {
+	if err = vpnerrors.CheckForNil(f); err != nil {
 		return err
 	}
 
@@ -135,22 +135,22 @@ func (m *Matrix) matrixAddDestFunc(d datatypes.PDest, f MatrixFunction) (err err
 	return nil
 }
 
-func (m *Matrix) matrixAddDefault(f MatrixFunction) (err error) {
-	if err = vpnerrors.CheckForNil(m); err == nil {
+func (m *Matrix) AddDefault(f MatrixFunction) (err error) {
+	if err = vpnerrors.CheckForNil(m); err != nil {
 		return err
 	}
-	if err = vpnerrors.CheckForNil(f); err == nil {
+	if err = vpnerrors.CheckForNil(f); err != nil {
 		return err
 	}
 	m.DefaultFunc = f
 	return nil
 }
 
-func (m *Matrix) matrixSendRemoteGateway(b interfaces.BufferInterface) (err error) {
-	if err = vpnerrors.CheckForNil(m); err == nil {
+func (m *Matrix) SendRemoteGateway(b interfaces.BufferInterface) (err error) {
+	if err = vpnerrors.CheckForNil(m); err != nil {
 		return err
 	}
-	if err = vpnerrors.CheckForNil(b); err == nil {
+	if err = vpnerrors.CheckForNil(b); err != nil {
 		return err
 	}
 
@@ -209,14 +209,14 @@ func (m *Matrix) matrixSendRemoteGateway(b interfaces.BufferInterface) (err erro
 // >> [Dest]        -> [Func]
 // >> [default]     -> [Func]
 // --
-func (m *Matrix) matrixHandleBuffer(l interfaces.LayerInterface, b interfaces.BufferInterface) (err error) {
-	if err = vpnerrors.CheckForNil(m); err == nil {
+func (m *Matrix) HandleBuffer(l interfaces.LayerInterface, b interfaces.BufferInterface) (err error) {
+	// 
+	// l can be nil
+	//
+	if err = vpnerrors.CheckForNil(m); err != nil {
 		return err
 	}
-	if err = vpnerrors.CheckForNil(b); err == nil {
-		return err
-	}
-	if err = vpnerrors.CheckForNil(l); err == nil {
+	if err = vpnerrors.CheckForNil(b); err != nil {
 		return err
 	}
 

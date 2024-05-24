@@ -4,9 +4,9 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/seanmcadam/loggy"
 	"github.com/seanmcadam/octovpn/common/dataconv"
 	"github.com/seanmcadam/octovpn/common/datatypes"
+	"github.com/seanmcadam/octovpn/common/vpnerrors"
 	"github.com/seanmcadam/octovpn/interfaces"
 )
 
@@ -42,12 +42,18 @@ func NewPong(pdest datatypes.PDest, count uint64, tm time.Time) interfaces.DataI
 	return dp
 }
 
-func (d *DataPongStruct) Length() uint16 {
-	return d.length
+func (d *DataPongStruct) Length() (l uint16, err error) {
+	if err = vpnerrors.CheckForNil(d); err != nil {
+		return 0, err
+	}
+	return d.length, nil
 }
 
-func (d *Data) PongPop() (dp *DataPongStruct) {
-	d.checkmethodfornil()
+func (d *Data) PongPop() (dp *DataPongStruct, err error) {
+	if err = vpnerrors.CheckForNil(d); err != nil {
+		return nil, err
+	}
+
 	dp = &DataPongStruct{
 		Pdest:  datatypes.PDest(d.TrimLastBytes(1)[0]),
 		Ptype:  datatypes.PType(d.TrimLastBytes(1)[0]),
@@ -69,15 +75,18 @@ func (d *Data) PongPop() (dp *DataPongStruct) {
 		dp.Count = uint64(dataconv.BytesToUint64BigEndian(d.TrimLastBytes(8)))
 		dp.length += 8
 	default:
-		loggy.FatalfStack("%s", dp.Ptype)
+		return nil, vpnerrors.NewErrDataBadPLen("")
 	}
 
 	dp.Time = dataconv.BytesToTime(d.TrimLastBytes(8))
 
-	return dp
+	return dp, nil
 }
-func (d *Data) PongPopCopy() (dp *DataPongStruct) {
-	d.checkmethodfornil()
+func (d *Data) PongPopCopy() (dp *DataPongStruct, err error) {
+	if err = vpnerrors.CheckForNil(d); err != nil {
+		return nil, err
+	}
+
 	dp = &DataPongStruct{
 		Pdest:  datatypes.PDest(d.PeekLastBytes(1)[0]),
 		Ptype:  datatypes.PType(d.PeekLastBytes(2)[0]),
@@ -99,20 +108,34 @@ func (d *Data) PongPopCopy() (dp *DataPongStruct) {
 		dp.Count = uint64(dataconv.BytesToUint64BigEndian(d.PeekLastBytes(10)))
 		dp.length += 8
 	default:
-		loggy.FatalfStack("%s", dp.Ptype)
+		return nil, vpnerrors.NewErrDataBadPLen("")
 	}
 	dp.Time = dataconv.BytesToTime(d.PeekLastBytes(int(dp.length)))
 
-	return dp
+	return dp, nil
 }
 
-func NewPongFromPing(ping *DataPingStruct) interfaces.DataInterface {
+func NewPongFromPing(ping *DataPingStruct) (di interfaces.DataInterface, err error) {
+	if err = vpnerrors.CheckForNil(ping); err != nil {
+		return nil, err
+	}
 
-	count := ping.GetCount()
+	var count uint64
+	var pd datatypes.PDest
+	var tm time.Time
+	if count, err = ping.GetCount(); err != nil {
+		return nil, err
+	}
+	if pd, err = ping.GetDest(); err != nil {
+		return nil, err
+	}
+	if tm, err = ping.GetTime(); err != nil {
+		return nil, err
+	}
 	dp := &DataPongStruct{
-		Pdest:  ping.GetDest(),
+		Pdest:  pd,
 		Count:  count,
-		Time:   ping.GetTime(),
+		Time:   tm,
 		length: 10,
 	}
 	if count < 0x0100 {
@@ -128,57 +151,82 @@ func NewPongFromPing(ping *DataPingStruct) interfaces.DataInterface {
 		dp.Ptype = datatypes.PT_Pong64
 		dp.length += 8
 	}
-	return dp
+	return dp, nil
 }
 
-func (p DataPongStruct) GetDest() datatypes.PDest {
-	p.checkmethodfornil()
-	return p.Pdest
+func (p *DataPongStruct) GetDest() (pd datatypes.PDest, err error) {
+	if err = vpnerrors.CheckForNil(p); err != nil {
+		return datatypes.PD_Error, err
+	}
+	return p.Pdest, nil
 }
-func (p DataPongStruct) GetPType() datatypes.PType {
-	p.checkmethodfornil()
-	return p.Ptype
+func (p *DataPongStruct) GetPType() (dt datatypes.PType, err error) {
+	if err = vpnerrors.CheckForNil(p); err != nil {
+		return datatypes.PT_Error, err
+	}
+	return p.Ptype, nil
 }
-func (p DataPongStruct) GetCount() uint64 {
-	p.checkmethodfornil()
-	return p.Count
+func (p *DataPongStruct) GetCount() (count uint64, err error) {
+	if err = vpnerrors.CheckForNil(p); err != nil {
+		return 0, err
+	}
+	return p.Count, nil
 }
-func (p DataPongStruct) GetTime() time.Time {
-	p.checkmethodfornil()
-	return p.Time
+func (p *DataPongStruct) GetTime() (tm time.Time, err error) {
+	if err = vpnerrors.CheckForNil(p); err != nil {
+		return time.Time{}, err
+	}
+	return p.Time, nil
 }
-func (c DataPongStruct) ToByte() []byte {
-	c.checkmethodfornil()
-	var b []byte
-
-	b = append(b, dataconv.TimeToBytes(c.Time)...)
-
-	plen := datatypes.PLen(c.Ptype & 0x0F)
-	switch plen {
-	case datatypes.PL_8:
-		b = append(b, dataconv.Uint8BigEndianToBytes(uint8(c.Count))...)
-	case datatypes.PL_16:
-		b = append(b, dataconv.Uint16BigEndianToBytes(uint16(c.Count))...)
-	case datatypes.PL_32:
-		b = append(b, dataconv.Uint32BigEndianToBytes(uint32(c.Count))...)
-	case datatypes.PL_64:
-		b = append(b, dataconv.Uint64BigEndianToBytes(uint64(c.Count))...)
-	default:
-		loggy.FatalfStack("%s", c.Ptype)
+func (p *DataPongStruct) ToByte() (b []byte, err error) {
+	if err = vpnerrors.CheckForNil(p); err != nil {
+		return nil, err
 	}
 
-	b = append(b, byte(c.Ptype))
-	b = append(b, byte(c.Pdest))
+	b = append(b, dataconv.TimeToBytes(p.Time)...)
 
-	return b
+	plen := datatypes.PLen(p.Ptype & 0x0F)
+	switch plen {
+	case datatypes.PL_8:
+		b = append(b, dataconv.Uint8BigEndianToBytes(uint8(p.Count))...)
+	case datatypes.PL_16:
+		b = append(b, dataconv.Uint16BigEndianToBytes(uint16(p.Count))...)
+	case datatypes.PL_32:
+		b = append(b, dataconv.Uint32BigEndianToBytes(uint32(p.Count))...)
+	case datatypes.PL_64:
+		b = append(b, dataconv.Uint64BigEndianToBytes(uint64(p.Count))...)
+	default:
+		return nil, vpnerrors.NewErrDataBadPLen("")
+	}
+
+	b = append(b, byte(p.Ptype))
+	b = append(b, byte(p.Pdest))
+
+	return b, nil
 }
 
 func (c *DataPongStruct) String() string {
-	return fmt.Sprintf("Data Pong Dest:%s Ptype:%s Count:%d Time:%s", c.GetDest(), c.GetPType(), c.GetCount(), c.GetTime())
-}
-
-func (p *DataPongStruct) checkmethodfornil() {
-	if p == nil {
-		loggy.FatalStack("*Data Nil Method")
+	var err error
+	if err = vpnerrors.CheckForNil(c); err != nil {
+		return fmt.Sprintf("%s", err)
 	}
+
+	var d datatypes.PDest
+	var t datatypes.PType
+	var count uint64
+	var tm time.Time
+	if d, err = c.GetDest(); err != nil {
+		return fmt.Sprintf("%s", err)
+	}
+	if t, err = c.GetPType(); err != nil {
+		return fmt.Sprintf("%s", err)
+	}
+	if count, err = c.GetCount(); err != nil {
+		return fmt.Sprintf("%s", err)
+	}
+	if tm, err = c.GetTime(); err != nil {
+		return fmt.Sprintf("%s", err)
+	}
+
+	return fmt.Sprintf("Data Ping Dest:%s Ptype:%s Count:%d Time:%s", d, t, count, tm)
 }

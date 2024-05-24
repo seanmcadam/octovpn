@@ -94,8 +94,9 @@ func TestData(t *testing.T) {
 			t.Fatalf("%v", ta[i])
 		}
 
-		if d.Length() != ta[i].length {
-			e := fmt.Sprintf("[%d]%s %s %d <> %d failed", i, ta[i].name, ta[i].dest.String(), d.Length(), ta[i].length)
+		if l, err := d.Length(); err != nil || l != ta[i].length {
+			// Work @HERE
+			e := fmt.Sprintf("[%d]%s %s %d <> %d failed", i, ta[i].name, ta[i].dest.String(), l, ta[i].length)
 			loggy.Error(e)
 			t.Error(e)
 		}
@@ -110,8 +111,8 @@ func TestData(t *testing.T) {
 			t.Error(e)
 		}
 		buf.GetHeaderHash()
-		if getdest := buf.GetDest(); getdest == datatypes.PD_Error {
-			t.Errorf("[%d]%s GetDest() returned Error", i, ta[i].name)
+		if getdest, err := buf.GetDest(); err != nil {
+			t.Errorf("%s", err)
 			return
 		} else {
 			if getdest != ta[i].dest {
@@ -128,14 +129,14 @@ func TestData(t *testing.T) {
 		buf.SetName(datatypes.PN_Empty)
 		buf.SetDest(datatypes.PD_Remote)
 		datacopy, _ := buf.PopCopy()
-		if datacopy.Length() != ta[i].length {
-			e := fmt.Sprintf("[%d]%s %d <> %d PopCopy() failed", i, ta[i].name, ta[i].length, datacopy.Length())
+		if l, err := datacopy.Length(); err != nil || l != ta[i].length {
+			e := fmt.Sprintf("[%d]%s %d <> %d PopCopy() failed", i, ta[i].name, ta[i].length, l)
 			loggy.Error(e)
 			t.Error(e)
 		}
 		datapop, _ := buf.Pop()
-		if datapop.Length() != ta[i].length {
-			e := fmt.Sprintf("[%d]%s %d <> %d Pop() failed", i, ta[i].name, ta[i].length, datapop.Length())
+		if l, err := datapop.Length(); err != nil || l != ta[i].length {
+			e := fmt.Sprintf("[%d]%s %d <> %d Pop() failed", i, ta[i].name, ta[i].length, l)
 			loggy.Error(e)
 			t.Error(e)
 		}
@@ -150,17 +151,33 @@ func TestDataCount(t *testing.T) {
 	data4 := data.NewCount(datatypes.PD_Local, 65536)
 	data8 := data.NewCount(datatypes.PD_Local, 4294967296)
 
-	if data1.Length() != 3 {
-		t.Errorf("NewCount length:%d", data1.Length())
+	if l, err := data1.Length(); err != nil || l != 3 {
+		if err != nil {
+			t.Errorf("%s", err)
+			return
+		}
+		t.Errorf("NewCount length:%d", l)
 	}
-	if data2.Length() != 4 {
-		t.Errorf("NewCount length:%d", data2.Length())
+	if l, err := data2.Length(); err != nil || l != 4 {
+		if err != nil {
+			t.Errorf("%s", err)
+			return
+		}
+		t.Errorf("NewCount length:%d", l)
 	}
-	if data4.Length() != 6 {
-		t.Errorf("NewCount length:%d", data4.Length())
+	if l, err := data4.Length(); err != nil || l != 6 {
+		if err != nil {
+			t.Errorf("%s", err)
+			return
+		}
+		t.Errorf("NewCount length:%d", l)
 	}
-	if data8.Length() != 10 {
-		t.Errorf("NewCount length:%d", data8.Length())
+	if l, err := data8.Length(); err != nil || l != 10 {
+		if err != nil {
+			t.Errorf("%s", err)
+			return
+		}
+		t.Errorf("NewCount length:%d", l)
 	}
 
 	buf := New()
@@ -176,30 +193,46 @@ func TestDataCount(t *testing.T) {
 	buf.Bytes()
 	buf.ReadRaw()
 	data12, _ := buf.Pop()
-	if data12.Length() != 3 {
-		t.Errorf("NewCount Pop length:%d", data12.Length())
+	if l, err := data12.Length(); err != nil || l != 3 {
+		if err != nil {
+			t.Errorf("%s", err)
+			return
+		}
+		t.Errorf("NewCount length:%d", l)
 	}
 	buf.Truncate()
 	buf.SetActive()
 
 	buf.Push(data2)
 	data22, _ := buf.Pop()
-	if data22.Length() != 4 {
-		t.Errorf("NewCount Pop length:%d", data22.Length())
+	if l, err := data22.Length(); err != nil || l != 4 {
+		if err != nil {
+			t.Errorf("%s", err)
+			return
+		}
+		t.Errorf("NewCount length:%d", l)
 	}
 	buf.Truncate()
 	buf.SetActive()
 	buf.Push(data4)
 	data42, _ := buf.Pop()
-	if data42.Length() != 6 {
-		t.Errorf("NewCount Pop length:%d", data42.Length())
+	if l, err := data42.Length(); err != nil || l != 6 {
+		if err != nil {
+			t.Errorf("%s", err)
+			return
+		}
+		t.Errorf("NewCount length:%d", l)
 	}
 	buf.Truncate()
 	buf.SetActive()
 	buf.Push(data8)
 	data82, _ := buf.Pop()
-	if data82.Length() != 10 {
-		t.Errorf("NewCount Pop length:%d", data82.Length())
+	if l, err := data82.Length(); err != nil || l != 10 {
+		if err != nil {
+			t.Errorf("%s", err)
+			return
+		}
+		t.Errorf("NewCount length:%d", l)
 	}
 }
 
@@ -209,17 +242,33 @@ func TestDataRecv(t *testing.T) {
 	data4 := data.NewRecv(datatypes.PD_Local, 0x00010000)
 	data8 := data.NewRecv(datatypes.PD_Local, 0x0000000100000000)
 
-	if data1.Length() != 3 {
-		t.Errorf("NewRecv length:%d", data1.Length())
+	if l, err := data1.Length(); err != nil || l != 3 {
+		if err != nil {
+			t.Errorf("%s", err)
+			return
+		}
+		t.Errorf("NewCount length:%d", l)
 	}
-	if data2.Length() != 4 {
-		t.Errorf("NewRecv length:%d", data2.Length())
+	if l, err := data2.Length(); err != nil || l != 4 {
+		if err != nil {
+			t.Errorf("%s", err)
+			return
+		}
+		t.Errorf("NewCount length:%d", l)
 	}
-	if data4.Length() != 6 {
-		t.Errorf("NewRecv length:%d", data4.Length())
+	if l, err := data4.Length(); err != nil || l != 6 {
+		if err != nil {
+			t.Errorf("%s", err)
+			return
+		}
+		t.Errorf("NewCount length:%d", l)
 	}
-	if data8.Length() != 10 {
-		t.Errorf("NewRecv length:%d", data8.Length())
+	if l, err := data8.Length(); err != nil || l != 10 {
+		if err != nil {
+			t.Errorf("%s", err)
+			return
+		}
+		t.Errorf("NewCount length:%d", l)
 	}
 }
 
@@ -229,35 +278,87 @@ func TestDataPing(t *testing.T) {
 	data4 := data.NewPing(datatypes.PD_Local, 0x00010000)
 	data8 := data.NewPing(datatypes.PD_Local, 0x0000000100000000)
 
-	if data1.Length() != 11 {
-		t.Errorf("NewPing length:%d", data1.Length())
+	if l, err := data1.Length(); err != nil || l != 11 {
+		if err != nil {
+			t.Errorf("%s", err)
+			return
+		}
+		t.Errorf("NewCount length:%d", l)
 	}
-	if data2.Length() != 12 {
-		t.Errorf("NewPing length:%d", data2.Length())
+	if l, err := data2.Length(); err != nil || l != 12 {
+		if err != nil {
+			t.Errorf("%s", err)
+			return
+		}
+		t.Errorf("NewCount length:%d", l)
 	}
-	if data4.Length() != 14 {
-		t.Errorf("NewPing length:%d", data4.Length())
+	if l, err := data4.Length(); err != nil || l != 14 {
+		if err != nil {
+			t.Errorf("%s", err)
+			return
+		}
+		t.Errorf("NewCount length:%d", l)
 	}
-	if data8.Length() != 18 {
-		t.Errorf("NewPing length:%d", data8.Length())
+	if l, err := data8.Length(); err != nil || l != 18 {
+		if err != nil {
+			t.Errorf("%s", err)
+			return
+		}
+		t.Errorf("NewCount length:%d", l)
 	}
 
-	data1p := data.NewPongFromPing(data1.(*data.DataPingStruct))
-	data2p := data.NewPongFromPing(data2.(*data.DataPingStruct))
-	data4p := data.NewPongFromPing(data4.(*data.DataPingStruct))
-	data8p := data.NewPongFromPing(data8.(*data.DataPingStruct))
+	if data1p, err := data.NewPongFromPing(data1.(*data.DataPingStruct)); err != nil {
+		t.Errorf("%s", err)
+		return
+	} else {
 
-	if data1p.Length() != 11 {
-		t.Errorf("NewPong length:%d", data1p.Length())
+		if l, err := data1p.Length(); err != nil || l != 11 {
+			if err != nil {
+				t.Errorf("%s", err)
+				return
+			}
+			t.Errorf("NewCount length:%d", l)
+			return
+		}
 	}
-	if data2p.Length() != 12 {
-		t.Errorf("NewPong length:%d", data2p.Length())
+	if data2p, err := data.NewPongFromPing(data2.(*data.DataPingStruct)); err != nil {
+		t.Errorf("%s", err)
+		return
+	} else {
+		if l, err := data2p.Length(); err != nil || l != 12 {
+			if err != nil {
+				t.Errorf("%s", err)
+				return
+			}
+			t.Errorf("NewCount length:%d", l)
+			return
+		}
 	}
-	if data4p.Length() != 14 {
-		t.Errorf("NewPong length:%d", data4p.Length())
+	if data4p, err := data.NewPongFromPing(data4.(*data.DataPingStruct)); err != nil {
+		t.Errorf("%s", err)
+		return
+	} else {
+		if l, err := data4p.Length(); err != nil || l != 14 {
+			if err != nil {
+				t.Errorf("%s", err)
+				return
+			}
+			t.Errorf("NewCount length:%d", l)
+			return
+		}
 	}
-	if data8p.Length() != 18 {
-		t.Errorf("NewPong length:%d", data8p.Length())
+	if data8p, err := data.NewPongFromPing(data8.(*data.DataPingStruct)); err != nil {
+		t.Errorf("%s", err)
+		return
+	} else {
+		if l, err := data8p.Length(); err != nil || l != 18 {
+			if err != nil {
+				t.Errorf("%s", err)
+				return
+			}
+			t.Errorf("NewCount length:%d", l)
+			return
+		}
 	}
 }
 
@@ -275,8 +376,12 @@ func TestDataWriteRaw(t *testing.T) {
 	}
 
 	data12, _ := buf2.Pop()
-	if data12.Length() != 10 {
-		t.Errorf("NewCount Pop length:%d", data12.Length())
+	if l, err := data12.Length(); err != nil || l != 10 {
+		if err != nil {
+			t.Errorf("%s", err)
+			return
+		}
+		t.Errorf("NewCount length:%d", l)
 	}
 
 	buf.Dump()

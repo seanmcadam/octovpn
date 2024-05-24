@@ -1,4 +1,4 @@
-package layers
+package matrix
 
 import (
 	"github.com/seanmcadam/octovpn/common/datatypes"

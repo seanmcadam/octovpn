@@ -3,9 +3,9 @@ package data
 import (
 	"fmt"
 
-	"github.com/seanmcadam/loggy"
 	"github.com/seanmcadam/octovpn/common/dataconv"
 	"github.com/seanmcadam/octovpn/common/datatypes"
+	"github.com/seanmcadam/octovpn/common/vpnerrors"
 	"github.com/seanmcadam/octovpn/interfaces"
 )
 
@@ -39,12 +39,18 @@ func NewCount(pdest datatypes.PDest, count uint64) interfaces.DataInterface {
 	return dsc
 }
 
-func (d *DataCountStruct) Length() uint16 {
-	return d.length
+func (d *DataCountStruct) Length() (l uint16, err error) {
+	if err = vpnerrors.CheckForNil(d); err != nil {
+		return 0, err
+	}
+	return d.length, nil
 }
 
-func (d *Data) CountPop() (dsc *DataCountStruct) {
-	d.checkmethodfornil()
+func (d *Data) CountPop() (dsc *DataCountStruct, err error) {
+	if err = vpnerrors.CheckForNil(d); err != nil {
+		return nil, err
+	}
+
 	dsc = &DataCountStruct{
 		Pdest:  datatypes.PDest(d.TrimLastBytes(1)[0]),
 		Ptype:  datatypes.PType(d.TrimLastBytes(1)[0]),
@@ -65,13 +71,16 @@ func (d *Data) CountPop() (dsc *DataCountStruct) {
 		dsc.Count = uint64(dataconv.BytesToUint64BigEndian(d.TrimLastBytes(8)))
 		dsc.length += 8
 	default:
-		loggy.FatalfStack("%s", dsc.Ptype)
+		return nil, vpnerrors.NewErrDataBadPLen("")
 	}
-	return dsc
+	return dsc, nil
 }
 
-func (d *Data) CountPopCopy() (dsc *DataCountStruct) {
-	d.checkmethodfornil()
+func (d *Data) CountPopCopy() (dsc *DataCountStruct, err error) {
+	if err = vpnerrors.CheckForNil(d); err != nil {
+		return nil, err
+	}
+
 	dsc = &DataCountStruct{
 		Pdest:  datatypes.PDest(d.PeekLastBytes(1)[0]),
 		Ptype:  datatypes.PType(d.PeekLastBytes(2)[0]),
@@ -92,27 +101,35 @@ func (d *Data) CountPopCopy() (dsc *DataCountStruct) {
 		dsc.Count = uint64(dataconv.BytesToUint64BigEndian(d.PeekLastBytes(10)))
 		dsc.length += 8
 	default:
-		loggy.FatalfStack("%s", dsc.Ptype)
+		return nil, vpnerrors.NewErrDataBadPLen("")
 	}
-	return dsc
+	return dsc, nil
 }
 
-func (c DataCountStruct) GetDest() datatypes.PDest {
-	c.checkmethodfornil()
-	return c.Pdest
+func (c *DataCountStruct) GetDest() (pd datatypes.PDest, err error) {
+	if err = vpnerrors.CheckForNil(c); err != nil {
+		return datatypes.PD_Error, err
+	}
+	return c.Pdest, nil
 }
 
-func (c DataCountStruct) GetPType() datatypes.PType {
-	c.checkmethodfornil()
-	return c.Ptype
+func (c *DataCountStruct) GetPType() (pt datatypes.PType, err error) {
+	if err = vpnerrors.CheckForNil(c); err != nil {
+		return datatypes.PT_Error, err
+	}
+	return c.Ptype, nil
 }
-func (c DataCountStruct) GetCount() uint64 {
-	c.checkmethodfornil()
-	return c.Count
+func (c *DataCountStruct) GetCount() (count uint64, err error) {
+	if err = vpnerrors.CheckForNil(c); err != nil {
+		return 0, err
+	}
+	return c.Count, nil
 }
-func (c DataCountStruct) ToByte() []byte {
-	c.checkmethodfornil()
-	var b []byte
+
+func (c *DataCountStruct) ToByte() (b []byte, err error) {
+	if err = vpnerrors.CheckForNil(c); err != nil {
+		return nil, err
+	}
 
 	plen := datatypes.PLen(c.Ptype & 0x0F)
 	switch plen {
@@ -125,21 +142,31 @@ func (c DataCountStruct) ToByte() []byte {
 	case datatypes.PL_64:
 		b = append(b, dataconv.Uint64BigEndianToBytes(uint64(c.Count))...)
 	default:
-		loggy.FatalfStack("%s", c.Ptype)
+		return nil, vpnerrors.NewErrDataBadPLen("")
 	}
 
 	b = append(b, byte(c.Ptype))
 	b = append(b, byte(c.Pdest))
 
-	return b
+	return b, nil
 }
 
 func (c *DataCountStruct) String() string {
-	return fmt.Sprintf("Data Count Dest:%s Ptype:%s Count:%d", c.GetDest(), c.GetPType(), c.GetCount())
-}
-
-func (c *DataCountStruct) checkmethodfornil() {
-	if c == nil {
-		loggy.FatalStack("*Data Nil Method")
+	var err error
+	if err = vpnerrors.CheckForNil(c); err != nil {
+		return fmt.Sprintf("%s", err)
 	}
+	var d datatypes.PDest
+	var t datatypes.PType
+	var count uint64
+	if d, err = c.GetDest(); err != nil {
+		return fmt.Sprintf("%s", err)
+	}
+	if t, err = c.GetPType(); err != nil {
+		return fmt.Sprintf("%s", err)
+	}
+	if count, err = c.GetCount(); err != nil {
+		return fmt.Sprintf("%s", err)
+	}
+	return fmt.Sprintf("Data Count Dest:%s Ptype:%s Count:%d", d, t, count)
 }

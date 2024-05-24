@@ -2,9 +2,11 @@ package data
 
 import (
 	"bytes"
+	"fmt"
 
 	"github.com/seanmcadam/loggy"
 	"github.com/seanmcadam/octovpn/common/datatypes"
+	"github.com/seanmcadam/octovpn/common/vpnerrors"
 	"github.com/seanmcadam/octovpn/interfaces"
 )
 
@@ -22,11 +24,34 @@ type Data struct {
 	bytes.Buffer
 }
 
-func (d *Data) GetDest() datatypes.PDest {
-	d.checkmethodfornil()
-	pdest := datatypes.PDest(d.PeekLastBytes(1)[0])
+func (d *Data) GetDest() (pd datatypes.PDest, err error) {
+	if err = vpnerrors.CheckForNil(d); err != nil {
+		return datatypes.PD_Error, err
+	}
+	pd = datatypes.PDest(d.PeekLastBytes(1)[0])
 	// Sanity check
-	switch pdest {
+	switch pd {
+	case datatypes.PD_Protocol:
+	case datatypes.PD_Connection:
+	case datatypes.PD_Site:
+	case datatypes.PD_Router:
+	case datatypes.PD_Transport:
+	case datatypes.PD_Local:
+	case datatypes.PD_Remote:
+	case datatypes.PD_Parent:
+	case datatypes.PD_Error:
+	default:
+		return datatypes.PD_Error, vpnerrors.NewErrDataBadPDest("")
+	}
+
+	return pd, nil
+}
+
+func (d *Data) SetDest(pd datatypes.PDest) (err error) {
+	if err = vpnerrors.CheckForNil(d); err != nil {
+		return err
+	}
+	switch pd {
 	case datatypes.PD_Protocol:
 	case datatypes.PD_Connection:
 	case datatypes.PD_Site:
@@ -36,44 +61,29 @@ func (d *Data) GetDest() datatypes.PDest {
 	case datatypes.PD_Remote:
 	case datatypes.PD_Parent:
 	default:
-		loggy.FatalfStack("Unknown PDest:%x", pdest)
+		return vpnerrors.NewErrDataBadPDest("")
 	}
 
-	return pdest
+	d.SetLastByte(1, byte(pd))
+	return nil
 }
 
-func (d *Data) SetDest(pdest datatypes.PDest) {
-	d.checkmethodfornil()
-	// Sanity check
-	switch pdest {
-	case datatypes.PD_Protocol:
-	case datatypes.PD_Connection:
-	case datatypes.PD_Site:
-	case datatypes.PD_Router:
-	case datatypes.PD_Transport:
-	case datatypes.PD_Local:
-	case datatypes.PD_Remote:
-	case datatypes.PD_Parent:
-	default:
-		loggy.FatalfStack("Unknown PDest:%x", pdest)
+func (d *Data) GetName() (pn datatypes.PName, err error) {
+	if err = vpnerrors.CheckForNil(d); err != nil {
+		return datatypes.PN_Error, err
 	}
-
-	d.SetLastByte(1, byte(pdest))
-}
-
-func (d *Data) GetName() datatypes.PName {
-	d.checkmethodfornil()
-	ptype := datatypes.PType(d.PeekLastBytes(2)[0])
-	return datatypes.PName(ptype & 0xF0)
+	pt := datatypes.PType(d.PeekLastBytes(2)[0])
+	return datatypes.PName(pt & 0xF0), nil
 }
 
 // SetName sets the upper nibble of the PType
-func (d *Data) SetName(pname datatypes.PName) {
-	d.checkmethodfornil()
-	ptype := datatypes.PType(d.PeekLastBytes(2)[0])
+func (d *Data) SetName(pn datatypes.PName) (err error) {
+	if err = vpnerrors.CheckForNil(d); err != nil {
+		return err
+	}
 
 	// Sanity check
-	switch pname {
+	switch pn {
 	case datatypes.PN_Auth:
 	case datatypes.PN_Challenge:
 	case datatypes.PN_Count:
@@ -89,18 +99,22 @@ func (d *Data) SetName(pname datatypes.PName) {
 	case datatypes.PN_Status:
 	case datatypes.PN_Transport:
 	default:
-		loggy.FatalfStack("Unknown PName:%x", pname)
+		return vpnerrors.NewErrDataBadPName("")
 	}
 
-	new := datatypes.PType(pname) & datatypes.PType(ptype&0x0F)
+	pt := datatypes.PType(d.PeekLastBytes(2)[0])
+	new := datatypes.PType(pn) & datatypes.PType(pt&0x0F)
 	d.SetLastByte(1, byte(new))
+	return nil
 }
 
-func (d *Data) GetPType() datatypes.PType {
-	d.checkmethodfornil()
-	ptype := datatypes.PType(d.PeekLastBytes(2)[0])
+func (d *Data) GetPType() (pt datatypes.PType, err error) {
+	if err = vpnerrors.CheckForNil(d); err != nil {
+		return datatypes.PT_Error, err
+	}
+	pt = datatypes.PType(d.PeekLastBytes(2)[0])
 	// Sanity check
-	switch ptype {
+	switch pt {
 	case datatypes.PT_Count8:
 	case datatypes.PT_Count16:
 	case datatypes.PT_Count32:
@@ -136,14 +150,17 @@ func (d *Data) GetPType() datatypes.PType {
 	case datatypes.PT_Raw:
 	case datatypes.PT_Empty:
 	default:
-		loggy.FatalfStack("Unknown PType:%x", ptype)
+		return datatypes.PT_Error, vpnerrors.NewErrDataBadPType("")
 	}
 
-	return ptype
+	return pt, nil
 }
 
-func (d *Data) PopCopy() interfaces.DataInterface {
-	d.checkmethodfornil()
+func (d *Data) PopCopy() (di interfaces.DataInterface, err error) {
+	if err = vpnerrors.CheckForNil(d); err != nil {
+		return nil, err
+	}
+
 	pname := (datatypes.PName(d.PeekLastBytes(2)[0]) & 0xF0)
 	switch pname {
 	case datatypes.PN_Count:
@@ -160,17 +177,17 @@ func (d *Data) PopCopy() interfaces.DataInterface {
 		return d.RawPopCopy()
 	case datatypes.PN_Empty:
 		return d.EmptyPopCopy()
-
 	default:
-		loggy.FatalfStack("Unknown PType:%x", pname)
+		return nil, vpnerrors.NewErrDataBadPName("")
 	}
-	return nil
 }
 
-func (d *Data) Pop() interfaces.DataInterface {
-	d.checkmethodfornil()
-	pname := (datatypes.PName(d.PeekLastBytes(2)[0]) & 0xF0)
-	switch pname {
+func (d *Data) Pop() (di interfaces.DataInterface, err error) {
+	if err = vpnerrors.CheckForNil(d); err != nil {
+		return nil, err
+	}
+	pn := (datatypes.PName(d.PeekLastBytes(2)[0]) & 0xF0)
+	switch pn {
 	case datatypes.PN_Count:
 		return d.CountPop()
 	case datatypes.PN_Recv:
@@ -200,53 +217,50 @@ func (d *Data) Pop() interfaces.DataInterface {
 	case datatypes.PN_Encrypted:
 		fallthrough
 	case datatypes.PN_Error:
-		loggy.FatalfStack("Unsupported PType:(0x%02x)%s", pname, pname.String())
+		return nil, vpnerrors.NewErrDataBadPName("Unsupported PName:%s", pn.String())
 	case datatypes.PN_Unused1:
 		fallthrough
 	default:
-		loggy.FatalfStack("Unknown PType:(0x%02x) unknown", pname)
+		return nil, vpnerrors.NewErrDataBadPType("")
 	}
-	return nil
 }
 
 func (d *Data) String() string {
-	d.checkmethodfornil()
+	if err := vpnerrors.CheckForNil(d); err != nil {
+		return "Nil Method"
+	}
+	var err error
+	var data interfaces.DataInterface
 	pname := (datatypes.PName(d.PeekLastBytes(2)[0]) & 0xF0)
 	switch pname {
 	case datatypes.PN_Count:
-		data := d.CountPopCopy()
-		return data.String()
+		data, err = d.CountPopCopy()
 	case datatypes.PN_Recv:
-		data := d.RecvPopCopy()
-		return data.String()
+		data, err = d.RecvPopCopy()
 	case datatypes.PN_Ping:
-		data := d.PingPopCopy()
-		return data.String()
+		data, err = d.PingPopCopy()
 	case datatypes.PN_Pong:
-		data := d.PongPopCopy()
-		return data.String()
+		data, err = d.PongPopCopy()
 	case datatypes.PN_Status:
-		data := d.StatusPopCopy()
-		return data.String()
+		data, err = d.StatusPopCopy()
 	case datatypes.PN_Register:
-		data := d.RegisterPopCopy()
-		return data.String()
+		data, err = d.RegisterPopCopy()
 	case datatypes.PN_Raw:
-		data := d.RawPopCopy()
-		return data.String()
+		data, err = d.RawPopCopy()
 	case datatypes.PN_Empty:
-		data := d.EmptyPopCopy()
-		return data.String()
+		data, err = d.EmptyPopCopy()
 	default:
 		loggy.FatalfStack("Unknown PType:%x", pname)
 	}
 
-	return "ERROR"
+	if err != nil {
+		return fmt.Sprintf("%s", err)
+	}
+	return data.String()
 }
 
 // Peek At the last byte
-func (d *Data) TrimLastBytes(i int) (b []byte) {
-	d.checkmethodfornil()
+func (d *Data) TrimLastBytes(i int) []byte {
 	d.checkneglen(i)
 	l := d.Len() - i
 	if l < 0 {
@@ -254,12 +268,11 @@ func (d *Data) TrimLastBytes(i int) (b []byte) {
 		return nil
 	}
 
-	b = d.Bytes()[l:]
+	b := d.Bytes()[l:]
 	d.Truncate(l)
 	return b
 }
 func (d *Data) PeekLastBytes(i int) []byte {
-	d.checkmethodfornil()
 	d.checkneglen(i)
 	l := d.Len() - i
 	if l < 0 {
@@ -270,7 +283,6 @@ func (d *Data) PeekLastBytes(i int) []byte {
 	return d.Bytes()[l:]
 }
 func (d *Data) SetLastByte(i int, b byte) {
-	d.checkmethodfornil()
 	d.checkneglen(i)
 	l := d.Len() - i
 	d.checkneglen(l)
@@ -280,11 +292,5 @@ func (d *Data) SetLastByte(i int, b byte) {
 func (d *Data) checkneglen(i int) {
 	if i < 0 {
 		loggy.FatalStack("*Data: Negative Length")
-	}
-}
-
-func (d *Data) checkmethodfornil() {
-	if d == nil {
-		loggy.FatalStack("*Data Nil Method")
 	}
 }

@@ -13,6 +13,7 @@ import (
 	"github.com/seanmcadam/octovpn/common/counter"
 	"github.com/seanmcadam/octovpn/common/data"
 	"github.com/seanmcadam/octovpn/common/datatypes"
+	"github.com/seanmcadam/octovpn/common/layers/matrix"
 	"github.com/seanmcadam/octovpn/common/vpnerrors"
 	"github.com/seanmcadam/octovpn/interfaces"
 	"github.com/seanmcadam/octovpn/service/bufpool"
@@ -26,10 +27,10 @@ type LayerStruct struct {
 	C             *counter.CounterStruct[uint64]
 	name          string
 	local         datatypes.PDest
-	children      *Children
+	children      *matrix.Children
 	parentOutChan chan interfaces.BufferInterface
 	inChan        chan interfaces.BufferInterface
-	inMatrix      *Matrix
+	inMatrix      *matrix.Matrix
 	debug         bool
 }
 
@@ -52,12 +53,12 @@ func (l *LayerStruct) LayerInit(cx *ctx.Ctx, local datatypes.PDest, name string,
 	l.C = counter.New64(cx)
 	l.local = local
 	l.name = name
-	l.children = NewChildren()
+	l.children = matrix.NewChildren()
 	l.parentOutChan = make(chan interfaces.BufferInterface, 5)
 	l.inChan = make(chan interfaces.BufferInterface, 5)
 
 	// Create Routing Structure
-	l.inMatrix = NewMatrix()
+	l.inMatrix = matrix.NewMatrix()
 
 	// Set up defaults for routing
 	l.AddDefault(l.noDefault)
@@ -94,7 +95,7 @@ func (l *LayerStruct) drop(li interfaces.LayerInterface, b interfaces.BufferInte
 	return nil
 }
 
-func (l *LayerStruct) noDefault(li interfaces.LayerInterface, b interfaces.BufferInterface) (err error ){
+func (l *LayerStruct) noDefault(li interfaces.LayerInterface, b interfaces.BufferInterface) (err error) {
 	if err = vpnerrors.CheckForNil(l); err == nil {
 		return err
 	}
@@ -135,7 +136,7 @@ func (l *LayerStruct) sendRemote(li interfaces.LayerInterface, b interfaces.Buff
 	if err := b.SetDest(l.local); err != nil {
 		return err
 	}
-	return l.inMatrix.matrixSendRemoteGateway(b)
+	return l.inMatrix.SendRemoteGateway(b)
 }
 
 func (l *LayerStruct) ParentChan() chan interfaces.BufferInterface {
@@ -325,7 +326,7 @@ func (l *LayerStruct) RemoveRouter(s uint64) (err error) {
 	if err = vpnerrors.CheckForNil(l); err == nil {
 		return err
 	}
-	return l.inMatrix.matrixRemoveRouter(s)
+	return l.inMatrix.RemoveRouter(s)
 }
 
 func (l *LayerStruct) AddDestNameRouter(d datatypes.PDest, n datatypes.PName, li interfaces.LayerInterface) (err error) {
@@ -333,35 +334,35 @@ func (l *LayerStruct) AddDestNameRouter(d datatypes.PDest, n datatypes.PName, li
 		return err
 	}
 	// loggy.Debugf("%s Handle Buffer %s, %s", l.Id(), d, n)
-	return l.inMatrix.matrixAddDestNameRouter(d, n, li)
+	return l.inMatrix.AddDestNameRouter(d, n, li)
 }
 
 func (l *LayerStruct) AddDestRouter(d datatypes.PDest, li interfaces.LayerInterface) (err error) {
 	if err = vpnerrors.CheckForNil(l); err == nil {
 		return err
 	}
-	return l.inMatrix.matrixAddDestRouter(d, li)
+	return l.inMatrix.AddDestRouter(d, li)
 }
 
-func (l *LayerStruct) AddDestNameFunc(d datatypes.PDest, n datatypes.PName, f MatrixFunction) (err error) {
+func (l *LayerStruct) AddDestNameFunc(d datatypes.PDest, n datatypes.PName, f matrix.MatrixFunction) (err error) {
 	if err = vpnerrors.CheckForNil(l); err == nil {
 		return err
 	}
-	return l.inMatrix.matrixAddDestNameFunc(d, n, f)
+	return l.inMatrix.AddDestNameFunc(d, n, f)
 }
 
-func (l *LayerStruct) AddDestFunc(d datatypes.PDest, f MatrixFunction) (err error) {
+func (l *LayerStruct) AddDestFunc(d datatypes.PDest, f matrix.MatrixFunction) (err error) {
 	if err = vpnerrors.CheckForNil(l); err == nil {
 		return err
 	}
-	return l.inMatrix.matrixAddDestFunc(d, f)
+	return l.inMatrix.AddDestFunc(d, f)
 }
 
-func (l *LayerStruct) AddDefault(f MatrixFunction) (err error) {
+func (l *LayerStruct) AddDefault(f matrix.MatrixFunction) (err error) {
 	if err = vpnerrors.CheckForNil(l); err == nil {
 		return err
 	}
-	return l.inMatrix.matrixAddDefault(f)
+	return l.inMatrix.AddDefault(f)
 }
 
 func (l *LayerStruct) SendGateway(b interfaces.BufferInterface) (err error) {
@@ -373,7 +374,7 @@ func (l *LayerStruct) SendGateway(b interfaces.BufferInterface) (err error) {
 	//n := b.GetName()
 	//loggy.Debugf("%s Send GateWay Buffer %s, %s", l.Id(), d, n)
 
-	return l.inMatrix.matrixSendRemoteGateway(b)
+	return l.inMatrix.SendRemoteGateway(b)
 }
 
 func (l *LayerStruct) HandleBuffer(li interfaces.LayerInterface, b interfaces.BufferInterface) (err error) {
@@ -383,5 +384,5 @@ func (l *LayerStruct) HandleBuffer(li interfaces.LayerInterface, b interfaces.Bu
 
 	// loggy.Debugf("%s Handle Buffer %s, %s", l.Id(), b.GetDest(), b.GetName())
 
-	return l.inMatrix.matrixHandleBuffer(li, b)
+	return l.inMatrix.HandleBuffer(li, b)
 }

@@ -84,8 +84,8 @@ func (b *Buffer) IsActive() bool {
 // Header Version
 // Hash Match
 func (b *Buffer) ValidateErr() error {
-	if b == nil {
-		return vpnerrors.NewErrNilMethod("")
+	if err := vpnerrors.CheckForNil(b); err != nil {
+		return err
 	}
 
 	if !b.IsActive() {
@@ -110,32 +110,34 @@ func (b *Buffer) ValidateErr() error {
 }
 
 func (b *Buffer) Serial() uint32 {
-	if b == nil {
-		loggy.Debugf("Buffer NIL Method")
+	if err := vpnerrors.CheckForNil(b); err != nil {
+		loggy.Errorf("%s", err)
 		return 0
 	}
 
 	if err := b.ValidateErr(); err != nil {
-		loggy.Debugf("Buffer Validate Err:%s", err)
+		loggy.Errorf("%s", err)
 		return 0
 	}
 	return b.serial
 }
 
 // Check for and remove the header
-func (b *Buffer) Bytes() (n []byte) {
-	if b == nil {
-		loggy.Debugf("Buffer NIL Method")
-		return nil
+func (b *Buffer) Bytes() (n []byte, err error) {
+	if err := vpnerrors.CheckForNil(b); err != nil {
+		return nil, err
 	}
 	if err := b.ValidateErr(); err != nil {
 		loggy.Debugf("ValidateErr: %s", err)
-		return nil
+		return nil, err
 	}
-	return b.buffer.Bytes()
+	return b.buffer.Bytes(), nil
 }
 
 func (b *Buffer) Len() (n int, err error) {
+	if err := vpnerrors.CheckForNil(b); err != nil {
+		return 0, err
+	}
 	if b == nil {
 		return 0, vpnerrors.NewErrNilMethod("Len()")
 	}
@@ -145,95 +147,117 @@ func (b *Buffer) Len() (n int, err error) {
 	return b.buffer.Len(), nil
 }
 
-func (b *Buffer) GetDest() datatypes.PDest {
-	if b == nil {
-		loggy.Debugf("Buffer NIL Method")
-		return datatypes.PD_Error
+func (b *Buffer) GetDest() (pd datatypes.PDest, err error) {
+	if err := vpnerrors.CheckForNil(b); err != nil {
+		return datatypes.PD_Error, err
 	}
 	if err := b.ValidateErr(); err != nil {
-		loggy.Printf("%s", err)
-		return datatypes.PD_Error
+		return datatypes.PD_Error, err
 	}
 	return b.buffer.GetDest()
 }
 
 func (b *Buffer) SetDest(d datatypes.PDest) (err error) {
-	if b == nil {
-		return vpnerrors.NewErrNilMethod("SetDest()")
+	if err := vpnerrors.CheckForNil(b); err != nil {
+		return err
 	}
 	if err = b.ValidateErr(); err != nil {
 		return err
 	}
-	b.buffer.SetDest(d)
+	if err = b.buffer.SetDest(d); err != nil {
+		return err
+	}
 	b.Hash()
 	return nil
 }
 
-func (b *Buffer) GetName() datatypes.PName {
-	if b == nil {
-		return datatypes.PN_Empty
+func (b *Buffer) GetName() (datatypes.PName, error) {
+	if err := vpnerrors.CheckForNil(b); err != nil {
+		return datatypes.PN_Error, err
 	}
 	if err := b.ValidateErr(); err != nil {
-		return datatypes.PN_Empty
+		return datatypes.PN_Error, nil
 	}
 	return b.buffer.GetName()
 }
 
 func (b *Buffer) SetName(n datatypes.PName) (err error) {
-	if b == nil {
-		return vpnerrors.NewErrNilMethod("SetName()")
+	if err := vpnerrors.CheckForNil(b); err != nil {
+		return err
 	}
 	if err = b.ValidateErr(); err != nil {
 		return err
 	}
-	b.buffer.SetName(n)
+	if err = b.buffer.SetName(n); err != nil {
+		return err
+	}
 	b.Hash()
 	return nil
 }
 
-func (b *Buffer) GetType() datatypes.PType {
-	if b == nil {
-		return datatypes.PT_Empty
+func (b *Buffer) GetType() (datatypes.PType, error) {
+	if err := vpnerrors.CheckForNil(b); err != nil {
+		return datatypes.PT_Error, err
 	}
 	if err := b.ValidateErr(); err != nil {
-		return datatypes.PT_Empty
+		return datatypes.PT_Empty, err
 	}
 	return b.buffer.GetPType()
 }
 
 func (b *Buffer) PopCopy() (di interfaces.DataInterface, err error) {
+	if err := vpnerrors.CheckForNil(b); err != nil {
+		return nil, err
+	}
 	if b == nil {
 		return nil, vpnerrors.NewErrNilMethod("SetName()")
 	}
 	if err = b.ValidateErr(); err != nil {
 		return nil, err
 	}
-	return b.buffer.PopCopy(), nil
+	return b.buffer.PopCopy()
 }
 
 func (b *Buffer) Pop() (di interfaces.DataInterface, err error) {
+	if err := vpnerrors.CheckForNil(b); err != nil {
+		return nil, err
+	}
 	if b == nil {
 		return nil, vpnerrors.NewErrNilMethod("Pop()")
 	}
 	if err = b.ValidateErr(); err != nil {
 		return nil, err
 	}
-	di = b.buffer.Pop()
+	if di, err = b.buffer.Pop(); err != nil {
+		return
+	}
+	var l uint16
+	if l, err = di.Length(); err != nil {
+		return nil, err
+	}
 	b.DecHeaderCount()
-	b.DecHeaderLength(di.Length())
+	b.DecHeaderLength(l)
 	b.Hash()
 	return di, nil
 }
 
 func (b *Buffer) Push(di interfaces.DataInterface) (err error) {
-	if b == nil {
-		return vpnerrors.NewErrNilMethod("Push()")
+	if err := vpnerrors.CheckForNil(b); err != nil {
+		return err
 	}
-	if di == nil {
-		return vpnerrors.NewErrBufferInvalidData("Push nil")
+	if err := vpnerrors.CheckForNil(di); err != nil {
+		return err
 	}
-	b.buffer.Write(di.ToByte())
-	b.IncHeaderLength(di.Length())
+	if buf, err := di.ToByte(); err != nil {
+		return err
+	} else {
+		b.buffer.Write(buf)
+	}
+	if l, err := di.Length(); err != nil {
+		return err
+	} else {
+		b.IncHeaderLength(l)
+	}
 	b.IncHeaderCount()
 	b.Hash()
 	return nil
@@ -247,50 +271,48 @@ func (b *Buffer) Truncate() {
 }
 
 // func (b *Buffer) ReadRaw() bytes.Buffer {
-func (b *Buffer) ReadRaw() []byte {
-	if b == nil {
-		loggy.Errorf("Nil Buffer ReadRaw()")
-		return nil
+func (b *Buffer) ReadRaw() (by []byte, err error) {
+	if err := vpnerrors.CheckForNil(b); err != nil {
+		return nil, err
 	}
 
 	if err := b.ValidateErr(); err != nil {
-		loggy.Errorf("ReadRaw() failed: %s", err)
-		return nil
+		return nil, err
 	}
 	b.Hash()
-	return b.buffer.Buffer.Bytes()
+	return b.buffer.Buffer.Bytes(), nil
 }
 
 func (b *Buffer) RawBytesBuffer() *bytes.Buffer {
-	if b == nil {
-		loggy.Errorf("Nil Buffer RawBytesBuffer()")
+	if err := vpnerrors.CheckForNil(b); err != nil {
+		loggy.Errorf("%s", err)
 		return nil
 	}
 	if err := b.ValidateErr(); err != nil {
+		loggy.Errorf("%s", err)
 		return nil
 	}
 	b.Hash()
 	return &b.buffer.Buffer
 }
 
-func (b *Buffer) Clone() (clone *bytes.Buffer) {
-	if b == nil {
-		loggy.Errorf("Nil Buffer Clone()")
-		return nil
+func (b *Buffer) Clone() (clone *bytes.Buffer, err error) {
+	if err := vpnerrors.CheckForNil(b); err != nil {
+		return nil, err
 	}
 	if err := b.ValidateErr(); err != nil {
-		return nil
+		return nil, err
 	}
 	b.Hash()
 	clone = bytes.NewBuffer(b.buffer.Buffer.Bytes())
-	return clone
+	return clone, nil
 }
 
 // Typically this is called from the network connection
 // Validate the buffer after it is written
 func (b *Buffer) WriteRaw(bb *bytes.Buffer) (n int, err error) {
-	if b == nil {
-		return 0, vpnerrors.NewErrNilMethod("WriteRaw()")
+	if err := vpnerrors.CheckForNil(b); err != nil {
+		return 0, err
 	}
 	if err = b.ValidateErr(); err != nil {
 		return 0, nil
@@ -334,8 +356,8 @@ func (b *Buffer) WriteRaw(bb *bytes.Buffer) (n int, err error) {
 //
 // --
 func (b *Buffer) DumpHeader() (ret string) {
-	if b == nil {
-		return fmt.Sprintf("DumpHeader Error Nil Buffer Pointer")
+	if err := vpnerrors.CheckForNil(b); err != nil {
+		return fmt.Sprintf("%s", err)
 	}
 	return fmt.Sprintf("Buffer[%d]:V:0x%02x H:0x%02x L:0x%02x C:0x%02x", b.serial, b.GetHeaderVersion(), b.GetHeaderHash(), b.GetHeaderLength(), b.GetHeaderCount())
 }
@@ -344,8 +366,8 @@ func (b *Buffer) DumpHeader() (ret string) {
 //
 // --
 func (b *Buffer) Dump() (ret string) {
-	if b == nil {
-		return fmt.Sprintf("Dump Error Nil Buffer Pointer")
+	if err := vpnerrors.CheckForNil(b); err != nil {
+		return fmt.Sprintf("%s", err)
 	}
 
 	ret = b.DumpHeader() + "Bytes:"
@@ -367,8 +389,8 @@ func (b *Buffer) Dump() (ret string) {
 //
 // --
 func (b *Buffer) String() (ret string) {
-	if b == nil {
-		return fmt.Sprintf("String() Error Nil Buffer Pointer")
+	if err := vpnerrors.CheckForNil(b); err != nil {
+		return fmt.Sprintf("%s", err)
 	}
 	if err := b.ValidateErr(); err != nil {
 		return fmt.Sprintf("String Error Nil Buffer Pointer")
@@ -376,17 +398,23 @@ func (b *Buffer) String() (ret string) {
 
 	copy := New()
 	copy.SetActive()
-	copy.WriteRaw(b.Clone())
+	if clone, err := b.Clone(); err != nil {
+		loggy.Errorf("%s", err)
+		return ""
+	} else {
+		copy.WriteRaw(clone)
+	}
 
 	ret = b.DumpHeader()
 
 	for i := copy.GetHeaderCount(); i > 0; i = copy.GetHeaderCount() {
+		var err error
 		var d datatypes.PDest
 		var t datatypes.PType
-		if d = copy.GetDest(); d == datatypes.PD_Error {
+		if d, err = copy.GetDest(); err != nil {
 			return fmt.Sprintf("String Error GetDest()")
 		}
-		if t = copy.GetType(); t == datatypes.PT_Empty {
+		if t, err = copy.GetType(); err != nil {
 			return fmt.Sprintf("String Error GetType()")
 		}
 		ret = ret + fmt.Sprintf(" [%d]%s:%s", i, d, t)
@@ -397,8 +425,8 @@ func (b *Buffer) String() (ret string) {
 }
 
 func (b *Buffer) ValidHash() bool {
-	if b == nil {
-		loggy.Debugf("ValidHash NIL Method")
+	if err := vpnerrors.CheckForNil(b); err != nil {
+		loggy.Errorf("%s", err)
 		return false
 	}
 
@@ -415,8 +443,8 @@ func (b *Buffer) ValidHash() bool {
 }
 
 func (b *Buffer) Hash() (err error) {
-	if b == nil {
-		return vpnerrors.NewErrNilMethod("Hash()")
+	if err := vpnerrors.CheckForNil(b); err != nil {
+		return err
 	}
 	if err = b.ValidateErr(); err != nil {
 		return vpnerrors.NewErrBufferInvalidHash("Nil pointer")
@@ -430,8 +458,8 @@ func (b *Buffer) Hash() (err error) {
 }
 
 func (b *Buffer) GenHash() (u uint16, err error) {
-	if b == nil {
-		return 0, vpnerrors.NewErrNilMethod("Hash()")
+	if err := vpnerrors.CheckForNil(b); err != nil {
+		return 0, err
 	}
 	if err = b.ValidateErr(); err != nil {
 		return 0, vpnerrors.NewErrBufferInvalidHash("Nil pointer")

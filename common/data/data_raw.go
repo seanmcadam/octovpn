@@ -6,6 +6,7 @@ import (
 	"github.com/seanmcadam/loggy"
 	"github.com/seanmcadam/octovpn/common/dataconv"
 	"github.com/seanmcadam/octovpn/common/datatypes"
+	"github.com/seanmcadam/octovpn/common/vpnerrors"
 	"github.com/seanmcadam/octovpn/interfaces"
 )
 
@@ -28,12 +29,18 @@ func NewRaw(pdest datatypes.PDest, raw []byte) interfaces.DataInterface {
 	return de
 }
 
-func (d *DataRawStruct) Length() uint16 {
-	return d.length
+func (d *DataRawStruct) Length() (l uint16, err error) {
+	if err = vpnerrors.CheckForNil(d); err != nil {
+		return 0, err
+	}
+	return d.length, nil
 }
 
-func (d *Data) RawPop() (de *DataRawStruct) {
-	d.checkmethodfornil()
+func (d *Data) RawPop() (de *DataRawStruct, err error) {
+	if err = vpnerrors.CheckForNil(d); err != nil {
+		return nil, err
+	}
+
 	de = &DataRawStruct{
 		Pdest: datatypes.PDest(d.TrimLastBytes(1)[0]),
 		Ptype: datatypes.PType(d.TrimLastBytes(1)[0]),
@@ -48,11 +55,14 @@ func (d *Data) RawPop() (de *DataRawStruct) {
 		loggy.FatalfStack("Payload Copy Lengths not equal %d != %d", n, de.length)
 	}
 
-	return de
+	return de, nil
 }
 
-func (d *Data) RawPopCopy() (de *DataRawStruct) {
-	d.checkmethodfornil()
+func (d *Data) RawPopCopy() (de *DataRawStruct, err error) {
+	if err = vpnerrors.CheckForNil(d); err != nil {
+		return nil, err
+	}
+
 	de = &DataRawStruct{
 		Pdest: datatypes.PDest(d.PeekLastBytes(1)[0]),
 		Ptype: datatypes.PType(d.PeekLastBytes(2)[0]),
@@ -66,47 +76,60 @@ func (d *Data) RawPopCopy() (de *DataRawStruct) {
 		loggy.FatalfStack("Lengths not equal %d != %d", n, de.length)
 	}
 
-	return de
+	return de, nil
 }
 
-func (c DataRawStruct) GetDest() datatypes.PDest {
-	c.checkmethodfornil()
-	return c.Pdest
+func (d *DataRawStruct) GetDest() (pd datatypes.PDest, err error) {
+	if err = vpnerrors.CheckForNil(d); err != nil {
+		return datatypes.PD_Error, err
+	}
+	return d.Pdest, nil
 }
 
-func (c DataRawStruct) GetPType() datatypes.PType {
-	c.checkmethodfornil()
-	return c.Ptype
-}
-func (c DataRawStruct) GetCount() uint64 {
-	c.checkmethodfornil()
-	return 0
-}
-func (c DataRawStruct) ToByte() []byte {
-	c.checkmethodfornil()
-	var b []byte
+func (d *DataRawStruct) GetPType() (pt datatypes.PType, err error) {
+	if err = vpnerrors.CheckForNil(d); err != nil {
+		return datatypes.PT_Error, err
+	}
 
-	plen := datatypes.PLen(c.Ptype & 0x0F)
+	return d.Ptype, nil
+}
+func (d *DataRawStruct) GetCount() (count uint64, err error) {
+	return 0, vpnerrors.NewErrInterfaceUnsupportedFunc("GetCount()")
+}
+
+func (d *DataRawStruct) ToByte() (b []byte, err error) {
+	if err = vpnerrors.CheckForNil(d); err != nil {
+		return nil, err
+	}
+
+	plen := datatypes.PLen(d.Ptype & 0x0F)
 	switch plen {
 	case datatypes.PL_0:
 	default:
-		loggy.FatalfStack("%s", c.Ptype)
+		return nil, vpnerrors.NewErrDataBadPLen("")
 	}
 
-	b = append(b, c.payload...)
-	b = append(b, dataconv.Uint16BigEndianToBytes(c.length)...)
-	b = append(b, byte(c.Ptype))
-	b = append(b, byte(c.Pdest))
+	b = append(b, d.payload...)
+	b = append(b, dataconv.Uint16BigEndianToBytes(d.length)...)
+	b = append(b, byte(d.Ptype))
+	b = append(b, byte(d.Pdest))
 
-	return b
+	return b, nil
 }
 
 func (c *DataRawStruct) String() string {
-	return fmt.Sprintf("Data Pong Dest:%s Ptype:%s", c.GetDest(), c.GetPType())
-}
-
-func (c *DataRawStruct) checkmethodfornil() {
-	if c == nil {
-		loggy.FatalStack("*Data Nil Method")
+	var err error
+	if err = vpnerrors.CheckForNil(c); err != nil {
+		return fmt.Sprintf("%s", err)
 	}
+
+	var d datatypes.PDest
+	var t datatypes.PType
+	if d, err = c.GetDest(); err != nil {
+		return fmt.Sprintf("%s", err)
+	}
+	if t, err = c.GetPType(); err != nil {
+		return fmt.Sprintf("%s", err)
+	}
+	return fmt.Sprintf("Data Ping Dest:%s Ptype:%s", d, t)
 }
