@@ -1,0 +1,26 @@
+{
+  "router": {
+    "id": 1,
+    "name": "DefaultRouter",
+    "site": [
+      {
+        "name": "DefaultSiteTap",
+        "tap": {
+          "name": "DefaultTap",
+          "ip": "10.0.0.1",
+          "mask": "255.255.255.0",
+          "mtu": 1420
+        }
+      },
+      {
+        "name": "DefaultSiteSink",
+        "tap": {
+          "name": "DefaultSink",
+          "ip": "10.0.0.1",
+          "mask": "255.255.255.0",
+          "mtu": 65000
+        }
+      }
+    ]
+  }
+}

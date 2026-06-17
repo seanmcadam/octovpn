@@ -1,0 +1,23 @@
+
+{
+  "id": 1,
+  "name": "DefaultRouter",
+  "site": [
+    {
+      "name": "DefaultSiteTransTcpClient",
+      "transport": [
+        {
+          "name": "TestTcpClientTransport",
+          "tcp_client": [
+            {
+              "name": "TestTcpClient",
+              "host": "localhost",
+              "port": "28080",
+              "mtu": "1420"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

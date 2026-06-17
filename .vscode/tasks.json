@@ -1,0 +1,22 @@
+{
+    "version": "2.0.0",
+    "tasks": [
+        {
+            "label": "Set CAP_NET_ADMIN",
+            "type": "shell",
+            "command": "bash",
+            "args": [
+                "-c",
+                "echo 'Setting CAP_NET_ADMIN capability...' && sudo setcap cap_net_admin+ep ./octovpn && echo 'Capability set successfully' && getcap ./octovpn"
+            ],
+            "group": "build",
+            "presentation": {
+                "echo": true,
+                "reveal": "always",
+                "focus": false,
+                "panel": "shared"
+            },
+            "problemMatcher": []
+        }
+    ]
+}
