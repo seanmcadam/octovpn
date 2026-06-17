@@ -55,7 +55,8 @@ func (ipc *TCPConnStruct) setError(e error) {
 	if ipc.err == nil {
 		ipc.err = e
 		if ipc.conn != nil {
-			ipc.conn.Close() // Close the underlying connection on error
+			ipc.conn.Close()
+			ipc.conn = nil
 		}
 		ipc.cancel() // Signal the context to stop
 	}

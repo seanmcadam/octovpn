@@ -86,5 +86,6 @@ func TestTransport_ReadWrite(t *testing.T) {
 	th.AddLayer(ipc3)
 	th.AddLayer(ipc4)
 
-	<-l.(*TestHarness).layer.Ctx().Done()
+	time.Sleep(2 * time.Second)
+	th.Close()
 }

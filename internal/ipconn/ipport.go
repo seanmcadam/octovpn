@@ -58,7 +58,7 @@ func NewIPPortHost(proto IPProtoType, host string, port IPPortType) (i *IPPortSt
 	if port == 0 || port == 65535 {
 		log.Fatalf("NewIPPort: port cannot be 0 or 65535")
 	}
-	ipa, err = net.ResolveIPAddr(string(proto), host) // Validate the host
+	ipa, err = net.ResolveIPAddr("ip", host)
 	if err != nil {
 		log.Fatalf("NewIPPort: ResolveIPAddr failed: %v", err)
 	}

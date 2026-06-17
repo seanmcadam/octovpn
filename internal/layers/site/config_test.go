@@ -85,18 +85,18 @@ func TestDefaultSiteTunConfig(t *testing.T) {
 	}
 }
 func TestDefaultSiteTransConfig(t *testing.T) {
-	cfg := DefaultSiteSinkConfig()
+	cfg := DefaultSiteTransTcpClientConfig()
 	if cfg == nil {
-		t.Fatal("DefaultSiteSinkConfig returned nil")
+		t.Fatal("DefaultSiteTransTcpClientConfig returned nil")
 	}
-	if cfg.Name != defaultSiteSinkName {
-		t.Errorf("expected Name to be '%s', got '%s'",defaultSiteSinkName, cfg.Name)
+	if cfg.Name != defaultSiteTransTcpClientName {
+		t.Errorf("expected Name to be '%s', got '%s'", defaultSiteTransTcpClientName, cfg.Name)
 	}
 	if cfg.Transport == nil {
 		t.Fatal("expected Transport to be non-nil")
 	}
-	if len(cfg.Transport) != 0 {
-		t.Errorf("expected 0 transport configs, got %d", len(cfg.Transport))
+	if len(cfg.Transport) != 1 {
+		t.Errorf("expected 1 transport config, got %d", len(cfg.Transport))
 	}
 	if cfg.Tap != nil {
 		t.Error("expected Tap to be nil")

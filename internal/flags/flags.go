@@ -8,6 +8,7 @@ import (
 	"octovpn/internal/layers/router"
 	"os"
 	"regexp"
+	"strings"
 )
 
 // Global variables to store command line flags
@@ -67,7 +68,10 @@ func init() {
 	Help = flag.Bool("help", false, "show help message")
 	Example = flag.String("example", "", "show example configuration JSON: Tap, Tun, TcpClient, TcpServer, UdpClient, UdpServer")
 
-	// Parse command line flags
+	if runningGoTest() {
+		return
+	}
+
 	flag.Parse()
 
 	// Show help if requested
@@ -143,4 +147,16 @@ func printRouterConfig(cfg *router.RouterConfig) {
 	}
 	fmt.Println(string(jsonData))
 	fmt.Println()
+}
+
+func runningGoTest() bool {
+	if strings.HasSuffix(os.Args[0], ".test") {
+		return true
+	}
+	for _, arg := range os.Args[1:] {
+		if strings.HasPrefix(arg, "-test.") {
+			return true
+		}
+	}
+	return false
 }

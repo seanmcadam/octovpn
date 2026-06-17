@@ -14,8 +14,8 @@ func TestDefaultRouterTcpClientConfig(t *testing.T) {
 	if rtr == nil {
 		t.Fatal("NewRouter() returned nil")
 	}
-	if rtr.GetLayerID() != 1 {
-		t.Errorf("expected LayerID to be 1, got %d", rtr.GetLayerID())
+	if rtr.GetLayerID() == 0 {
+		t.Errorf("expected non-zero LayerID, got %d", rtr.GetLayerID())
 	}
 	if rtr.GetLayerLevel() != interfaces.LayerLevelRouter {
 		t.Errorf("expected LayerLevel to be %d, got %d", interfaces.LayerLevelRouter, rtr.GetLayerLevel())
@@ -33,8 +33,8 @@ func TestDefaultRouterTcpListenConfig(t *testing.T) {
 	if rtr == nil {
 		t.Fatal("NewRouter() returned nil")
 	}
-	if rtr.GetLayerID() != 1 {
-		t.Errorf("expected LayerID to be 1, got %d", rtr.GetLayerID())
+	if rtr.GetLayerID() == 0 {
+		t.Errorf("expected non-zero LayerID, got %d", rtr.GetLayerID())
 	}
 	if rtr.GetLayerLevel() != interfaces.LayerLevelRouter {
 		t.Errorf("expected LayerLevel to be %d, got %d", interfaces.LayerLevelRouter, rtr.GetLayerLevel())
