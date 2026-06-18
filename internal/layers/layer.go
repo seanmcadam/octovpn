@@ -95,11 +95,13 @@ func (z LayerStruct) Register(msgName interfaces.MsgNameType, up func(interfaces
 }
 
 func (z *LayerStruct) Msg(m interfaces.MsgInterface) error {
-	select {
-	case <-z.ctx.Done():
-		return interfaces.LayerClosedErr
-	case z.msgChan <- m:
-		return nil
+	for {
+		select {
+		case <-z.ctx.Done():
+			return interfaces.LayerClosedErr
+		case z.msgChan <- m:
+			return nil
+		}
 	}
 }
 
@@ -138,10 +140,16 @@ func (c *LayerStruct) SendToParent(m interfaces.MsgInterface) error {
 		fmt.Printf("SendToParent: Layer %d has no parent channel to send to", c.GetLayerID())
 		return fmt.Errorf("Layer %d has no parent channel to send to", c.GetLayerID())
 	}
-	// fmt.Printf("SendToParent: Layer %d: Sending message %T %s to parent\n", c.GetLayerID(), m, msg.MsgSprintf(m))
-	c.parentChanFn() <- m
-	// fmt.Printf("SendToParent: Layer %d: Sent message %T to parent\n", c.GetLayerID(), m)
-	return nil
+	parent := c.parentChanFn()
+	for {
+		select {
+		case <-c.ctx.Done():
+			fmt.Printf("SendToParent Layer %d: Context closed, not sending %T to parent\n", c.GetLayerID(), m)
+			return nil
+		case parent <- m:
+			return nil
+		}
+	}
 }
 
 func (z *LayerStruct) GoRunFn(fn func()) {
@@ -184,7 +192,7 @@ func (z *LayerStruct) ConnectionHandler(m interfaces.MsgInterface) error {
 	case interfaces.CONNECTION_LOSSPCT:
 		// z.SetLossPct(msg.GetLosspct())
 	default:
-		panic(fmt.Sprintf("ConnMgr: Unknown connection message type %T", name.String()))
+		panic(fmt.Sprintf("ConnMgr: Unknown connection message type %s", name.String()))
 	}
 	return nil
 }

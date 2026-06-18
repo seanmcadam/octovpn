@@ -32,7 +32,8 @@ func NewRouter(config *RouterConfig, msgFn func() chan<- interfaces.MsgInterface
 
 	l.layer.Register(interfaces.PACKET_IP4, l.RouteIp, l.Drop)
 	l.layer.Register(interfaces.PACKET_IP6, l.RouteIp, l.Drop)
-	l.layer.Register(interfaces.PACKET_IP, l.RouteEth, l.Drop)
+	l.layer.Register(interfaces.PACKET_IP, l.RouteIp, l.Drop)
+	l.layer.Register(interfaces.PACKET_ETH, l.RouteEth, l.Drop)
 	l.layer.Register(interfaces.PING_CONN, l.Drop, l.Drop)
 	l.layer.Register(interfaces.PONG_CONN, l.Drop, l.Drop)
 	l.layer.Register(interfaces.PING_TRANS, l.Drop, l.Drop)
@@ -96,8 +97,14 @@ func (z *Router) closeConnection(m interfaces.MsgInterface) error {
 }
 
 func (z *Router) SendToChild(m interfaces.MsgInterface) error {
-	// HERE
-	return nil
+	var firstErr error
+	z.site.ForEach(func(s *site.Site) bool {
+		if err := s.Msg(m); err != nil && firstErr == nil {
+			firstErr = err
+		}
+		return true
+	})
+	return firstErr
 }
 
 func (z *Router) Send(m interfaces.MsgInterface) error {
@@ -157,15 +164,5 @@ func (z *Router) RouteIpAdd(ip *net.IPNet, layer interfaces.LayerInterface) erro
 }
 func (z *Router) RouteIpDel(ip *net.IPNet) error {
 	z.ip.DeleteByNetwork(ip)
-	return nil
-}
-
-func (z *Router) RouteIp(m interfaces.MsgInterface) error {
-	//return z.ip.Route(m)
-	return nil
-}
-
-func (z *Router) RouteEth(m interfaces.MsgInterface) error {
-	// return z.eth.Msg(m)
 	return nil
 }

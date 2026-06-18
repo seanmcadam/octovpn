@@ -1,7 +1,7 @@
 package ipconn
 
 import (
-	"log"
+	"fmt"
 	"net"
 )
 
@@ -34,44 +34,40 @@ type IPPortStruct struct {
 	Proto IPProtoType
 }
 
-func NewIPPort(proto IPProtoType, ip IPType, port IPPortType) *IPPortStruct {
+func NewIPPort(proto IPProtoType, ip IPType, port IPPortType) (*IPPortStruct, error) {
 	if ip == nil {
-		log.Fatalf("NewIPPort: nil IP provided")
+		return nil, fmt.Errorf("NewIPPort: nil IP provided")
 	}
 	if port == 0 || port == 65535 {
-		log.Fatalf("NewIPPort: port cannot be 0 or 65535")
+		return nil, fmt.Errorf("NewIPPort: port cannot be 0 or 65535")
 	}
 
 	return &IPPortStruct{
 		IP:    ip,
 		Port:  port,
 		Proto: proto,
-	}
+	}, nil
 }
 
-func NewIPPortHost(proto IPProtoType, host string, port IPPortType) (i *IPPortStruct, err error) {
-	var ipa *net.IPAddr
-
+func NewIPPortHost(proto IPProtoType, host string, port IPPortType) (*IPPortStruct, error) {
 	if host == "" {
-		log.Fatalf("NewIPPort: No Host provided")
+		return nil, fmt.Errorf("NewIPPort: no host provided")
 	}
 	if port == 0 || port == 65535 {
-		log.Fatalf("NewIPPort: port cannot be 0 or 65535")
-	}
-	ipa, err = net.ResolveIPAddr("ip", host)
-	if err != nil {
-		log.Fatalf("NewIPPort: ResolveIPAddr failed: %v", err)
-	}
-	if ipa == nil || ipa.IP == nil {
-		log.Fatalf("NewIPPort: ResolveIPAddr returned nil IP for host %s", host)
+		return nil, fmt.Errorf("NewIPPort: port cannot be 0 or 65535")
 	}
 
-	i = &IPPortStruct{
+	ipa, err := net.ResolveIPAddr("ip", host)
+	if err != nil {
+		return nil, fmt.Errorf("NewIPPort: ResolveIPAddr failed: %w", err)
+	}
+	if ipa == nil || ipa.IP == nil {
+		return nil, fmt.Errorf("NewIPPort: ResolveIPAddr returned nil IP for host %s", host)
+	}
+
+	return &IPPortStruct{
 		IP:    IPType(ipa),
 		Port:  port,
 		Proto: proto,
-	}
-
-	return
+	}, nil
 }
-

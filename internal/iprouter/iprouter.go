@@ -23,19 +23,35 @@ type TrieNode struct {
 	hasRoute bool                      // True if this node represents a complete route
 }
 
-// Router manages IP routing information for both IPv4 and IPv6 using a trie structure
+// Router manages IP routing information for both IPv4 and IPv6 using separate trie roots
 type Router struct {
 	mu        sync.RWMutex
-	root      *TrieNode
+	root4     *TrieNode
+	root6     *TrieNode
 	monitored map[uintptr]struct{}
 }
 
 // New creates and initializes a new router
 func New() *Router {
 	return &Router{
-		root:      &TrieNode{},
+		root4:     &TrieNode{},
+		root6:     &TrieNode{},
 		monitored: make(map[uintptr]struct{}),
 	}
+}
+
+func (r *Router) trieRootForNet(ipNet *net.IPNet) (*TrieNode, []byte) {
+	if ipBytes := ipNet.IP.To4(); ipBytes != nil {
+		return r.root4, ipBytes
+	}
+	return r.root6, ipNet.IP.To16()
+}
+
+func (r *Router) trieRootForIP(ip net.IP) (*TrieNode, []byte) {
+	if ipBytes := ip.To4(); ipBytes != nil {
+		return r.root4, ipBytes
+	}
+	return r.root6, ip.To16()
 }
 
 // Add adds a new route entry for the given IP network and layer
@@ -90,15 +106,7 @@ func layerPtr(layer interfaces.LayerInterface) uintptr {
 // addToTrie adds a route to the trie structure
 func (r *Router) addToTrie(ipNet *net.IPNet, layer interfaces.LayerInterface) {
 	prefixLen, _ := ipNet.Mask.Size()
-	ip := ipNet.IP
-
-	// Convert IP to bytes for bit traversal
-	ipBytes := ip.To4()
-	if ipBytes == nil {
-		ipBytes = ip.To16()
-	}
-
-	current := r.root
+	current, ipBytes := r.trieRootForNet(ipNet)
 
 	// Traverse the trie based on the network prefix
 	for i := 0; i < prefixLen; i++ {
@@ -140,8 +148,9 @@ func (r *Router) Delete(layer interfaces.LayerInterface) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 
-	// Remove routes with the specified layer from trie
-	r.deleteFromTrie(r.root, layer)
+	// Remove routes with the specified layer from both tries
+	r.deleteFromTrie(r.root4, layer)
+	r.deleteFromTrie(r.root6, layer)
 }
 
 // DeleteByLayer is an alias for Delete for clarity
@@ -159,10 +168,12 @@ func (r *Router) DeleteByIP(ip net.IP) {
 	}
 
 	var layersToDelete []interfaces.LayerInterface
-	r.collectLayersForIP(r.root, ip, &layersToDelete)
+	r.collectLayersForIP(r.root4, ip, &layersToDelete)
+	r.collectLayersForIP(r.root6, ip, &layersToDelete)
 
 	for _, layer := range layersToDelete {
-		r.deleteFromTrie(r.root, layer)
+		r.deleteFromTrie(r.root4, layer)
+		r.deleteFromTrie(r.root6, layer)
 	}
 }
 
@@ -210,12 +221,7 @@ func (r *Router) deleteByNetwork(ipNet *net.IPNet) {
 		return
 	}
 
-	ipBytes := ipNet.IP.To4()
-	if ipBytes == nil {
-		ipBytes = ipNet.IP.To16()
-	}
-
-	current := r.root
+	current, ipBytes := r.trieRootForNet(ipNet)
 	path := []*TrieNode{current}
 
 	for i := 0; i < prefixLen; i++ {
@@ -302,6 +308,11 @@ func (r *Router) layersEqual(a, b interfaces.LayerInterface) bool {
 	if a == nil || b == nil {
 		return a == b
 	}
+	av := reflect.ValueOf(a)
+	bv := reflect.ValueOf(b)
+	if av.Kind() == reflect.Pointer && bv.Kind() == reflect.Pointer && !av.IsNil() && !bv.IsNil() {
+		return av.Pointer() == bv.Pointer()
+	}
 	return a.GetLayerID() == b.GetLayerID()
 }
 
@@ -334,13 +345,7 @@ func (r *Router) LookupIP(ip net.IP) (interfaces.LayerInterface, bool) {
 
 // lookupInTrie performs the actual trie lookup
 func (r *Router) lookupInTrie(ip net.IP) (interfaces.LayerInterface, bool) {
-	// Convert IP to bytes for bit traversal
-	ipBytes := ip.To4()
-	if ipBytes == nil {
-		ipBytes = ip.To16()
-	}
-
-	current := r.root
+	current, ipBytes := r.trieRootForIP(ip)
 	lastMatch := -1
 	var lastMatchLayer interfaces.LayerInterface
 
@@ -387,7 +392,8 @@ func (r *Router) GetRoutes() []RouteEntry {
 	defer r.mu.RUnlock()
 
 	var routes []RouteEntry
-	r.collectRoutes(r.root, nil, 0, &routes)
+	r.collectRoutes(r.root4, nil, 0, &routes)
+	r.collectRoutes(r.root6, nil, 0, &routes)
 	return routes
 }
 
@@ -455,7 +461,8 @@ func (r *Router) GetRoutesByLayer(layer interfaces.LayerInterface) []RouteEntry 
 	defer r.mu.RUnlock()
 
 	var result []RouteEntry
-	r.collectRoutesByLayer(r.root, nil, 0, layer, &result)
+	r.collectRoutesByLayer(r.root4, nil, 0, layer, &result)
+	r.collectRoutesByLayer(r.root6, nil, 0, layer, &result)
 	return result
 }
 
@@ -518,7 +525,7 @@ func (r *Router) collectRoutesByLayer(node *TrieNode, prefix []byte, depth int, 
 func (r *Router) Count() int {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
-	return r.countRoutes(r.root)
+	return r.countRoutes(r.root4) + r.countRoutes(r.root6)
 }
 
 // countRoutes recursively counts all routes in the trie
@@ -543,5 +550,6 @@ func (r *Router) countRoutes(node *TrieNode) int {
 func (r *Router) Clear() {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	r.root = &TrieNode{}
+	r.root4 = &TrieNode{}
+	r.root6 = &TrieNode{}
 }

@@ -2,6 +2,7 @@ package ethrouter
 
 import (
 	"net"
+	"reflect"
 	"sync"
 
 	"octovpn/internal/interfaces"
@@ -23,14 +24,36 @@ type TrieNode struct {
 
 // Router manages Ethernet routing information using MAC addresses with a trie structure
 type Router struct {
-	mu   sync.RWMutex
-	root *TrieNode
+	mu        sync.RWMutex
+	root      *TrieNode
+	monitored map[uintptr]struct{}
 }
 
 // New creates and initializes a new router
 func New() *Router {
 	return &Router{
-		root: &TrieNode{},
+		root:      &TrieNode{},
+		monitored: make(map[uintptr]struct{}),
+	}
+}
+
+func layerPtr(layer interfaces.LayerInterface) uintptr {
+	if layer == nil {
+		return 0
+	}
+	v := reflect.ValueOf(layer)
+	if v.Kind() != reflect.Pointer || v.IsNil() {
+		return 0
+	}
+	return v.Pointer()
+}
+
+func (r *Router) startMonitor(layer interfaces.LayerInterface) {
+	if key := layerPtr(layer); key != 0 {
+		if _, ok := r.monitored[key]; !ok {
+			r.monitored[key] = struct{}{}
+			go r.monitorLayer(layer, key)
+		}
 	}
 }
 
@@ -43,9 +66,7 @@ func (r *Router) Add(mac net.HardwareAddr, layer interfaces.LayerInterface) erro
 
 	// Add route to trie
 	r.addToTrie(mac, layer)
-
-	// Start monitoring the layer's context for automatic deletion
-	go r.monitorLayer(layer)
+	r.startMonitor(layer)
 
 	return nil
 }
@@ -55,11 +76,8 @@ func (r *Router) AddMAC(mac net.HardwareAddr, layer interfaces.LayerInterface) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 
-	// Add route to trie
 	r.addToTrie(mac, layer)
-
-	// Start monitoring the layer's context for automatic deletion
-	go r.monitorLayer(layer)
+	r.startMonitor(layer)
 }
 
 // addToTrie adds a route to the trie structure
@@ -91,11 +109,13 @@ func (r *Router) addToTrie(mac net.HardwareAddr, layer interfaces.LayerInterface
 }
 
 // monitorLayer monitors a layer's Done() channel and removes the route when the layer terminates
-func (r *Router) monitorLayer(layer interfaces.LayerInterface) {
+func (r *Router) monitorLayer(layer interfaces.LayerInterface, key uintptr) {
 	<-layer.Done()
 
-	// Layer has terminated, remove all routes associated with this layer
-	// Use a goroutine to avoid potential deadlocks
+	r.mu.Lock()
+	delete(r.monitored, key)
+	r.mu.Unlock()
+
 	go r.DeleteByLayer(layer)
 }
 

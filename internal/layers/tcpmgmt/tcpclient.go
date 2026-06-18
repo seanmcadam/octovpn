@@ -103,13 +103,13 @@ func (z *TcpClient) goTcpClient() {
 			return
 		}
 
-		go func() {
-			time.Sleep(30 * time.Second)
+		connTimer := time.AfterFunc(30*time.Second, func() {
 			z.layer.Log("TCPClient: Connection timeout after 30 seconds")
 			ipconn.Close()
-		}()
+		})
 
 		<-ipconn.Ctx().Done()
+		connTimer.Stop()
 	}
 
 }

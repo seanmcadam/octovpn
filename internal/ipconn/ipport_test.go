@@ -10,7 +10,10 @@ func TestNewIPPort_Valid(t *testing.T) {
 	port := IPPortType(8080)
 	proto := IPProtoTCP
 
-	ipPort := NewIPPort(proto, ip, port)
+	ipPort, err := NewIPPort(proto, ip, port)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
 	if ipPort == nil {
 		t.Fatal("Expected non-nil IPPortStruct")
 	}
@@ -26,11 +29,18 @@ func TestNewIPPort_Valid(t *testing.T) {
 }
 
 func TestNewIPPort_NilIP(t *testing.T) {
-	t.Skip("NewIPPort uses log.Fatal which cannot be tested with recover")
+	_, err := NewIPPort(IPProtoTCP, nil, IPPortType(8080))
+	if err == nil {
+		t.Fatal("expected error for nil IP")
+	}
 }
 
 func TestNewIPPort_InvalidPort(t *testing.T) {
-	t.Skip("NewIPPort uses log.Fatal which cannot be tested with recover")
+	ip := &net.IPAddr{IP: net.ParseIP("192.168.1.1")}
+	_, err := NewIPPort(IPProtoTCP, ip, 0)
+	if err == nil {
+		t.Fatal("expected error for port 0")
+	}
 }
 
 func TestNewIPPortHost_Valid(t *testing.T) {
@@ -57,13 +67,22 @@ func TestNewIPPortHost_Valid(t *testing.T) {
 }
 
 func TestNewIPPortHost_EmptyHost(t *testing.T) {
-	t.Skip("NewIPPortHost uses log.Fatal which cannot be tested with recover")
+	_, err := NewIPPortHost(IPProtoTCP, "", 8080)
+	if err == nil {
+		t.Fatal("expected error for empty host")
+	}
 }
 
 func TestNewIPPortHost_InvalidPort(t *testing.T) {
-	t.Skip("NewIPPortHost uses log.Fatal which cannot be tested with recover")
+	_, err := NewIPPortHost(IPProtoTCP, "127.0.0.1", 0)
+	if err == nil {
+		t.Fatal("expected error for port 0")
+	}
 }
 
 func TestNewIPPortHost_InvalidHost(t *testing.T) {
-	t.Skip("NewIPPortHost uses log.Fatal which cannot be tested with recover")
+	_, err := NewIPPortHost(IPProtoTCP, "invalid_host_name", 8080)
+	if err == nil {
+		t.Fatal("expected error for invalid host")
+	}
 }

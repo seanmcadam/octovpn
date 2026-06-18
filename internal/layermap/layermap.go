@@ -62,3 +62,13 @@ func (z *LayerMap[T]) GetBestConnection() T {
 	}
 	return bestConn
 }
+
+func (z *LayerMap[T]) ForEach(fn func(T) bool) {
+	z.mu.Lock()
+	defer z.mu.Unlock()
+	for _, item := range z.C {
+		if !fn(item) {
+			return
+		}
+	}
+}

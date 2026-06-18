@@ -20,11 +20,9 @@ type ConnMgr struct {
 
 func NewConnMgr(msgFn func() chan<- interfaces.MsgInterface, conn ipconn.IPConn) interfaces.LayerInterface {
 	l := &ConnMgr{
-		layer:  layers.NewLayer(msgFn, interfaces.LayerLevelConnMgr),
-		Conn:   conn,
-		Pinger: pinger.NewPinger(msgFn, interfaces.PING_CONN, 500*time.Millisecond).(*pinger.Pinger),
+		layer: layers.NewLayer(msgFn, interfaces.LayerLevelConnMgr),
+		Conn:  conn,
 	}
-
 	l.Pinger = pinger.NewPinger(l.layer.GetMsgChan, interfaces.PING_CONN, 500*time.Millisecond).(*pinger.Pinger)
 	l.layer.Register(interfaces.CHAL, l.Chal, l.Drop)
 	l.layer.Register(interfaces.AUTH, l.Auth, l.Drop)
@@ -43,12 +41,15 @@ func NewConnMgr(msgFn func() chan<- interfaces.MsgInterface, conn ipconn.IPConn)
 	// Add AUTH Timeout -> Abort
 	// -
 	go func() {
-		time.Sleep(10 * time.Second)
-		if !l.layer.Up {
-			m, _ := msg.NewConnectionDown()
-			l.layer.SendToParent(m)
-			l.layer.Log("ConnMgr: Auth Timeout")
-			l.Close()
+		select {
+		case <-time.After(10 * time.Second):
+			if !l.layer.Up {
+				m, _ := msg.NewConnectionDown()
+				l.layer.SendToParent(m)
+				l.layer.Log("ConnMgr: Auth Timeout")
+				l.Close()
+			}
+		case <-l.layer.Ctx().Done():
 		}
 	}()
 

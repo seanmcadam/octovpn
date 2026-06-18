@@ -136,8 +136,16 @@ func (m MsgNameType) String() string {
 		return "MSG_ERROR"
 	case UNKNOWN_MSG_TYPE:
 		return "UNKNOWN_MSG_TYPE"
+	case UNHANDLED:
+		return "UNHANDLED"
+	case PACKET_IP:
+		return "PACKET_IP"
+	case MAC_ADD:
+		return "MAC_ADD"
+	case MAC_DEL:
+		return "MAC_DEL"
 	default:
-		panic(fmt.Sprintf("UNKNOWN(%s)", m.String()))
+		return fmt.Sprintf("UNKNOWN(%d)", byte(m))
 	}
 }
 
@@ -152,6 +160,6 @@ func (dir MsgDirection) String() string {
 	case MsgDirectionDn:
 		return "DN"
 	default:
-		return fmt.Sprintf("UNKNOWN(%s)", dir.String())
+		return fmt.Sprintf("UNKNOWN(%d)", byte(dir))
 	}
 }

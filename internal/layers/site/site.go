@@ -48,8 +48,10 @@ func NewSite(config *SiteConfig, msgFn func() chan<- interfaces.MsgInterface) in
 		s.Pinger = pinger.NewPinger(s.layer.GetMsgChan, interfaces.PING_SITE).(*pinger.Pinger)
 	} else if config.Tap != nil {
 		s.tap = localnet.NewTap(config.Tap, s.layer.GetMsgChan).(*localnet.Tap)
-	} else if config.Tap != nil {
+	} else if config.Tun != nil {
 		s.tun = localnet.NewTun(config.Tun, s.layer.GetMsgChan).(*localnet.Tun)
+	} else if config.Sink != nil {
+		s.sink = localnet.NewSink(config.Sink, s.layer.GetMsgChan).(*localnet.Sink)
 	} else {
 		panic("Site: no config to run")
 	}
@@ -129,7 +131,7 @@ func (z *Site) SendToChild(m interfaces.MsgInterface) error {
 	if z.transport != nil {
 		t := z.transport.GetBestConnection()
 		if t == nil {
-			return fmt.Errorf("closeConnection: no transport connection found")
+			return fmt.Errorf("SendToChild: no transport connection found")
 		}
 		return t.SendToChild(m)
 	}
@@ -138,6 +140,9 @@ func (z *Site) SendToChild(m interfaces.MsgInterface) error {
 	}
 	if z.tun != nil {
 		return z.tun.SendToChild(m)
+	}
+	if z.sink != nil {
+		return z.sink.SendToChild(m)
 	}
 	return nil
 }

@@ -58,7 +58,7 @@ func UnmarshalRouteAdd(msg interfaces.MsgIDType, data []uint8) (interfaces.MsgIn
 }
 
 func UnmarshalRouteDel(msg interfaces.MsgIDType, data []uint8) (interfaces.MsgInterface, error) {
-	return &MsgRouteAdd{
+	return &MsgRouteDel{
 		msgID: msg,
 		dir:   interfaces.MsgDirectionUp,
 		data:  data,
