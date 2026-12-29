@@ -5,7 +5,8 @@ Go daemon that routes network traffic over multiple simultaneous paths.
 This repository is a from-scratch rebuild. Development happens on the `dev`
 branch. The Go implementation plan is in [`docs/PLAN.md`](docs/PLAN.md).
 
-M4 is complete. The next tag is `v0.5.0`. M5 (test kit) is in review.
+M5 is complete. The next tag is `v0.6.0`. Next implementation work is M6
+(loop, sink, generator endpoints and test peer).
 The test kit API is in [`docs/TESTKIT.md`](docs/TESTKIT.md).
 
 The language-neutral wire protocol, versioning rules, registries, and
