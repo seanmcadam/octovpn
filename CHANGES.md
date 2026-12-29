@@ -7,6 +7,7 @@ tag, and a fresh Unreleased section stays at the top.
 
 ## Unreleased
 
+- M0 skeleton: Go module `github.com/seanmcadam/octovpn` (`go 1.27.0`, toolchain `go1.27.5`), GPL-2.0-only LICENSE, `cmd/octovpn version` with ldflags version (`git describe --tags --dirty`, fallback `v0.0.1-dev`), in-process metrics registry with pretty JSON snapshots, and GitHub Actions CI. Dual-stack testing begins with the first network milestone.
 - Add `docs/PLAN.md`, the Go implementation development plan for the
   rebuild (goals, decisions, layers, module layout, run modes, privileges,
   logging, milestones, tests, and release rules).
