@@ -52,6 +52,10 @@ const (
 	TunOpenFailed               Code = "OVPN-E9001"
 	TunMtuChangeFailed          Code = "OVPN-W9002"
 	IcmpTooBigSent              Code = "OVPN-W9003"
+	InvalidSiteId               Code = "OVPN-E2006"
+	ReservedConfigKey           Code = "OVPN-E2007"
+	InvalidPathRole             Code = "OVPN-E2008"
+	InvalidRouteTable           Code = "OVPN-E2009"
 )
 
 var generated = []Entry{
@@ -560,5 +564,49 @@ var generated = []Entry{
 		IntroducedIn: "v1.0.0-draft.1",
 		DeprecatedIn: "",
 		Description:  "Oversize packet reached the TUN and was answered with ICMP or ICMPv6 Packet Too Big.",
+	},
+	{
+		Code:         InvalidSiteId,
+		Name:         "invalid-site-id",
+		Severity:     "error",
+		Subsystem:    "config",
+		Message:      "invalid site id",
+		Context:      []string{"id", "site"},
+		IntroducedIn: "v1.0.0-draft.5",
+		DeprecatedIn: "",
+		Description:  "A site id is missing, is 0, or is not unique across sites. Site id 0 is reserved.",
+	},
+	{
+		Code:         ReservedConfigKey,
+		Name:         "reserved-config-key",
+		Severity:     "error",
+		Subsystem:    "config",
+		Message:      "reserved config key",
+		Context:      []string{"key"},
+		IntroducedIn: "v1.0.0-draft.5",
+		DeprecatedIn: "",
+		Description:  "Configuration contains a reserved key that a later release MAY accept. This Draft rejects demote_loss_ratio, recover_loss_ratio, adapt_hold, rank_hysteresis, and target_loss_ratio.",
+	},
+	{
+		Code:         InvalidPathRole,
+		Name:         "invalid-path-role",
+		Severity:     "error",
+		Subsystem:    "config",
+		Message:      "invalid path role",
+		Context:      []string{"path", "role", "key"},
+		IntroducedIn: "v1.0.0-draft.5",
+		DeprecatedIn: "",
+		Description:  "A path is missing role, a server path has no listen, a client path has no remote, or a path sets the address that its role does not use.",
+	},
+	{
+		Code:         InvalidRouteTable,
+		Name:         "invalid-route-table",
+		Severity:     "error",
+		Subsystem:    "config",
+		Message:      "invalid route table",
+		Context:      []string{"endpoint", "route_table"},
+		IntroducedIn: "v1.0.0-draft.5",
+		DeprecatedIn: "",
+		Description:  "A route_table value is invalid, or a TAP endpoint set route_table. TAP adds no IP routes.",
 	},
 }

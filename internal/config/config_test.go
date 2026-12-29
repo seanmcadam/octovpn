@@ -5,12 +5,15 @@ package config
 import (
 	"bytes"
 	"crypto/x509"
+	"encoding/json"
 	"encoding/pem"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
+	"github.com/seanmcadam/octovpn/internal/metrics"
 	"github.com/seanmcadam/octovpn/internal/msgcode"
 )
 
@@ -25,6 +28,7 @@ func TestProtocolFixtures(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	codes := invalidCodes(t)
 	var sawValid, sawInvalid bool
 	for _, e := range entries {
 		name := e.Name()
@@ -45,8 +49,12 @@ func TestProtocolFixtures(t *testing.T) {
 				if err == nil {
 					t.Fatal("expected invalid")
 				}
-				if !strings.Contains(err.Error(), "OVPN-") {
-					t.Fatalf("error missing catalog code: %v", err)
+				want, ok := codes[name]
+				if !ok {
+					t.Fatalf("no expected catalog code for %s", name)
+				}
+				if !strings.Contains(err.Error(), want) {
+					t.Fatalf("want %s, got %v", want, err)
 				}
 			default:
 				t.Fatalf("fixture name must start with valid- or invalid-")
@@ -56,6 +64,19 @@ func TestProtocolFixtures(t *testing.T) {
 	if !sawValid || !sawInvalid {
 		t.Fatal("need valid and invalid fixtures")
 	}
+}
+
+func invalidCodes(t *testing.T) map[string]string {
+	t.Helper()
+	raw, err := os.ReadFile(filepath.Join("..", "..", "testdata", "config", "config-invalid-codes.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var codes map[string]string
+	if err := json.Unmarshal(raw, &codes); err != nil {
+		t.Fatal(err)
+	}
+	return codes
 }
 
 func TestUnknownFieldCode(t *testing.T) {
@@ -194,14 +215,21 @@ func TestDualStackAddresses(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.family, func(t *testing.T) {
-			valid := []byte(`{
-  "sites": [{"name": "lab", "prefixes": ["` + tc.prefix + `"], "paths": [{"name": "wan", "listen": "` + tc.listen + `", "remote": "` + tc.remote + `"}]}],
+			server := []byte(`{
+  "sites": [{"name": "lab", "id": 1, "prefixes": ["` + tc.prefix + `"], "paths": [{"name": "wan", "role": "server", "listen": "` + tc.listen + `"}]}],
   "api": {"listeners": [{"address": "` + tc.remote + `"}], "allow": ["` + tc.allow + `"]}
 }`)
-			if _, err := Parse(valid); err != nil {
-				t.Fatalf("valid %s: %v", tc.family, err)
+			if _, err := Parse(server); err != nil {
+				t.Fatalf("valid %s server: %v", tc.family, err)
 			}
-			badPrefix := []byte(`{"sites":[{"name":"lab","prefixes":["` + tc.badPref + `"]}]}`)
+			client := []byte(`{
+  "sites": [{"name": "lab", "id": 1, "prefixes": ["` + tc.prefix + `"], "paths": [{"name": "wan", "role": "client", "remote": "` + tc.remote + `"}]}],
+  "api": {"listeners": [{"address": "` + tc.remote + `"}], "allow": ["` + tc.allow + `"]}
+}`)
+			if _, err := Parse(client); err != nil {
+				t.Fatalf("valid %s client: %v", tc.family, err)
+			}
+			badPrefix := []byte(`{"sites":[{"name":"lab","id":1,"prefixes":["` + tc.badPref + `"]}]}`)
 			if _, err := Parse(badPrefix); err == nil {
 				t.Fatalf("expected invalid prefix %s", tc.badPref)
 			}
@@ -216,9 +244,9 @@ func TestDualStackAddresses(t *testing.T) {
 func TestLooseIPv6Rejected(t *testing.T) {
 	// Schema regex accepts these; the address parser must not.
 	cases := []string{
-		`{"sites":[{"name":"lab","prefixes":[":/64"]}]}`,
-		`{"sites":[{"name":"lab","prefixes":["gggg::1/64"]}]}`,
-		`{"sites":[{"name":"lab","prefixes":[":::1/64"]}]}`,
+		`{"sites":[{"name":"lab","id":1,"prefixes":[":/64"]}]}`,
+		`{"sites":[{"name":"lab","id":1,"prefixes":["gggg::1/64"]}]}`,
+		`{"sites":[{"name":"lab","id":1,"prefixes":[":::1/64"]}]}`,
 	}
 	for _, raw := range cases {
 		if _, err := Parse([]byte(raw)); err == nil {
@@ -290,7 +318,7 @@ func TestWriteSelfSigned(t *testing.T) {
 }
 
 func TestSchemaPinMatchesVendoredFile(t *testing.T) {
-	if ProtocolTag != "v1.0.0-draft.4" {
+	if ProtocolTag != "v1.0.0-draft.5" {
 		t.Fatalf("ProtocolTag = %q", ProtocolTag)
 	}
 	if !bytes.Contains(schemaJSON, []byte(`"$schema"`)) {
@@ -310,4 +338,114 @@ func TestShowEffectiveJSON(t *testing.T) {
 	if !bytes.Contains(raw, []byte(`"127.0.0.1:9100"`)) || !bytes.Contains(raw, []byte(`"[::1]:9100"`)) {
 		t.Fatalf("effective config missing default listeners:\n%s", raw)
 	}
+}
+
+func TestAdaptiveDefaultsAreConstants(t *testing.T) {
+	if DefaultDemoteLossRatio != 0.05 || DefaultRecoverLossRatio != 0.02 {
+		t.Fatalf("loss ratios = %v %v", DefaultDemoteLossRatio, DefaultRecoverLossRatio)
+	}
+	if DefaultRecoverLossRatio >= DefaultDemoteLossRatio {
+		t.Fatal("recover_loss_ratio must be less than demote_loss_ratio")
+	}
+	if DefaultAdaptHold != "30s" || DefaultRankHysteresis != "5ms" || DefaultTargetLossRatio != 0.01 {
+		t.Fatalf("adaptive defaults = %s %s %v", DefaultAdaptHold, DefaultRankHysteresis, DefaultTargetLossRatio)
+	}
+}
+
+func TestTUNDefaultRouteTable(t *testing.T) {
+	cfg, err := Load(filepath.Join(examplesDir(t), "valid-tun-route-table.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	eff := ApplyDefaults(cfg)
+	rt := eff.Sites[0].Endpoints[0].RouteTable
+	if rt == nil || rt.String() != "main" {
+		t.Fatalf("route_table = %#v", rt)
+	}
+	tap, err := Load(filepath.Join(examplesDir(t), "valid-tap-no-route-table.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ApplyDefaults(tap).Sites[0].Endpoints[0].RouteTable != nil {
+		t.Fatal("tap must not gain a route_table default")
+	}
+}
+
+func TestReservedAdaptiveKeys(t *testing.T) {
+	for _, key := range []string{"demote_loss_ratio", "recover_loss_ratio", "adapt_hold", "rank_hysteresis", "target_loss_ratio"} {
+		raw := []byte(`{"scheduler":{"adaptive":true,"` + key + `":1}}`)
+		_, err := Parse(raw)
+		if err == nil {
+			t.Fatalf("expected reject %s", key)
+		}
+		if !strings.Contains(err.Error(), string(msgcode.ReservedConfigKey)) {
+			t.Fatalf("%s: want OVPN-E2007, got %v", key, err)
+		}
+	}
+}
+
+func TestConfigMetrics(t *testing.T) {
+	r := metrics.New()
+	if err := RegisterMetrics(r); err != nil {
+		t.Fatal(err)
+	}
+	_, err := Parse(Minimal())
+	if recErr := RecordLoad(r, err); recErr != nil {
+		t.Fatal(recErr)
+	}
+	_, err = Load(filepath.Join(examplesDir(t), "invalid-unknown-field.json"))
+	if err == nil {
+		t.Fatal("expected invalid")
+	}
+	if recErr := RecordLoad(r, err); recErr != nil {
+		t.Fatal(recErr)
+	}
+	if recErr := RecordReload(r, nil, true, time.Unix(1700000000, 0)); recErr != nil {
+		t.Fatal(recErr)
+	}
+	snap := r.Snapshot()
+	if got := metricValue(t, snap, MetricLoads, metrics.Labels{"result": "ok"}); got != 1 {
+		t.Fatalf("loads ok = %v", got)
+	}
+	if got := metricValue(t, snap, MetricLoads, metrics.Labels{"result": "error"}); got != 1 {
+		t.Fatalf("loads error = %v", got)
+	}
+	if got := metricValue(t, snap, MetricValidationErrors, metrics.Labels{"code": string(msgcode.UnknownConfigField)}); got != 1 {
+		t.Fatalf("validation errors = %v", got)
+	}
+	if got := metricValue(t, snap, MetricReloads, metrics.Labels{"result": "ok"}); got != 1 {
+		t.Fatalf("reloads ok = %v", got)
+	}
+	if got := metricValue(t, snap, MetricReloadRestartRequired, nil); got != 1 {
+		t.Fatalf("restart required = %v", got)
+	}
+	if got := metricValue(t, snap, MetricLastReloadSuccess, nil); got != 1700000000 {
+		t.Fatalf("last reload = %v", got)
+	}
+}
+
+func metricValue(t *testing.T, snap metrics.Snapshot, name string, labels metrics.Labels) float64 {
+	t.Helper()
+	for _, s := range snap.Series {
+		if s.Name != name {
+			continue
+		}
+		if labelsEqual(s.Labels, labels) {
+			return s.Value
+		}
+	}
+	t.Fatalf("missing metric %s %#v", name, labels)
+	return 0
+}
+
+func labelsEqual(a, b metrics.Labels) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	for k, v := range a {
+		if b[k] != v {
+			return false
+		}
+	}
+	return true
 }

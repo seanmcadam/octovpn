@@ -13,6 +13,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/seanmcadam/octovpn/internal/config"
+	"github.com/seanmcadam/octovpn/internal/metrics"
 	"github.com/seanmcadam/octovpn/internal/version"
 )
 
@@ -347,4 +349,87 @@ func TestVersionLdflags(t *testing.T) {
 	if got := strings.TrimSpace(string(out)); got != "v1.2.3" {
 		t.Fatalf("version = %q, want v1.2.3", got)
 	}
+}
+
+func TestReloadRecordsConfigMetrics(t *testing.T) {
+	t.Setenv("JOURNAL_STREAM", "")
+	t.Setenv("INVOCATION_ID", "")
+	dir := t.TempDir()
+	path := filepath.Join(dir, "c.json")
+	if err := os.WriteFile(path, []byte("{\n  \"log\": {\n    \"level\": \"INFO\"\n  }\n}\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	var stdout, stderr bytes.Buffer
+	c := &cli{stdout: &stdout, stderr: &stderr, reg: metrics.New(), level: 0}
+	if err := metrics.RegisterProcess(c.reg, version.String(), version.Commit, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	if err := config.RegisterMetrics(c.reg); err != nil {
+		t.Fatal(err)
+	}
+	if err := c.loadConfig(path); err != nil {
+		t.Fatal(err)
+	}
+	if err := c.setupLog(""); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte("{\n  \"log\": {\n    \"level\": \"DEBUG\"\n  }\n}\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	c.reload()
+	if err := os.WriteFile(path, []byte("{\n  \"endpoints\": [\n    {\n      \"name\": \"loop0\",\n      \"type\": \"loop\"\n    }\n  ]\n}\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	c.reload()
+	if err := os.WriteFile(path, []byte("{\n  \"not_a_config_key\": true\n}\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	c.reload()
+
+	snap := c.reg.Snapshot()
+	if got := sample(t, snap, config.MetricLoads, metrics.Labels{"result": "ok"}); got != 3 {
+		t.Fatalf("loads ok = %v, want 3 (startup + two successful reloads)", got)
+	}
+	if got := sample(t, snap, config.MetricLoads, metrics.Labels{"result": "error"}); got != 1 {
+		t.Fatalf("loads error = %v", got)
+	}
+	if got := sample(t, snap, config.MetricReloads, metrics.Labels{"result": "ok"}); got != 2 {
+		t.Fatalf("reloads ok = %v", got)
+	}
+	if got := sample(t, snap, config.MetricReloads, metrics.Labels{"result": "error"}); got != 1 {
+		t.Fatalf("reloads error = %v", got)
+	}
+	if got := sample(t, snap, config.MetricReloadRestartRequired, nil); got != 1 {
+		t.Fatalf("restart required = %v", got)
+	}
+	if got := sample(t, snap, config.MetricLastReloadSuccess, nil); got == 0 {
+		t.Fatal("last reload timestamp is still zero")
+	}
+	if got := sample(t, snap, config.MetricValidationErrors, metrics.Labels{"code": "OVPN-E2002"}); got != 1 {
+		t.Fatalf("validation errors = %v", got)
+	}
+}
+
+func sample(t *testing.T, snap metrics.Snapshot, name string, labels metrics.Labels) float64 {
+	t.Helper()
+	for _, s := range snap.Series {
+		if s.Name != name {
+			continue
+		}
+		if len(s.Labels) != len(labels) {
+			continue
+		}
+		match := true
+		for k, v := range labels {
+			if s.Labels[k] != v {
+				match = false
+				break
+			}
+		}
+		if match {
+			return s.Value
+		}
+	}
+	t.Fatalf("missing %s %#v", name, labels)
+	return 0
 }

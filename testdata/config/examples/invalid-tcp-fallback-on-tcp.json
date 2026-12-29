@@ -2,9 +2,11 @@
   "sites": [
     {
       "name": "lab",
+      "id": 1,
       "paths": [
         {
           "name": "tcp-wan",
+          "role": "client",
           "underlay": "tcp",
           "fallback": "tcp",
           "remote": "192.0.2.10:4500"

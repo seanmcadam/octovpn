@@ -28,6 +28,9 @@ func Parse(raw []byte) (*Config, error) {
 	if err != nil {
 		return nil, Issues{issue(msgcode.InvalidConfig, "$", "invalid JSON: "+err.Error())}
 	}
+	if issues := reservedKeys(inst); len(issues) > 0 {
+		return nil, issues
+	}
 	if issues := validateSchema(inst); len(issues) > 0 {
 		return nil, issues
 	}

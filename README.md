@@ -15,7 +15,7 @@ repository is also the home of the config schema, API schemas, metrics and
 message registries, logging semantics, and cross-implementation testing
 rules. This tree vendors `registry/messages.json`,
 `schema/config.schema.json`, and the config fixtures from protocol tag
-`v1.0.0-draft.4`. The git submodule pin lands with the wire codec in M4.
+`v1.0.0-draft.5`. The git submodule pin lands with the wire codec in M4.
 
 Validate a config with `octovpn check-config -config FILE` or
 `octovpncfg validate FILE`. `octovpncfg init` writes a minimal valid

@@ -10,15 +10,15 @@
       "paths": [
         {
           "name": "wan-v4",
+          "role": "server",
           "underlay": "udp",
           "fallback": "tcp",
-          "listen": "0.0.0.0:4500",
-          "remote": "192.0.2.10:4500"
+          "listen": "0.0.0.0:4500"
         },
         {
           "name": "wan-v6",
+          "role": "client",
           "underlay": "udp",
-          "listen": "[::]:4500",
           "remote": "[2001:db8::10]:4500"
         }
       ],

@@ -90,9 +90,21 @@ func schemaIssue(ve *jsonschema.ValidationError) Issue {
 			kind = kp[len(kp)-1]
 		}
 	}
+	if strings.Contains(path, "route_table") || (strings.HasSuffix(path, ".type") && strings.Contains(reason, "must be 'tun'")) {
+		return issue(msgcode.InvalidRouteTable, path, reason)
+	}
 	if kind == "additionalProperties" || strings.Contains(reason, "additional properties") {
 		key := unknownKey(reason, path)
+		if reservedKeyName(key) {
+			return issue(msgcode.ReservedConfigKey, key, "reserved config key")
+		}
 		return issue(msgcode.UnknownConfigField, key, "unknown config field")
+	}
+	if siteIDIssue(path, reason) {
+		return issue(msgcode.InvalidSiteId, path, reason)
+	}
+	if pathRoleIssue(path, reason, kind) {
+		return issue(msgcode.InvalidPathRole, path, reason)
 	}
 	if path == "api.history" || strings.HasPrefix(path, "api.history.") {
 		if kind == "not" || strings.Contains(reason, "'not' failed") {
@@ -172,4 +184,67 @@ func isIndex(s string) bool {
 		}
 	}
 	return true
+}
+
+var reservedAdaptiveKeys = map[string]struct{}{
+	"demote_loss_ratio":  {},
+	"recover_loss_ratio": {},
+	"adapt_hold":         {},
+	"rank_hysteresis":    {},
+	"target_loss_ratio":  {},
+}
+
+func reservedKeyName(key string) bool {
+	for name := range reservedAdaptiveKeys {
+		if key == name || strings.HasSuffix(key, "."+name) || strings.Contains(key, "."+name+",") || strings.HasPrefix(key, name+",") || strings.Contains(key, ","+name) {
+			return true
+		}
+	}
+	return false
+}
+
+func reservedKeys(inst any) Issues {
+	var out Issues
+	walkReserved(inst, "$", &out)
+	return out
+}
+
+func walkReserved(inst any, path string, out *Issues) {
+	switch v := inst.(type) {
+	case map[string]any:
+		for key, child := range v {
+			childPath := key
+			if path != "$" && path != "" {
+				childPath = path + "." + key
+			}
+			if _, ok := reservedAdaptiveKeys[key]; ok {
+				*out = append(*out, issue(msgcode.ReservedConfigKey, childPath, "reserved config key"))
+			}
+			walkReserved(child, childPath, out)
+		}
+	case []any:
+		for i, child := range v {
+			walkReserved(child, fmt.Sprintf("%s[%d]", path, i), out)
+		}
+	}
+}
+
+func siteIDIssue(path, reason string) bool {
+	if strings.Contains(path, ".id") && strings.HasPrefix(path, "sites[") {
+		return true
+	}
+	return strings.HasPrefix(path, "sites[") && strings.Contains(reason, "missing property 'id'")
+}
+
+func pathRoleIssue(path, reason, kind string) bool {
+	if !strings.Contains(path, ".paths[") {
+		return false
+	}
+	if strings.HasSuffix(path, ".role") {
+		return true
+	}
+	if strings.Contains(reason, "missing property 'role'") || strings.Contains(reason, "missing property 'listen'") || strings.Contains(reason, "missing property 'remote'") {
+		return true
+	}
+	return kind == "not" || strings.Contains(reason, "'not' failed")
 }

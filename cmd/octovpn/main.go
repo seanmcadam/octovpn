@@ -62,6 +62,10 @@ func run(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stderr, "octovpn: %v\n", err)
 		return 1
 	}
+	if err := config.RegisterMetrics(c.reg); err != nil {
+		fmt.Fprintf(stderr, "octovpn: %v\n", err)
+		return 1
+	}
 	c.hooks = config.Hooks{
 		ReloadTLS: func(certFile, keyFile string) error {
 			if c.logger != nil {
@@ -108,9 +112,11 @@ func (c *cli) loadConfig(path string) error {
 	c.configPath = path
 	if path == "" {
 		c.cfg = config.ApplyDefaults(&config.Config{})
+		_ = config.RecordLoad(c.reg, nil)
 		return nil
 	}
 	cfg, err := config.LoadEffective(path)
+	_ = config.RecordLoad(c.reg, err)
 	if err != nil {
 		return err
 	}
@@ -219,11 +225,14 @@ func (c *cli) reload() {
 		return
 	}
 	next, err := config.LoadEffective(c.configPath)
+	_ = config.RecordLoad(c.reg, err)
 	if err != nil {
+		_ = config.RecordReload(c.reg, err, false, time.Now())
 		c.logger.Error(msgcode.InvalidConfig, "config", err.Error(), "reload failed", "key", c.configPath)
 		return
 	}
 	diff := config.DiffReload(c.cfg, next)
+	_ = config.RecordReload(c.reg, nil, restartRequired(diff), time.Now())
 	c.cfg = next
 	if diff.LogChanged {
 		if err := c.applyLogFromConfig(); err != nil {
@@ -525,11 +534,25 @@ func (c *cli) cmdCheckConfig(args []string) int {
 		fmt.Fprintln(c.stderr, "octovpn: check-config requires -config FILE")
 		return 2
 	}
-	if _, err := config.Load(*configPath); err != nil {
+	_, err := config.Load(*configPath)
+	_ = config.RecordLoad(c.reg, err)
+	if err != nil {
 		fmt.Fprintf(c.stderr, "octovpn: %v\n", err)
 		return 1
 	}
 	return 0
+}
+
+func restartRequired(diff config.Reload) bool {
+	if !diff.RestartNeeded {
+		return false
+	}
+	for _, reason := range diff.RestartReasons {
+		if reason == "sites" || reason == "endpoints" {
+			return true
+		}
+	}
+	return false
 }
 
 type dumpFile struct {

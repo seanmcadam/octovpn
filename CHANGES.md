@@ -7,6 +7,19 @@ tag, and a fresh Unreleased section stays at the top.
 
 ## Unreleased
 
+- Re-pin the vendored message catalog, config schema, config fixtures,
+  and invalid-fixture catalog codes to octovpn-protocol tag
+  `v1.0.0-draft.5` (commit `867ab36344e9787103c2642ba567883d3ea14bdc`).
+  Catalog codes `OVPN-E2006` through `OVPN-E2009` are appended. Site
+  `id` is required, unique, and in `1..4294967295`. Path `role` is
+  required: `server` needs `listen` and accepts only; `client` needs
+  `remote` and dials only. TUN `route_table` defaults to `main`; TAP
+  adds no IP routes. Reserved adaptive keys are rejected with
+  `OVPN-E2007`. Config metrics: `config_loads_total{result}`,
+  `config_validation_errors_total{code}`, `config_reloads_total{result}`,
+  `config_reload_restart_required_total`,
+  `config_last_reload_success_timestamp_seconds`.
+
 ## v0.4.0 (M3) — 2026-12-29
 
 M3 is complete. This tag records Linux privilege preflight.

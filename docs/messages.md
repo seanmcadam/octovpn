@@ -1,6 +1,6 @@
 # Message catalog
 
-Generated from `internal/msgcode/messages.json`, vendored from [octovpn-protocol](https://github.com/seanmcadam/octovpn-protocol) tag `v1.0.0-draft.4`. Do not edit by hand; run `go generate ./internal/msgcode`.
+Generated from `internal/msgcode/messages.json`, vendored from [octovpn-protocol](https://github.com/seanmcadam/octovpn-protocol) tag `v1.0.0-draft.5`. Do not edit by hand; run `go generate ./internal/msgcode`.
 
 Codes are append-only. A code never changes number or meaning and is never reused.
 
@@ -52,6 +52,10 @@ Codes are append-only. A code never changes number or meaning and is never reuse
 | `OVPN-E9001` | `tun-open-failed` | error | endpoint | tun open failed | endpoint, reason | v1.0.0-draft.1 |
 | `OVPN-W9002` | `tun-mtu-change-failed` | warning | endpoint | tun MTU change failed | endpoint, mtu | v1.0.0-draft.1 |
 | `OVPN-W9003` | `icmp-too-big-sent` | warning | endpoint | icmp packet too big sent | endpoint, family, mtu | v1.0.0-draft.1 |
+| `OVPN-E2006` | `invalid-site-id` | error | config | invalid site id | id, site | v1.0.0-draft.5 |
+| `OVPN-E2007` | `reserved-config-key` | error | config | reserved config key | key | v1.0.0-draft.5 |
+| `OVPN-E2008` | `invalid-path-role` | error | config | invalid path role | path, role, key | v1.0.0-draft.5 |
+| `OVPN-E2009` | `invalid-route-table` | error | config | invalid route table | endpoint, route_table | v1.0.0-draft.5 |
 
 ## `OVPN-N1001`
 
@@ -236,4 +240,20 @@ Runtime TUN MTU change failed. Current MTU is kept.
 ## `OVPN-W9003`
 
 Oversize packet reached the TUN and was answered with ICMP or ICMPv6 Packet Too Big.
+
+## `OVPN-E2006`
+
+A site id is missing, is 0, or is not unique across sites. Site id 0 is reserved.
+
+## `OVPN-E2007`
+
+Configuration contains a reserved key that a later release MAY accept. This Draft rejects demote_loss_ratio, recover_loss_ratio, adapt_hold, rank_hysteresis, and target_loss_ratio.
+
+## `OVPN-E2008`
+
+A path is missing role, a server path has no listen, a client path has no remote, or a path sets the address that its role does not use.
+
+## `OVPN-E2009`
+
+A route_table value is invalid, or a TAP endpoint set route_table. TAP adds no IP routes.
 

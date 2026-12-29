@@ -1,0 +1,15 @@
+{
+  "sites": [
+    {
+      "name": "lab",
+      "id": 1,
+      "paths": [
+        {
+          "name": "wan",
+          "role": "server",
+          "listen": "0.0.0.0:4500"
+        }
+      ]
+    }
+  ]
+}

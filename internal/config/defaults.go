@@ -6,6 +6,17 @@ func boolPtr(v bool) *bool    { return &v }
 func intPtr(v int) *int       { return &v }
 func int64Ptr(v int64) *int64 { return &v }
 
+// Normative adaptive scheduler defaults. The matching config keys are
+// reserved in this Draft and MUST be rejected (OVPN-E2007).
+const (
+	DefaultDemoteLossRatio  = 0.05
+	DefaultRecoverLossRatio = 0.02
+	DefaultAdaptHold        = "30s"
+	DefaultRankHysteresis   = "5ms"
+	DefaultTargetLossRatio  = 0.01
+	DefaultRouteTable       = "main"
+)
+
 // ApplyDefaults returns a copy of cfg with schema defaults filled in.
 // A per-site scheduler replaces the global block as a whole; omitted
 // fields in that block take schema defaults, not the global values.
@@ -65,6 +76,10 @@ func defaultPath(p *Path) {
 func defaultEndpoint(ep *Endpoint) {
 	if ep.Addresses == nil {
 		ep.Addresses = []string{}
+	}
+	if ep.Type == "tun" && ep.RouteTable == nil {
+		rt := RouteTable{name: DefaultRouteTable, set: true}
+		ep.RouteTable = &rt
 	}
 }
 
@@ -283,10 +298,6 @@ func cloneConfig(in *Config) *Config {
 		out.Sites = make([]Site, len(in.Sites))
 		for i, s := range in.Sites {
 			out.Sites[i] = s
-			if s.ID != nil {
-				id := *s.ID
-				out.Sites[i].ID = &id
-			}
 			out.Sites[i].Prefixes = append([]string(nil), s.Prefixes...)
 			out.Sites[i].Paths = append([]Path(nil), s.Paths...)
 			out.Sites[i].Endpoints = cloneEndpoints(s.Endpoints)
@@ -330,6 +341,14 @@ func cloneEndpoints(in []Endpoint) []Endpoint {
 	for i, ep := range in {
 		out[i] = ep
 		out[i].Addresses = append([]string(nil), ep.Addresses...)
+		if ep.RouteTable != nil {
+			rt := *ep.RouteTable
+			if ep.RouteTable.number != nil {
+				n := *ep.RouteTable.number
+				rt.number = &n
+			}
+			out[i].RouteTable = &rt
+		}
 	}
 	return out
 }

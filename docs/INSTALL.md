@@ -79,5 +79,7 @@ write readable text to stderr.
 
 SIGHUP reloads log settings. API TLS certificate and allowlist reload
 hooks are present; the API process lands later. Changes to paths, sites,
-or endpoints need a restart. SIGTERM and SIGINT send `STOPPING=1` and
+or endpoints need a restart. Each load increments
+`config_loads_total{result}`; each SIGHUP increments
+`config_reloads_total{result}`. SIGTERM and SIGINT send `STOPPING=1` and
 exit.

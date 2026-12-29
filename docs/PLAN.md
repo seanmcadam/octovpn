@@ -991,7 +991,7 @@ keep their numbers.
 - Scope: `internal/config` types and validation, embedded JSON Schema
   from octovpn-protocol (Q6 A), `cmd/octovpncfg` with `init`, `validate`,
   `fmt`, `set`, `cert`. Output is pretty-printed with 2-space indent.
-  Endpoint types loop, sink, generator; paths with underlay and remote;
+  Endpoint types loop, sink, generator; paths with role, underlay, listen, and remote;
   redundancy m; MTU fields; frag limits; TLS `state_dir`; API listeners,
   allowlist CIDRs, TLS files; history limits.
 - Tests: valid and invalid fixtures, unknown fields rejected, bad CIDR
@@ -1588,4 +1588,4 @@ encoding, are listed in
   they land.
 - M3 is complete. The next tag is `v0.4.0`. Next implementation work is
   M4 (wire codec from the octovpn-protocol spec). The current vendored
-  protocol pin is `v1.0.0-draft.4`.
+  protocol pin is `v1.0.0-draft.5`.

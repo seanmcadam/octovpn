@@ -1,0 +1,20 @@
+{
+  "sites": [
+    {
+      "name": "lab",
+      "id": 8,
+      "prefixes": [
+        "10.77.2.0/24"
+      ],
+      "endpoints": [
+        {
+          "name": "tap0",
+          "type": "tap",
+          "addresses": [
+            "10.77.2.1/24"
+          ]
+        }
+      ]
+    }
+  ]
+}

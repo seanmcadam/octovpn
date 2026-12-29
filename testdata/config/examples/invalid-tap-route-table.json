@@ -1,0 +1,9 @@
+{
+  "endpoints": [
+    {
+      "name": "tap0",
+      "type": "tap",
+      "route_table": "main"
+    }
+  ]
+}
