@@ -7,6 +7,23 @@ tag, and a fresh Unreleased section stays at the top.
 
 ## Unreleased
 
+- Re-pin the vendored message catalog, config schema, config fixtures,
+  invalid-fixture catalog codes, and wire vectors plus manifest to
+  octovpn-protocol tag `v1.0.0-draft.6` (commit
+  `0ef8cfa1600458ad924357809896d4af26a49c23`). Catalog codes are
+  unchanged. The new invalid fixture `invalid-route-table-name.json`
+  is rejected with `OVPN-E2009`.
+- M4 wire codec: `internal/wire` encodes and decodes the 32-byte
+  header, Flags, Data, Ping, Pong, Close, MTUProbe, MTUProbeAck,
+  Fragment, LoopProbe, LoopReply, Hello, HelloAck, and the TLV
+  extension area, including the type 1 fragment TLV. TCP framing uses
+  a 2-byte big-endian length of the frame bytes, with a 65535-byte
+  maximum. Receiver rules return catalog codes `OVPN-W3001`,
+  `OVPN-W3002`, and `OVPN-E3004`. Reserved fields are ignored and
+  reported. Metrics: `octovpn_wire_decode_errors_total{reason}`,
+  `wire_reserved_nonzero_total{field}`. The package API is in
+  `docs/WIRE.md`. Codec tests are family-independent.
+
 ## v0.4.1 — 2026-12-29
 
 This tag re-pins the vendored protocol files to octovpn-protocol

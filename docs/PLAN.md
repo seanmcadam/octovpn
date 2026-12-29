@@ -1043,7 +1043,9 @@ keep their numbers.
   submodule, manifest, and code versions match in CI. Family-independent
   logic is listed as such in the coverage check; any network-facing part
   runs on both families. Docs and `CHANGES.md` updated before tagging.
-- Metrics: `octovpn_wire_decode_errors_total{reason}`.
+- Metrics: `octovpn_wire_decode_errors_total{reason}`,
+  `wire_reserved_nonzero_total{field}`.
+- Status: in review.
 
 ### M5 Test kit
 
@@ -1586,6 +1588,6 @@ encoding, are listed in
   octovpn-protocol in parallel. Until those documents exist, Go work uses
   the decisions in this plan and switches to the protocol documents when
   they land.
-- M3 is complete. The next tag is `v0.4.1`. Next implementation work is
-  M4 (wire codec from the octovpn-protocol spec). The current vendored
-  protocol pin is `v1.0.0-draft.5`.
+- M3 is complete. The next tag is `v0.4.1`. M4 (wire codec from the
+  octovpn-protocol spec) is in review. The current vendored protocol pin
+  is `v1.0.0-draft.6`.

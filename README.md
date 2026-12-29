@@ -5,8 +5,8 @@ Go daemon that routes network traffic over multiple simultaneous paths.
 This repository is a from-scratch rebuild. Development happens on the `dev`
 branch. The Go implementation plan is in [`docs/PLAN.md`](docs/PLAN.md).
 
-M3 is complete. The next tag is `v0.4.1`. Next implementation work is M4
-(wire codec from the octovpn-protocol spec).
+M3 is complete. The next tag is `v0.4.1`. M4 (wire codec from the
+octovpn-protocol spec) is in review.
 
 The language-neutral wire protocol, versioning rules, registries, and
 conformance vectors live in
@@ -15,7 +15,8 @@ repository is also the home of the config schema, API schemas, metrics and
 message registries, logging semantics, and cross-implementation testing
 rules. This tree vendors `registry/messages.json`,
 `schema/config.schema.json`, and the config fixtures from protocol tag
-`v1.0.0-draft.5`. The git submodule pin lands with the wire codec in M4.
+`v1.0.0-draft.6`, and the wire vectors and manifest from that tag.
+The codec API is in [`docs/WIRE.md`](docs/WIRE.md).
 
 Validate a config with `octovpn check-config -config FILE` or
 `octovpncfg validate FILE`. `octovpncfg init` writes a minimal valid
