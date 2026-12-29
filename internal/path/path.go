@@ -2,8 +2,8 @@
 
 // Package path is the L1 path: one read goroutine and one write
 // goroutine per path (decision E). The site loop owns the scheduler.
-// Handshake, ping, and MTU probe land in later milestones. M7 carries
-// decoded frames as soon as the underlay delivers them.
+// Handshake runs when Options.Handshake is set. Ping and MTU probe land
+// in later milestones.
 package path
 
 import (
@@ -13,10 +13,14 @@ import (
 	"net"
 	"sync"
 
+	"time"
+
 	"github.com/seanmcadam/octovpn/internal/config"
+	"github.com/seanmcadam/octovpn/internal/hello"
 	"github.com/seanmcadam/octovpn/internal/log"
 	"github.com/seanmcadam/octovpn/internal/metrics"
 	"github.com/seanmcadam/octovpn/internal/testkit"
+	"github.com/seanmcadam/octovpn/internal/testkit/fakeclock"
 	"github.com/seanmcadam/octovpn/internal/underlay"
 	"github.com/seanmcadam/octovpn/internal/wire"
 )
@@ -35,6 +39,24 @@ var (
 	ErrMsgTooBig = underlay.ErrMsgTooBig
 	// ErrSaturated is returned when the send queue is full.
 	ErrSaturated = errors.New("path: send queue full")
+	// ErrNotReady is returned when Send is called before Hello completes.
+	ErrNotReady = errors.New("path: handshake not complete")
+)
+
+const (
+	// StateDown is path_state 0.
+	StateDown = 0
+	// StateConnecting is path_state 1.
+	StateConnecting = 1
+	// StateHello is path_state 2.
+	StateHello = 2
+	// StateUp is path_state 3.
+	StateUp = 3
+
+	defaultHelloTimeout = time.Second
+	defaultHelloRetries = 5
+	defaultBackoff      = time.Second
+	maxBackoff          = 30 * time.Second
 )
 
 // Transport is the L0 socket the path reads and writes.
@@ -59,6 +81,19 @@ type Options struct {
 	Registry  *metrics.Registry
 	Logger    *log.Logger
 	Transport Transport
+
+	Handshake       bool
+	SiteID          uint32
+	NodeID          [16]byte
+	Protocol        hello.Release
+	Features        uint64
+	Implementation  string
+	SoftwareVersion string
+	Deny            []hello.Deny
+	Clock           fakeclock.Clock
+	HelloTimeout    time.Duration
+	HelloRetries    int
+	Reconnect       bool
 }
 
 // Path is one underlay connection with framing at the socket boundary.
@@ -80,6 +115,8 @@ type Path struct {
 	closed chan struct{}
 	wg     sync.WaitGroup
 	once   sync.Once
+
+	hs *handshake
 }
 
 // Open starts a path. UDP is opened from Role when Transport is nil.
@@ -152,9 +189,19 @@ func Open(opt Options) (*Path, error) {
 		recvCh:  make(chan *wire.Frame, recvQueue),
 		closed:  make(chan struct{}),
 	}
+	if opt.Handshake {
+		if err := p.prepareHandshake(opt); err != nil {
+			_ = tr.Close()
+			return nil, err
+		}
+	}
 	p.wg.Add(2)
 	go p.readLoop()
 	go p.writeLoop()
+	if p.hs != nil {
+		p.wg.Add(1)
+		go p.hs.loop()
+	}
 	return p, nil
 }
 
@@ -218,6 +265,14 @@ func (p *Path) LinkMTU() int { return p.linkMTU }
 // TxMTU is the initial send PathMTU: min(config max, link MTU minus IP/UDP overhead).
 func (p *Path) TxMTU() int { return p.txMTU }
 
+// State is the handshake lifecycle state. Paths without Handshake stay Up.
+func (p *Path) State() int {
+	if p.hs == nil {
+		return StateUp
+	}
+	return p.hs.state()
+}
+
 // LocalAddr is the underlay local address.
 func (p *Path) LocalAddr() net.Addr { return p.tr.LocalAddr() }
 
@@ -255,6 +310,9 @@ func (p *Path) Send(ctx context.Context, f *wire.Frame) error {
 	if n > p.txMTU {
 		p.noteTooBig()
 		return ErrMsgTooBig
+	}
+	if p.hs != nil && p.State() != StateUp && clone.Type != wire.TypeHello && clone.Type != wire.TypeHelloAck {
+		return ErrNotReady
 	}
 	select {
 	case <-ctx.Done():
@@ -362,6 +420,9 @@ func (p *Path) readLoop() {
 			continue
 		}
 		p.stats.noteRx(len(raw))
+		if p.hs != nil && !p.hs.handle(frame) {
+			continue
+		}
 		select {
 		case <-p.closed:
 			return

@@ -145,6 +145,20 @@ func TestDefaultsMinimal(t *testing.T) {
 	}
 }
 
+func TestCompatDenyFixture(t *testing.T) {
+	cfg, err := Load(filepath.Join(examplesDir(t), "valid-compat-deny.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.Compat == nil || len(cfg.Compat.Deny) != 1 || cfg.Compat.Deny[0].SoftwareVersion != "v0.0.1" {
+		t.Fatalf("compat = %#v", cfg.Compat)
+	}
+	_, err = Load(filepath.Join(examplesDir(t), "invalid-compat-deny-missing-version.json"))
+	if err == nil {
+		t.Fatal("missing software_version accepted")
+	}
+}
+
 func TestPerSiteSchedulerReplace(t *testing.T) {
 	cfg, err := Load(filepath.Join(examplesDir(t), "valid-per-site-scheduler-replace.json"))
 	if err != nil {
@@ -318,7 +332,7 @@ func TestWriteSelfSigned(t *testing.T) {
 }
 
 func TestSchemaPinMatchesVendoredFile(t *testing.T) {
-	if ProtocolTag != "v1.0.0-draft.7" {
+	if ProtocolTag != "v1.0.0-draft.8" {
 		t.Fatalf("ProtocolTag = %q", ProtocolTag)
 	}
 	if !bytes.Contains(schemaJSON, []byte(`"$schema"`)) {

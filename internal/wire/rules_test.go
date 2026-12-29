@@ -36,6 +36,8 @@ func helloFrame() []byte {
 		WireVersion:      1,
 		MinWireVersion:   1,
 		ProtocolMajor:    1,
+		SiteID:           1,
+		NodeID:           [16]byte{1},
 		ImplementationID: "octovpn",
 		SoftwareVersion:  "v0.1.0",
 	}
@@ -67,6 +69,8 @@ func helloAckAccept() []byte {
 		Flags:            HelloAckFlagVerdict,
 		ProtocolMajor:    1,
 		AgreedMajor:      1,
+		SiteID:           1,
+		NodeID:           [16]byte{2},
 		ImplementationID: "octorsvpn",
 		SoftwareVersion:  "v0.1.0",
 	}
@@ -210,15 +214,35 @@ func TestFlagsBit0ClearHeaderLengthGreaterThan32(t *testing.T) {
 }
 
 func TestHelloVersionNot1Accepted(t *testing.T) {
+	h := Hello{
+		WireVersion: 2, MinWireVersion: 1, ProtocolMajor: 1, SiteID: 1,
+		NodeID: [16]byte{1}, ImplementationID: "octovpn", SoftwareVersion: "v0.1.0",
+	}
+	payload := make([]byte, 64)
+	n, err := EncodeHello(payload, h)
+	if err != nil {
+		t.Fatal(err)
+	}
+	buf := make([]byte, HeaderSize+n)
+	hdr := Header{Version: 2, Type: TypeHello, PathID: 1, HeaderLen: HeaderSize, Session: 1, PayloadLen: uint16(n)}
+	if err := EncodeHeader(buf, hdr); err != nil {
+		t.Fatal(err)
+	}
+	copy(buf[HeaderSize:], payload[:n])
+	var dst Frame
+	if err := Decode(&dst, buf); err != nil {
+		t.Fatal(err)
+	}
+	if dst.Version != 2 || dst.Type != TypeHello || dst.Hello.WireVersion != 2 {
+		t.Fatalf("version %d type %d wire %d", dst.Version, dst.Type, dst.Hello.WireVersion)
+	}
+}
+
+func TestHelloHeaderPayloadVersionMismatch(t *testing.T) {
 	b := helloFrame()
 	b[0] = 2
 	var dst Frame
-	if err := Decode(&dst, b); err != nil {
-		t.Fatal(err)
-	}
-	if dst.Version != 2 || dst.Type != TypeHello {
-		t.Fatalf("version %d type %d", dst.Version, dst.Type)
-	}
+	assertCode(t, Decode(&dst, b), msgcode.MalformedFrameDropped)
 }
 
 func TestReservedIgnoredAndReported(t *testing.T) {

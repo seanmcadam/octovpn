@@ -1,6 +1,6 @@
 # Message catalog
 
-Generated from `internal/msgcode/messages.json`, vendored from [octovpn-protocol](https://github.com/seanmcadam/octovpn-protocol) tag `v1.0.0-draft.7`. Do not edit by hand; run `go generate ./internal/msgcode`.
+Generated from `internal/msgcode/messages.json`, vendored from [octovpn-protocol](https://github.com/seanmcadam/octovpn-protocol) tag `v1.0.0-draft.8`. Do not edit by hand; run `go generate ./internal/msgcode`.
 
 Codes are append-only. A code never changes number or meaning and is never reused.
 
@@ -58,6 +58,7 @@ Codes are append-only. A code never changes number or meaning and is never reuse
 | `OVPN-E2009` | `invalid-route-table` | error | config | invalid route table | endpoint, route_table | v1.0.0-draft.5 |
 | `OVPN-W3005` | `unsupported-auth-ext-scheme` | warning | wire | unsupported auth/ext scheme | path, scheme | v1.0.0-draft.7 |
 | `OVPN-E2010` | `invalid-generator-config` | error | config | invalid generator config | endpoint, key | v1.0.0-draft.7 |
+| `OVPN-E7008` | `site-id-loop` | error | hello | site id loop | path, site_id | v1.0.0-draft.8 |
 
 ## `OVPN-N1001`
 
@@ -257,7 +258,7 @@ A path is missing role, a server path has no listen, a client path has no remote
 
 ## `OVPN-E2009`
 
-A route_table value is invalid, or a TAP endpoint set route_table. TAP adds no IP routes.
+A route_table value is invalid, or a non-tun endpoint set route_table.
 
 ## `OVPN-W3005`
 
@@ -266,4 +267,8 @@ Unsupported auth/ext scheme. A nonzero Auth / ext value with no negotiated schem
 ## `OVPN-E2010`
 
 A generator key is out of range, names an unknown family, or is set on a non-generator endpoint.
+
+## `OVPN-E7008`
+
+Peer's site id equals the local site id. HelloAck reject.
 

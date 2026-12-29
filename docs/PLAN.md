@@ -1591,6 +1591,5 @@ encoding, are listed in
   octovpn-protocol in parallel. Until those documents exist, Go work uses
   the decisions in this plan and switches to the protocol documents when
   they land.
-- M7 is complete. The next tag is `v0.8.1`. Next implementation work is
-  M8 (version handshake). The current vendored protocol pin is
-  `v1.0.0-draft.7`.
+- M7 is complete. M8 (version handshake) is in progress. The next tag is
+  `v0.9.0`. The current vendored protocol pin is `v1.0.0-draft.8`.

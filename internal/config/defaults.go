@@ -64,6 +64,19 @@ func ApplyDefaults(cfg *Config) *Config {
 	out.Log = defaultLog(out.Log)
 	out.API = defaultAPI(out.API)
 	out.Protect = defaultProtect(out.Protect)
+	out.Compat = defaultCompat(out.Compat)
+	return out
+}
+
+func defaultCompat(in *Compat) *Compat {
+	out := &Compat{Deny: []CompatDeny{}}
+	if in == nil {
+		return out
+	}
+	*out = *in
+	if out.Deny == nil {
+		out.Deny = []CompatDeny{}
+	}
 	return out
 }
 
@@ -343,6 +356,11 @@ func cloneConfig(in *Config) *Config {
 	if in.Protect != nil {
 		p := *in.Protect
 		out.Protect = &p
+	}
+	if in.Compat != nil {
+		c := *in.Compat
+		c.Deny = append([]CompatDeny(nil), in.Compat.Deny...)
+		out.Compat = &c
 	}
 	return &out
 }

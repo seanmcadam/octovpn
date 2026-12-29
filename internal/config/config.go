@@ -21,6 +21,18 @@ type Config struct {
 	Log       *Log       `json:"log"`
 	API       *API       `json:"api"`
 	Protect   *Protect   `json:"protect"`
+	Compat    *Compat    `json:"compat"`
+}
+
+// Compat is local compatibility overrides.
+type Compat struct {
+	Deny []CompatDeny `json:"deny"`
+}
+
+// CompatDeny is one local deny-list row.
+type CompatDeny struct {
+	Implementation  string `json:"implementation"`
+	SoftwareVersion string `json:"software_version"`
 }
 
 // Site is a remote peer group.

@@ -22,6 +22,7 @@
   "invalid-node-id-key.json": "OVPN-E2002",
   "invalid-path-id-key.json": "OVPN-E2002",
   "invalid-generator-packet-size.json": "OVPN-E2010",
+  "invalid-generator-packet-size-ipv6.json": "OVPN-E2010",
   "invalid-generator-rate-pps.json": "OVPN-E2010",
   "invalid-generator-family.json": "OVPN-E2010",
   "invalid-generator-keys-on-loop.json": "OVPN-E2010",
@@ -38,5 +39,6 @@
   "invalid-client-with-listen.json": "OVPN-E2008",
   "invalid-route-table.json": "OVPN-E2009",
   "invalid-route-table-name.json": "OVPN-E2009",
-  "invalid-tap-route-table.json": "OVPN-E2009"
+  "invalid-tap-route-table.json": "OVPN-E2009",
+  "invalid-compat-deny-missing-version.json": "OVPN-E2001"
 }

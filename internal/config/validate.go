@@ -70,6 +70,23 @@ func semantic(cfg *Config) Issues {
 	if cfg.API != nil {
 		out = append(out, checkAPI(cfg.API)...)
 	}
+	if cfg.Compat != nil {
+		out = append(out, checkCompat(cfg.Compat)...)
+	}
+	return out
+}
+
+func checkCompat(c *Compat) Issues {
+	var out Issues
+	for i, row := range c.Deny {
+		base := fmt.Sprintf("compat.deny[%d]", i)
+		if row.Implementation == "" {
+			out = append(out, issue(msgcode.InvalidConfig, base+".implementation", "implementation is required"))
+		}
+		if row.SoftwareVersion == "" {
+			out = append(out, issue(msgcode.InvalidConfig, base+".software_version", "software_version is required"))
+		}
+	}
 	return out
 }
 

@@ -71,13 +71,13 @@ func TestTypedRoundTripEachFrame(t *testing.T) {
 		{Header: Header{Version: 1, Type: TypeMTUProbeAck, Session: 1, PathID: 1}, MTUProbe: MTUProbe{Sequence: 1, ProbedSize: 40, Padding: make([]byte, 8)}},
 		{
 			Header: Header{Version: 1, Type: TypeHello, Session: 1, PathID: 1},
-			Hello:  Hello{WireVersion: 1, MinWireVersion: 1, ProtocolMajor: 1, ImplementationID: "octovpn", SoftwareVersion: "v0.1.0"},
+			Hello:  Hello{WireVersion: 1, MinWireVersion: 1, ProtocolMajor: 1, SiteID: 1, NodeID: [16]byte{1}, ImplementationID: "octovpn", SoftwareVersion: "v0.1.0"},
 		},
 		{
 			Header: Header{Version: 1, Type: TypeHelloAck, Session: 1, PathID: 1},
 			HelloAck: HelloAck{
 				WireVersion: 1, MinWireVersion: 1, Flags: HelloAckFlagVerdict,
-				ProtocolMajor: 1, AgreedMajor: 1, ImplementationID: "octorsvpn", SoftwareVersion: "v0.1.0",
+				ProtocolMajor: 1, AgreedMajor: 1, SiteID: 1, NodeID: [16]byte{2}, ImplementationID: "octorsvpn", SoftwareVersion: "v0.1.0",
 			},
 		},
 	}

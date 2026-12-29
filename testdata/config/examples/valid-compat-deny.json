@@ -1,0 +1,10 @@
+{
+  "compat": {
+    "deny": [
+      {
+        "implementation": "octovpn",
+        "software_version": "v0.0.1"
+      }
+    ]
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "compat": {
+    "deny": [
+      {
+        "implementation": "octovpn"
+      }
+    ]
+  }
+}

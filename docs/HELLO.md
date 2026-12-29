@@ -1,0 +1,25 @@
+# Version handshake
+
+`internal/hello`, `internal/nodeid`, and the handshake path in
+`internal/path` implement M8 against protocol tag `v1.0.0-draft.8`.
+
+## Shapes
+
+- `hello.Identity`: one side of a Hello, including site id, Node ID,
+  nonce, protocol release, wire versions, features, implementation id,
+  and software version.
+- `hello.Verdict`: accept, defer, or reject with a catalog code.
+- `hello.Table`: the embedded `registry/compatibility.json` snapshot.
+- `hello.Deny`: one local `compat.deny` row.
+- Node ID: 16 bytes in `state_dir/node.id`.
+
+## Decision
+
+The higher protocol release decides. Equal releases tie-break on the
+larger Hello nonce, then the lexicographically larger Node ID. Checks
+run in spec section 7.3 order. A peer site id equal to the local site id
+is `OVPN-E7008`. When releases are equal, a reject from either side
+stands.
+
+Hello timeout defaults to 1 s with 5 retries, then `OVPN-E7004` and
+Down. Connect backoff starts at 1 s and doubles to 30 s.
