@@ -5,6 +5,8 @@ Go daemon that routes network traffic over multiple simultaneous paths.
 This repository is a from-scratch rebuild. Development happens on the `dev`
 branch. The Go implementation plan is in [`docs/PLAN.md`](docs/PLAN.md).
 
+M0 is complete. The next tag is `v0.1.0`.
+
 The language-neutral wire protocol, versioning rules, registries, and
 conformance vectors live in
 [octovpn-protocol](https://github.com/seanmcadam/octovpn-protocol). That
