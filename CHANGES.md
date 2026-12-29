@@ -7,6 +7,11 @@ tag, and a fresh Unreleased section stays at the top.
 
 ## Unreleased
 
+## v0.4.1 — 2026-12-29
+
+This tag re-pins the vendored protocol files to octovpn-protocol
+`v1.0.0-draft.5` and aligns M2 config with that Draft.
+
 - Re-pin the vendored message catalog, config schema, config fixtures,
   and invalid-fixture catalog codes to octovpn-protocol tag
   `v1.0.0-draft.5` (commit `867ab36344e9787103c2642ba567883d3ea14bdc`).
@@ -19,6 +24,8 @@ tag, and a fresh Unreleased section stays at the top.
   `config_validation_errors_total{code}`, `config_reloads_total{result}`,
   `config_reload_restart_required_total`,
   `config_last_reload_success_timestamp_seconds`.
+- Record the protocol re-pin and config alignment. The next tag is
+  `v0.4.1`.
 
 ## v0.4.0 (M3) — 2026-12-29
 
