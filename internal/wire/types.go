@@ -205,7 +205,7 @@ type Hello struct {
 	ProtocolMajor    uint16
 	ProtocolMinor    uint16
 	ProtocolPatch    uint16
-	Reserved2        uint32
+	SiteID           uint32
 	Features         uint64
 	NodeID           [16]byte
 	Nonce            uint64
@@ -225,7 +225,7 @@ type HelloAck struct {
 	AgreedMinor      uint16
 	AgreedPatch      uint16
 	RejectCode       uint16
-	Reserved         uint32
+	SiteID           uint32
 	Features         uint64
 	AgreedFeatures   uint64
 	NodeID           [16]byte

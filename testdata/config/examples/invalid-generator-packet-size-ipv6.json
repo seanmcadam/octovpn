@@ -1,0 +1,10 @@
+{
+  "endpoints": [
+    {
+      "name": "gen0",
+      "type": "generator",
+      "family": "ipv6",
+      "packet_size": 50
+    }
+  ]
+}

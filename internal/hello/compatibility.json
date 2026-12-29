@@ -1,0 +1,46 @@
+{
+  "registry": "compatibility",
+  "append_only": true,
+  "notes": "Authoritative compatibility table. History is append-only. current MUST equal the latest history snapshot. Human-readable view: docs/COMPATIBILITY.md.",
+  "current": {
+    "recorded_in": "v1.0.0-draft.1",
+    "protocol_releases": [
+      {
+        "protocol": "v1.0.0",
+        "wire_version": 1,
+        "min_compatible_protocol": "v1.0.0",
+        "status": "draft"
+      }
+    ],
+    "implementations": [],
+    "deny_list": []
+  },
+  "history": [
+    {
+      "recorded_in": "v1.0.0-draft",
+      "protocol_releases": [
+        {
+          "protocol": "v1.0.0",
+          "wire_version": 1,
+          "min_compatible_protocol": "v1.0.0",
+          "status": "draft"
+        }
+      ],
+      "implementations": [],
+      "deny_list": []
+    },
+    {
+      "recorded_in": "v1.0.0-draft.1",
+      "protocol_releases": [
+        {
+          "protocol": "v1.0.0",
+          "wire_version": 1,
+          "min_compatible_protocol": "v1.0.0",
+          "status": "draft"
+        }
+      ],
+      "implementations": [],
+      "deny_list": []
+    }
+  ]
+}

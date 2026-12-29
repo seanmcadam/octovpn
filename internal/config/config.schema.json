@@ -39,6 +39,9 @@
     },
     "protect": {
       "$ref": "#/$defs/protect"
+    },
+    "compat": {
+      "$ref": "#/$defs/compat"
     }
   },
   "$defs": {
@@ -318,7 +321,7 @@
           "$ref": "#/$defs/listenAddress"
         },
         "packet_size": {
-          "description": "Generator inner packet size in bytes, including the IP header. Default 128. Minimum is the IP header plus the 20-byte generator header. Maximum is the endpoint MTU. Allowed only on generator endpoints.",
+          "description": "Generator inner packet size in bytes, including the IP header. Default 128. Minimum is 40 for ipv4 and 60 for ipv6 or both. Maximum is the endpoint MTU. Allowed only on generator endpoints.",
           "type": "integer",
           "minimum": 40,
           "maximum": 1500,
@@ -468,6 +471,32 @@
             "required": [
               "type"
             ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "family": {
+                "const": "ipv4"
+              }
+            },
+            "required": [
+              "family"
+            ]
+          },
+          "then": {
+            "properties": {
+              "packet_size": {
+                "minimum": 40
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "packet_size": {
+                "minimum": 60
+              }
+            }
           }
         }
       ]
@@ -815,6 +844,40 @@
         },
         "crypto": {
           "$ref": "#/$defs/pluginPlaceholder"
+        }
+      }
+    },
+    "compat": {
+      "description": "Local compatibility overrides. deny MAY add deny-list entries beyond the embedded compatibility table. It MUST NOT remove table entries.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "deny": {
+          "description": "Additional deny-list rows. Matching is exact string equality on implementation and software_version.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/compatDeny"
+          },
+          "default": []
+        }
+      },
+      "default": {}
+    },
+    "compatDeny": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "implementation",
+        "software_version"
+      ],
+      "properties": {
+        "implementation": {
+          "type": "string",
+          "minLength": 1
+        },
+        "software_version": {
+          "type": "string",
+          "minLength": 1
         }
       }
     },

@@ -7,6 +7,33 @@ tag, and a fresh Unreleased section stays at the top.
 
 ## Unreleased
 
+- Re-pin the vendored message catalog, config schema, config fixtures,
+  invalid-fixture catalog codes, wire vectors, inner packet vectors, and
+  compatibility table to octovpn-protocol tag `v1.0.0-draft.8` (tag object
+  `801361f66f849c4744a5f037625a8dd6864187e8`, commit
+  `01ecee186cf7c49f43eab9027fcd7574a82aa384`). Catalog code `OVPN-E7008`
+  is appended. Hello offset 12 and HelloAck offset 20 carry the site id.
+- Hello and HelloAck reject site id 0, an all-zero Node ID, software
+  version `+` build metadata, and a header Version that disagrees with
+  the payload Wire version (`OVPN-W3001`). Senders strip software-version
+  build metadata.
+- Persist a 16-byte Node ID in the state directory on first start
+  (`node.id`, mode 0600, atomic write) and reuse it across restarts.
+- Run the M8 handshake on a path: Connecting, Hello, Up, Down. The higher
+  protocol release decides; equal releases tie-break on nonce then Node
+  ID. Decision order is wire version, site-id loop, deny list,
+  implementation row, protocol releases, required features. Local
+  `compat.deny` rows add to the embedded table. Hello timeout is 1 s with
+  5 retries (`OVPN-E7004`). Connect backoff starts at 1 s and doubles to
+  30 s. Non-Hello frames before Up are dropped (`OVPN-W3003`).
+- Handshake metrics from the registry: `hello_sent_total{path}`,
+  `hello_received_total{path}`, `hello_accepted_total{path}`,
+  `hello_rejected_total{reason}`, `hello_timeouts_total{path}`,
+  `path_state{path}`, `path_peer_info{path,version,wire}`,
+  `path_data_before_hello_total{path}`. Proposed names not in the
+  registry: `hello_retries_total{path}` and
+  `path_agreed_info{path,protocol}`.
+
 ## v0.8.1 — 2026-12-29
 
 This tag records the re-pin to octovpn-protocol `v1.0.0-draft.7`.

@@ -103,21 +103,24 @@ func Decode(dst *Frame, b []byte) error {
 		if err := DecodeHello(&dst.Hello, dst.Payload); err != nil {
 			return err
 		}
+		if dst.Version != dst.Hello.WireVersion {
+			return malformed("header Version disagrees with Hello Wire version")
+		}
 		if dst.Hello.Flags != 0 {
 			dst.addReserved("hello_flags")
 		}
-		if dst.Hello.Reserved != 0 || dst.Hello.Reserved2 != 0 {
+		if dst.Hello.Reserved != 0 {
 			dst.addReserved("hello")
 		}
 	case TypeHelloAck:
 		if err := DecodeHelloAck(&dst.HelloAck, dst.Payload); err != nil {
 			return err
 		}
+		if dst.Version != dst.HelloAck.WireVersion {
+			return malformed("header Version disagrees with HelloAck Wire version")
+		}
 		if dst.HelloAck.Flags&helloAckReserved != 0 {
 			dst.addReserved("helloack_flags")
-		}
-		if dst.HelloAck.Reserved != 0 {
-			dst.addReserved("helloack")
 		}
 	}
 	return nil
@@ -134,6 +137,12 @@ func Encode(dst []byte, f *Frame) (int, error) {
 	payload, err := framePayload(f)
 	if err != nil {
 		return 0, err
+	}
+	if f.Type == TypeHello && f.Header.Version != 0 && f.Header.Version != f.Hello.WireVersion && len(f.Payload) == 0 {
+		return 0, malformed("header Version disagrees with Hello Wire version")
+	}
+	if f.Type == TypeHelloAck && f.Header.Version != 0 && f.Header.Version != f.HelloAck.WireVersion && len(f.Payload) == 0 {
+		return 0, malformed("header Version disagrees with HelloAck Wire version")
 	}
 	extLen := extensionSize(f.Extensions, f.Ext)
 	total := HeaderSize + extLen + len(payload)

@@ -58,6 +58,7 @@ const (
 	InvalidRouteTable           Code = "OVPN-E2009"
 	UnsupportedAuthExtScheme    Code = "OVPN-W3005"
 	InvalidGeneratorConfig      Code = "OVPN-E2010"
+	SiteIdLoop                  Code = "OVPN-E7008"
 )
 
 var generated = []Entry{
@@ -609,7 +610,7 @@ var generated = []Entry{
 		Context:      []string{"endpoint", "route_table"},
 		IntroducedIn: "v1.0.0-draft.5",
 		DeprecatedIn: "",
-		Description:  "A route_table value is invalid, or a TAP endpoint set route_table. TAP adds no IP routes.",
+		Description:  "A route_table value is invalid, or a non-tun endpoint set route_table.",
 	},
 	{
 		Code:         UnsupportedAuthExtScheme,
@@ -632,5 +633,16 @@ var generated = []Entry{
 		IntroducedIn: "v1.0.0-draft.7",
 		DeprecatedIn: "",
 		Description:  "A generator key is out of range, names an unknown family, or is set on a non-generator endpoint.",
+	},
+	{
+		Code:         SiteIdLoop,
+		Name:         "site-id-loop",
+		Severity:     "error",
+		Subsystem:    "hello",
+		Message:      "site id loop",
+		Context:      []string{"path", "site_id"},
+		IntroducedIn: "v1.0.0-draft.8",
+		DeprecatedIn: "",
+		Description:  "Peer's site id equals the local site id. HelloAck reject.",
 	},
 }

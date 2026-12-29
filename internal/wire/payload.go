@@ -4,6 +4,7 @@ package wire
 
 import (
 	"encoding/binary"
+	"strings"
 	"unicode/utf8"
 )
 
@@ -167,13 +168,13 @@ func DecodeHello(dst *Hello, payload []byte) error {
 	dst.ProtocolMajor = binary.BigEndian.Uint16(payload[6:8])
 	dst.ProtocolMinor = binary.BigEndian.Uint16(payload[8:10])
 	dst.ProtocolPatch = binary.BigEndian.Uint16(payload[10:12])
-	dst.Reserved2 = binary.BigEndian.Uint32(payload[12:16])
+	dst.SiteID = binary.BigEndian.Uint32(payload[12:16])
 	dst.Features = binary.BigEndian.Uint64(payload[16:24])
 	copy(dst.NodeID[:], payload[24:40])
 	dst.Nonce = binary.BigEndian.Uint64(payload[40:48])
 	dst.ImplementationID = string(id)
 	dst.SoftwareVersion = string(sw)
-	return nil
+	return checkHelloIdentity(dst.SiteID, dst.NodeID, dst.SoftwareVersion)
 }
 
 // EncodeHello writes h into dst and returns the payload length.
@@ -189,6 +190,9 @@ func EncodeHello(dst []byte, h Hello) (int, error) {
 	if !utf8.ValidString(h.ImplementationID) || !utf8.ValidString(h.SoftwareVersion) {
 		return 0, malformed("hello string is not valid UTF-8")
 	}
+	if err := checkHelloIdentity(h.SiteID, h.NodeID, h.SoftwareVersion); err != nil {
+		return 0, err
+	}
 	n := helloFixed + iLen + sLen
 	if len(dst) < n {
 		return 0, malformed("hello buffer too small")
@@ -202,7 +206,7 @@ func EncodeHello(dst []byte, h Hello) (int, error) {
 	binary.BigEndian.PutUint16(dst[6:8], h.ProtocolMajor)
 	binary.BigEndian.PutUint16(dst[8:10], h.ProtocolMinor)
 	binary.BigEndian.PutUint16(dst[10:12], h.ProtocolPatch)
-	binary.BigEndian.PutUint32(dst[12:16], h.Reserved2)
+	binary.BigEndian.PutUint32(dst[12:16], h.SiteID)
 	binary.BigEndian.PutUint64(dst[16:24], h.Features)
 	copy(dst[24:40], h.NodeID[:])
 	binary.BigEndian.PutUint64(dst[40:48], h.Nonce)
@@ -250,7 +254,7 @@ func DecodeHelloAck(dst *HelloAck, payload []byte) error {
 	dst.AgreedMinor = binary.BigEndian.Uint16(payload[14:16])
 	dst.AgreedPatch = binary.BigEndian.Uint16(payload[16:18])
 	dst.RejectCode = binary.BigEndian.Uint16(payload[18:20])
-	dst.Reserved = binary.BigEndian.Uint32(payload[20:24])
+	dst.SiteID = binary.BigEndian.Uint32(payload[20:24])
 	dst.Features = binary.BigEndian.Uint64(payload[24:32])
 	dst.AgreedFeatures = binary.BigEndian.Uint64(payload[32:40])
 	copy(dst.NodeID[:], payload[40:56])
@@ -258,6 +262,9 @@ func DecodeHelloAck(dst *HelloAck, payload []byte) error {
 	dst.ImplementationID = string(id)
 	dst.SoftwareVersion = string(sw)
 	dst.Reason = string(reason)
+	if err := checkHelloIdentity(dst.SiteID, dst.NodeID, dst.SoftwareVersion); err != nil {
+		return err
+	}
 	return checkHelloAckFlags(*dst, rLen)
 }
 
@@ -313,6 +320,9 @@ func EncodeHelloAck(dst []byte, h HelloAck) (int, error) {
 	if !utf8.ValidString(h.ImplementationID) || !utf8.ValidString(h.SoftwareVersion) || !utf8.ValidString(h.Reason) {
 		return 0, malformed("helloack string is not valid UTF-8")
 	}
+	if err := checkHelloIdentity(h.SiteID, h.NodeID, h.SoftwareVersion); err != nil {
+		return 0, err
+	}
 	n := helloAckFixed + iLen + sLen + rLen
 	if len(dst) < n {
 		return 0, malformed("helloack buffer too small")
@@ -330,7 +340,7 @@ func EncodeHelloAck(dst []byte, h HelloAck) (int, error) {
 	binary.BigEndian.PutUint16(dst[14:16], h.AgreedMinor)
 	binary.BigEndian.PutUint16(dst[16:18], h.AgreedPatch)
 	binary.BigEndian.PutUint16(dst[18:20], h.RejectCode)
-	binary.BigEndian.PutUint32(dst[20:24], h.Reserved)
+	binary.BigEndian.PutUint32(dst[20:24], h.SiteID)
 	binary.BigEndian.PutUint64(dst[24:32], h.Features)
 	binary.BigEndian.PutUint64(dst[32:40], h.AgreedFeatures)
 	copy(dst[40:56], h.NodeID[:])
@@ -339,6 +349,28 @@ func EncodeHelloAck(dst []byte, h HelloAck) (int, error) {
 	copy(dst[64+iLen:64+iLen+sLen], h.SoftwareVersion)
 	copy(dst[64+iLen+sLen:n], h.Reason)
 	return n, nil
+}
+
+func checkHelloIdentity(siteID uint32, nodeID [16]byte, software string) error {
+	if siteID == 0 {
+		return malformed("site id 0")
+	}
+	if nodeID == [16]byte{} {
+		return malformed("Node ID all zero")
+	}
+	if strings.Contains(software, "+") {
+		return malformed("software version contains build metadata")
+	}
+	return nil
+}
+
+// StripSoftwareVersion removes build metadata from v, keeping any
+// pre-release suffix before '+'.
+func StripSoftwareVersion(v string) string {
+	if i := strings.IndexByte(v, '+'); i >= 0 {
+		return v[:i]
+	}
+	return v
 }
 
 func paddingNonzero(p []byte) bool {

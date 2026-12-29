@@ -1,8 +1,8 @@
 # UDP underlay and path
 
-`internal/underlay` and `internal/path` are the M7 L0 and L1 layers for a
+`internal/underlay` and `internal/path` are the L0 and L1 layers for a
 single path. UDP carries one wire frame per datagram. TCP belongs to M17.
-Handshake, ping, scheduler, and multipath belong to M8–M13.
+Ping, scheduler, and multipath belong to M9–M13.
 
 ## Shapes
 
@@ -20,9 +20,10 @@ Handshake, ping, scheduler, and multipath belong to M8–M13.
 - Initial send PathMTU is `min(config max, link MTU minus IP/UDP overhead)`.
   Overhead is 28 bytes on IPv4 and 48 bytes on IPv6.
 
-M7 carries decoded frames, including Data, as soon as the underlay
-delivers them. Spec section 4 drops non-Hello frames before a completed
-Hello; that gate lands in M8 with the handshake.
+When `Options.Handshake` is set, the path runs the M8 Hello exchange
+before delivering Data. Non-Hello frames before Up are dropped and
+counted as `OVPN-W3003`. Paths opened without Handshake keep the M7
+raw-frame behavior used by framing tests.
 
 UDP sockets on unprivileged ports need no extra capabilities. Preflight
 still requires `CAP_NET_BIND_SERVICE` when a path `listen` port is below
