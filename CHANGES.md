@@ -7,6 +7,10 @@ tag, and a fresh Unreleased section stays at the top.
 
 ## Unreleased
 
+## v0.9.0 (M8) — 2026-12-29
+
+M8 is complete. This tag records the version handshake.
+
 - Re-pin the vendored message catalog, config schema, config fixtures,
   invalid-fixture catalog codes, wire vectors, inner packet vectors, and
   compatibility table to octovpn-protocol tag `v1.0.0-draft.8` (tag object
@@ -33,6 +37,11 @@ tag, and a fresh Unreleased section stays at the top.
   `path_data_before_hello_total{path}`. Proposed names not in the
   registry: `hello_retries_total{path}` and
   `path_agreed_info{path,protocol}`.
+- `path.Open` and `path.OpenConfig` run the handshake and the
+  `OVPN-W3003` gate by default. `Options.Raw` keeps raw-frame delivery
+  for tests.
+- Record M8 completion. The next tag is `v0.9.0`. Next implementation
+  work is M9.
 
 ## v0.8.1 — 2026-12-29
 

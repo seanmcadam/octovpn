@@ -2,8 +2,8 @@
 
 // Package path is the L1 path: one read goroutine and one write
 // goroutine per path (decision E). The site loop owns the scheduler.
-// Handshake runs when Options.Handshake is set. Ping and MTU probe land
-// in later milestones.
+// Handshake runs by default. Options.Raw keeps the M7 raw-frame path for
+// tests. Ping and MTU probe land in later milestones.
 package path
 
 import (
@@ -82,7 +82,7 @@ type Options struct {
 	Logger    *log.Logger
 	Transport Transport
 
-	Handshake       bool
+	Raw             bool
 	SiteID          uint32
 	NodeID          [16]byte
 	Protocol        hello.Release
@@ -189,7 +189,7 @@ func Open(opt Options) (*Path, error) {
 		recvCh:  make(chan *wire.Frame, recvQueue),
 		closed:  make(chan struct{}),
 	}
-	if opt.Handshake {
+	if !opt.Raw {
 		if err := p.prepareHandshake(opt); err != nil {
 			_ = tr.Close()
 			return nil, err
@@ -265,7 +265,7 @@ func (p *Path) LinkMTU() int { return p.linkMTU }
 // TxMTU is the initial send PathMTU: min(config max, link MTU minus IP/UDP overhead).
 func (p *Path) TxMTU() int { return p.txMTU }
 
-// State is the handshake lifecycle state. Paths without Handshake stay Up.
+// State is the handshake lifecycle state. Raw paths stay Up.
 func (p *Path) State() int {
 	if p.hs == nil {
 		return StateUp

@@ -23,3 +23,6 @@ stands.
 
 Hello timeout defaults to 1 s with 5 retries, then `OVPN-E7004` and
 Down. Connect backoff starts at 1 s and doubles to 30 s.
+
+`path.Open` and `path.OpenConfig` run this handshake by default. Tests
+that need raw frames set `Options.Raw`.

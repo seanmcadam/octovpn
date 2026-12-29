@@ -4,6 +4,7 @@ package path
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
 
@@ -16,6 +17,44 @@ import (
 	"github.com/seanmcadam/octovpn/internal/version"
 	"github.com/seanmcadam/octovpn/internal/wire"
 )
+
+func TestOpenDefaultsToHandshake(t *testing.T) {
+	family.Dual(t, func(t *testing.T, fam family.Family) {
+		requireFamily(t, fam)
+		reg := metrics.New()
+		server, err := Open(Options{
+			Name: "server", ID: 1, Role: "server", Listen: listenAddr(fam),
+			Registry: reg, Session: 1, SiteID: 1,
+			NodeID: [16]byte{1}, SoftwareVersion: "v0.9.0-test",
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer server.Close()
+		if server.State() != StateHello {
+			t.Fatalf("default Open state %d, want Hello", server.State())
+		}
+		pkt, err := endpoint.BuildPacket(fam, 1, 1, endpoint.DefaultPacketSize)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := server.Send(context.Background(), dataFrame(1, pkt)); !errors.Is(err, ErrNotReady) {
+			t.Fatalf("Send before Hello: %v", err)
+		}
+		raw, err := Open(Options{
+			Name: "raw", ID: 1, Role: "client", Remote: server.LocalAddr().String(),
+			Registry: reg, Session: 9, Raw: true,
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer raw.Close()
+		if err := raw.Send(context.Background(), dataFrame(1, pkt)); err != nil {
+			t.Fatal(err)
+		}
+		waitMetric(t, reg, MetricDataBeforeHello, metrics.Labels{"path": "server"}, 1)
+	})
+}
 
 func TestHandshakeUDPLoopback(t *testing.T) {
 	family.Dual(t, func(t *testing.T, fam family.Family) {
@@ -81,7 +120,7 @@ func TestHandshakeUDPLoopback(t *testing.T) {
 			reg := metrics.New()
 			server, err := Open(Options{
 				Name: "server", ID: 1, Role: "server", Listen: listenAddr(fam),
-				Registry: reg, Session: 1,
+				Registry: reg, Session: 1, Raw: true,
 			})
 			if err != nil {
 				t.Fatal(err)
@@ -89,7 +128,7 @@ func TestHandshakeUDPLoopback(t *testing.T) {
 			defer server.Close()
 			client, err := Open(Options{
 				Name: "client", ID: 1, Role: "client", Remote: server.LocalAddr().String(),
-				Registry: reg, Session: 2, Handshake: true, SiteID: 2,
+				Registry: reg, Session: 2, SiteID: 2,
 				NodeID: [16]byte{2}, SoftwareVersion: "v0.9.0-test",
 				HelloTimeout: 20 * time.Millisecond, HelloRetries: 2,
 			})
@@ -105,7 +144,7 @@ func TestHandshakeUDPLoopback(t *testing.T) {
 			reg := metrics.New()
 			server, err := Open(Options{
 				Name: "server", ID: 1, Role: "server", Listen: listenAddr(fam),
-				Registry: reg, Session: 1, Handshake: true, SiteID: 1,
+				Registry: reg, Session: 1, SiteID: 1,
 				NodeID: [16]byte{1}, SoftwareVersion: "v0.9.0-test",
 				HelloTimeout: time.Second, HelloRetries: 5,
 			})
@@ -115,7 +154,7 @@ func TestHandshakeUDPLoopback(t *testing.T) {
 			defer server.Close()
 			raw, err := Open(Options{
 				Name: "raw", ID: 1, Role: "client", Remote: server.LocalAddr().String(),
-				Registry: reg, Session: 9,
+				Registry: reg, Session: 9, Raw: true,
 			})
 			if err != nil {
 				t.Fatal(err)
@@ -150,7 +189,7 @@ func openHandshakePaths(t *testing.T, fam family.Family, reg *metrics.Registry, 
 	}
 	server, err := Open(Options{
 		Name: "server", ID: 1, Role: "server", Listen: listenAddr(fam),
-		Registry: reg, Session: 1, Handshake: true, SiteID: serverOpt.site,
+		Registry: reg, Session: 1, SiteID: serverOpt.site,
 		NodeID: [16]byte{1}, Protocol: serverOpt.protocol, SoftwareVersion: serverOpt.software,
 		Deny: serverOpt.deny, HelloTimeout: time.Second, HelloRetries: 5,
 	})
@@ -159,7 +198,7 @@ func openHandshakePaths(t *testing.T, fam family.Family, reg *metrics.Registry, 
 	}
 	client, err := Open(Options{
 		Name: "client", ID: 1, Role: "client", Remote: server.LocalAddr().String(),
-		Registry: reg, Session: 2, Handshake: true, SiteID: clientOpt.site,
+		Registry: reg, Session: 2, SiteID: clientOpt.site,
 		NodeID: [16]byte{2}, Protocol: clientOpt.protocol, SoftwareVersion: clientOpt.software,
 		Deny: clientOpt.deny, HelloTimeout: time.Second, HelloRetries: 5,
 	})
