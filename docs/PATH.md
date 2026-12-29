@@ -20,10 +20,9 @@ Ping, scheduler, and multipath belong to M9–M13.
 - Initial send PathMTU is `min(config max, link MTU minus IP/UDP overhead)`.
   Overhead is 28 bytes on IPv4 and 48 bytes on IPv6.
 
-When `Options.Handshake` is set, the path runs the M8 Hello exchange
-before delivering Data. Non-Hello frames before Up are dropped and
-counted as `OVPN-W3003`. Paths opened without Handshake keep the M7
-raw-frame behavior used by framing tests.
+`path.Open` runs the M8 Hello exchange by default, including the
+`OVPN-W3003` Data-before-Hello gate. `Options.Raw` keeps the M7
+raw-frame behavior for framing tests.
 
 UDP sockets on unprivileged ports need no extra capabilities. Preflight
 still requires `CAP_NET_BIND_SERVICE` when a path `listen` port is below

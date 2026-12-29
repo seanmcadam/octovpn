@@ -21,7 +21,7 @@ func TestHelloRetryOnFakeClock(t *testing.T) {
 	clock := fakeclock.New(time.Unix(0, 0).UTC())
 	p, err := Open(Options{
 		Name: "a", ID: 1, Family: "ipv4", Registry: reg, Transport: pair.A, Session: 1,
-		Handshake: true, SiteID: 1, NodeID: [16]byte{1}, SoftwareVersion: "v0.9.0-test",
+		SiteID: 1, NodeID: [16]byte{1}, SoftwareVersion: "v0.9.0-test",
 		Clock: clock, HelloTimeout: time.Second, HelloRetries: 2,
 	})
 	if err != nil {

@@ -32,12 +32,12 @@ func TestPathOverMemPair(t *testing.T) {
 		}
 		defer pair.Close()
 
-		a, err := Open(Options{Name: "a", ID: 1, Family: string(fam), Registry: reg, Transport: pair.A, Session: 1})
+		a, err := Open(Options{Name: "a", ID: 1, Family: string(fam), Registry: reg, Transport: pair.A, Session: 1, Raw: true})
 		if err != nil {
 			t.Fatal(err)
 		}
 		defer a.Close()
-		b, err := Open(Options{Name: "b", ID: 1, Family: string(fam), Registry: reg, Transport: pair.B, Session: 2})
+		b, err := Open(Options{Name: "b", ID: 1, Family: string(fam), Registry: reg, Transport: pair.B, Session: 2, Raw: true})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -142,7 +142,7 @@ func TestPathDropsMalformedDatagram(t *testing.T) {
 		reg := metrics.New()
 		serverPath, err := OpenConfig(config.Path{
 			Name: "server", Role: "server", Listen: listenAddr(fam),
-		}, nil, Options{Registry: reg, Session: 1})
+		}, nil, Options{Registry: reg, Session: 1, Raw: true})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -349,14 +349,14 @@ func openUDPPaths(t *testing.T, fam family.Family, reg *metrics.Registry) (*Path
 	t.Helper()
 	server, err := Open(Options{
 		Name: "server", ID: 1, Role: "server", Listen: listenAddr(fam),
-		Registry: reg, Session: 1,
+		Registry: reg, Session: 1, Raw: true,
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
 	client, err := Open(Options{
 		Name: "client", ID: 1, Role: "client", Remote: server.LocalAddr().String(),
-		Registry: reg, Session: 2,
+		Registry: reg, Session: 2, Raw: true,
 	})
 	if err != nil {
 		_ = server.Close()
