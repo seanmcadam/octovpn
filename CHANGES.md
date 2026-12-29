@@ -27,6 +27,10 @@ tag, and a fresh Unreleased section stays at the top.
   `gen_sent_total{endpoint,family}`, `gen_received_total{endpoint,family}`,
   `gen_out_of_order_total{endpoint}`, `gen_rtt_seconds{endpoint}`. The
   package API is in `docs/ENDPOINT.md`. M6 is in review.
+- Fix a race in the impairment delay pump: `After` is registered against
+  the absolute due time and rechecked, so a fake-clock Advance between
+  `Now` and `After` still delivers the datagram. `TestDelayObserved`
+  stays on the fake clock.
 
 ## v0.6.0 (M5) — 2026-12-29
 
