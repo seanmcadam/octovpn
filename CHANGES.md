@@ -7,6 +7,11 @@ tag, and a fresh Unreleased section stays at the top.
 
 ## Unreleased
 
+## v0.5.0 (M4) — 2026-12-29
+
+M4 is complete. This tag records the wire codec from octovpn-protocol
+`v1.0.0-draft.6`.
+
 - Re-pin the vendored message catalog, config schema, config fixtures,
   invalid-fixture catalog codes, and wire vectors plus manifest to
   octovpn-protocol tag `v1.0.0-draft.6` (commit
@@ -23,6 +28,7 @@ tag, and a fresh Unreleased section stays at the top.
   reported. Metrics: `octovpn_wire_decode_errors_total{reason}`,
   `wire_reserved_nonzero_total{field}`. The package API is in
   `docs/WIRE.md`. Codec tests are family-independent.
+- Record M4 as complete. The next tag is `v0.5.0`.
 
 ## v0.4.1 — 2026-12-29
 
