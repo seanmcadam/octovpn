@@ -7,6 +7,10 @@ tag, and a fresh Unreleased section stays at the top.
 
 ## Unreleased
 
+## v0.7.0 (M6) — 2026-12-29
+
+M6 is complete. This tag records the loop, sink, and generator endpoints.
+
 - M6 endpoints: `internal/endpoint` adds the L4 `Endpoint` interface with
   MTU, a loop that bounces far-side packets with a reply marker, a sink
   that counts and discards, and a generator that emits sequenced,
@@ -26,11 +30,12 @@ tag, and a fresh Unreleased section stays at the top.
   `sink_discarded_total{endpoint}`, `loop_bounced_total{endpoint}`,
   `gen_sent_total{endpoint,family}`, `gen_received_total{endpoint,family}`,
   `gen_out_of_order_total{endpoint}`, `gen_rtt_seconds{endpoint}`. The
-  package API is in `docs/ENDPOINT.md`. M6 is in review.
+  package API is in `docs/ENDPOINT.md`.
 - Fix a race in the impairment delay pump: `After` is registered against
   the absolute due time and rechecked, so a fake-clock Advance between
   `Now` and `After` still delivers the datagram. `TestDelayObserved`
   stays on the fake clock.
+- Record M6 as complete. The next tag is `v0.7.0`.
 
 ## v0.6.0 (M5) — 2026-12-29
 
