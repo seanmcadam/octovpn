@@ -5,8 +5,8 @@ Go daemon that routes network traffic over multiple simultaneous paths.
 This repository is a from-scratch rebuild. Development happens on the `dev`
 branch. The Go implementation plan is in [`docs/PLAN.md`](docs/PLAN.md).
 
-M1 is complete. The next tag is `v0.2.1`. This branch implements M2
-(config schema and octovpncfg).
+M2 is complete. The next tag is `v0.3.0`. Next implementation work is M3
+(Linux privilege preflight).
 
 The language-neutral wire protocol, versioning rules, registries, and
 conformance vectors live in
