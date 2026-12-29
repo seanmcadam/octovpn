@@ -7,6 +7,11 @@ tag, and a fresh Unreleased section stays at the top.
 
 ## Unreleased
 
+## v0.3.0 (M2) — 2026-12-29
+
+M2 is complete. This tag records the config schema, validation package,
+and `octovpncfg`.
+
 - M2 config: `internal/config` loads pretty-printed JSON, validates it
   against the vendored octovpn-protocol schema and every `docs/CONFIG.md`
   semantic check, and applies the same defaults. `cmd/octovpncfg`
@@ -19,6 +24,7 @@ tag, and a fresh Unreleased section stays at the top.
   fixtures to octovpn-protocol tag `v1.0.0-draft.4` (commit
   `3de88fed65be3946f6402a003af3ed556f84de8d`). CI checks that those
   vendored files match the tag.
+- Record M2 as complete. The next tag is `v0.3.0`.
 
 ## v0.2.1 — 2026-12-29
 
