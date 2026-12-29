@@ -2,8 +2,8 @@
 
 // Package path is the L1 path: one read goroutine and one write
 // goroutine per path (decision E). The site loop owns the scheduler.
-// Handshake runs by default. Options.Raw keeps the M7 raw-frame path for
-// tests. Ping and MTU probe land in later milestones.
+// Handshake and ping run by default. Options.Raw keeps the M7 raw-frame
+// path for tests. MTU probe lands in a later milestone.
 package path
 
 import (
@@ -52,6 +52,8 @@ const (
 	StateHello = 2
 	// StateUp is path_state 3.
 	StateUp = 3
+	// StateClosing is path_state 4.
+	StateClosing = 4
 
 	defaultHelloTimeout = time.Second
 	defaultHelloRetries = 5
@@ -94,6 +96,11 @@ type Options struct {
 	HelloTimeout    time.Duration
 	HelloRetries    int
 	Reconnect       bool
+
+	InFlightCap  int
+	PingInterval time.Duration
+	PongTimeout  time.Duration
+	LostLimit    int
 }
 
 // Path is one underlay connection with framing at the socket boundary.
@@ -117,6 +124,17 @@ type Path struct {
 	once   sync.Once
 
 	hs *handshake
+
+	clock    fakeclock.Clock
+	origin   time.Time
+	lim      *Limiter
+	live     *liveness
+	events   chan PathEvent
+	byteMu   sync.Mutex
+	txBytes  uint64
+	rxBytes  uint64
+	txFrames uint64
+	rxFrames uint64
 }
 
 // Open starts a path. UDP is opened from Role when Transport is nil.
@@ -194,6 +212,10 @@ func Open(opt Options) (*Path, error) {
 			_ = tr.Close()
 			return nil, err
 		}
+		if err := p.prepareLiveness(opt); err != nil {
+			_ = tr.Close()
+			return nil, err
+		}
 	}
 	p.wg.Add(2)
 	go p.readLoop()
@@ -201,6 +223,10 @@ func Open(opt Options) (*Path, error) {
 	if p.hs != nil {
 		p.wg.Add(1)
 		go p.hs.loop()
+	}
+	if p.live != nil {
+		p.wg.Add(1)
+		go p.liveLoop()
 	}
 	return p, nil
 }
@@ -314,14 +340,28 @@ func (p *Path) Send(ctx context.Context, f *wire.Frame) error {
 	if p.hs != nil && p.State() != StateUp && clone.Type != wire.TypeHello && clone.Type != wire.TypeHelloAck {
 		return ErrNotReady
 	}
+	held := p.lim != nil && clone.Type != wire.TypeHello && clone.Type != wire.TypeHelloAck
+	if held && !p.lim.TryAcquire() {
+		p.noteSaturated()
+		return ErrSaturated
+	}
 	select {
 	case <-ctx.Done():
+		if held {
+			p.lim.Release()
+		}
 		return ctx.Err()
 	case <-p.closed:
+		if held {
+			p.lim.Release()
+		}
 		return ErrClosed
 	case p.sendCh <- clone:
 		return nil
 	default:
+		if held {
+			p.lim.Release()
+		}
 		return ErrSaturated
 	}
 }
@@ -334,6 +374,9 @@ func (p *Path) Close() error {
 		err = p.tr.Close()
 		p.wg.Wait()
 		close(p.recvCh)
+		if p.events != nil {
+			close(p.events)
+		}
 	})
 	return err
 }
@@ -362,9 +405,11 @@ func (p *Path) writeLoop() {
 			}
 			if err := p.writeFrame(ctx, f); err != nil {
 				if p.isClosed() {
+					p.releaseSend(f)
 					return
 				}
 			}
+			p.releaseSend(f)
 		}
 	}
 }
@@ -387,7 +432,24 @@ func (p *Path) writeFrame(ctx context.Context, f *wire.Frame) error {
 		return err
 	}
 	p.stats.noteTx(n)
+	p.byteMu.Lock()
+	p.txBytes += uint64(n)
+	p.txFrames++
+	p.byteMu.Unlock()
 	return nil
+}
+
+func (p *Path) releaseSend(f *wire.Frame) {
+	if p.lim == nil || f == nil {
+		return
+	}
+	if f.Type == wire.TypeHello || f.Type == wire.TypeHelloAck || f.Type == wire.TypePing || f.Type == wire.TypePong {
+		return
+	}
+	p.lim.Release()
+	if p.live != nil {
+		p.live.noteInflight()
+	}
 }
 
 func (p *Path) readLoop() {
@@ -420,7 +482,14 @@ func (p *Path) readLoop() {
 			continue
 		}
 		p.stats.noteRx(len(raw))
+		p.byteMu.Lock()
+		p.rxBytes += uint64(len(raw))
+		p.rxFrames++
+		p.byteMu.Unlock()
 		if p.hs != nil && !p.hs.handle(frame) {
+			continue
+		}
+		if p.live != nil && p.live.handle(frame) {
 			continue
 		}
 		select {

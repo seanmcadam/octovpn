@@ -2,7 +2,8 @@
 
 `internal/underlay` and `internal/path` are the L0 and L1 layers for a
 single path. UDP carries one wire frame per datagram. TCP belongs to M17.
-Ping, scheduler, and multipath belong to M9–M13.
+Scheduler and multipath belong to M12–M13. Ping, stats, and the in-flight
+limiter are in M9.
 
 ## Shapes
 
@@ -21,8 +22,9 @@ Ping, scheduler, and multipath belong to M9–M13.
   Overhead is 28 bytes on IPv4 and 48 bytes on IPv6.
 
 `path.Open` runs the M8 Hello exchange by default, including the
-`OVPN-W3003` Data-before-Hello gate. `Options.Raw` keeps the M7
-raw-frame behavior for framing tests.
+`OVPN-W3003` Data-before-Hello gate. After Up, the path runs M9 ping
+and the shared in-flight limiter. `Options.Raw` keeps the M7 raw-frame
+behavior for framing tests.
 
 UDP sockets on unprivileged ports need no extra capabilities. Preflight
 still requires `CAP_NET_BIND_SERVICE` when a path `listen` port is below
