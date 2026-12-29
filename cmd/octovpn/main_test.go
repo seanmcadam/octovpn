@@ -4,11 +4,14 @@ package main
 
 import (
 	"bytes"
+	"encoding/json"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"testing"
+	"time"
 
 	"github.com/seanmcadam/octovpn/internal/version"
 )
@@ -25,6 +28,21 @@ func TestVersionPrintsEmbeddedString(t *testing.T) {
 	}
 }
 
+func TestVersionJSON(t *testing.T) {
+	var stdout, stderr bytes.Buffer
+	code := run([]string{"version", "--json"}, &stdout, &stderr)
+	if code != 0 {
+		t.Fatalf("exit %d, stderr %q", code, stderr.String())
+	}
+	var payload map[string]string
+	if err := json.Unmarshal(stdout.Bytes(), &payload); err != nil {
+		t.Fatal(err)
+	}
+	if payload["version"] != version.String() {
+		t.Fatalf("json version = %q", payload["version"])
+	}
+}
+
 func TestUnknownCommand(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	code := run([]string{"nope"}, &stdout, &stderr)
@@ -33,6 +51,129 @@ func TestUnknownCommand(t *testing.T) {
 	}
 	if !strings.Contains(stderr.String(), "unknown command") {
 		t.Fatalf("stderr = %q", stderr.String())
+	}
+}
+
+func TestHelpExitZero(t *testing.T) {
+	var stdout, stderr bytes.Buffer
+	if code := run([]string{"help"}, &stdout, &stderr); code != 0 {
+		t.Fatalf("exit %d", code)
+	}
+	if !strings.Contains(stdout.String(), "octovpn run") {
+		t.Fatalf("help = %q", stdout.String())
+	}
+}
+
+func TestNoArgsExitTwo(t *testing.T) {
+	var stdout, stderr bytes.Buffer
+	if code := run(nil, &stdout, &stderr); code != 2 {
+		t.Fatalf("exit %d, want 2", code)
+	}
+}
+
+func TestConnectStub(t *testing.T) {
+	t.Setenv("JOURNAL_STREAM", "")
+	t.Setenv("INVOCATION_ID", "")
+	var stdout, stderr bytes.Buffer
+	code := run([]string{"connect", "--peer", "192.0.2.10:4500"}, &stdout, &stderr)
+	if code != 1 {
+		t.Fatalf("exit %d, want 1; stderr %q", code, stderr.String())
+	}
+	if !strings.Contains(stderr.String(), "OVPN-E1004") {
+		t.Fatalf("stderr = %q", stderr.String())
+	}
+	if !strings.Contains(stderr.String(), version.String()) {
+		t.Fatalf("startup log missing version: %q", stderr.String())
+	}
+}
+
+func TestCheckConfigRequiresFile(t *testing.T) {
+	var stdout, stderr bytes.Buffer
+	if code := run([]string{"check-config"}, &stdout, &stderr); code != 2 {
+		t.Fatalf("exit %d, want 2", code)
+	}
+}
+
+func TestCheckConfigStub(t *testing.T) {
+	var stdout, stderr bytes.Buffer
+	code := run([]string{"check-config", "-config", "octovpn.json"}, &stdout, &stderr)
+	if code != 1 {
+		t.Fatalf("exit %d, want 1", code)
+	}
+	if !strings.Contains(stderr.String(), "OVPN-E2001") {
+		t.Fatalf("stderr = %q", stderr.String())
+	}
+}
+
+func TestDebugDumpWritesJSON(t *testing.T) {
+	t.Setenv("JOURNAL_STREAM", "")
+	t.Setenv("INVOCATION_ID", "")
+	dir := t.TempDir()
+	out := filepath.Join(dir, "dump.json")
+	var stdout, stderr bytes.Buffer
+	code := run([]string{"debug-dump", "-out", out}, &stdout, &stderr)
+	if code != 0 {
+		t.Fatalf("exit %d, stderr %q", code, stderr.String())
+	}
+	raw, err := os.ReadFile(out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var dump dumpFile
+	if err := json.Unmarshal(raw, &dump); err != nil {
+		t.Fatal(err)
+	}
+	if dump.Version != version.String() {
+		t.Fatalf("dump version = %q", dump.Version)
+	}
+	if len(dump.Logs) == 0 {
+		t.Fatal("dump has no log records")
+	}
+}
+
+func TestRunNotifyAndShutdown(t *testing.T) {
+	dir := t.TempDir()
+	sock := filepath.Join(dir, "notify.sock")
+	// unixgram listen via the binary so we exercise the real process path
+	bin := filepath.Join(dir, "octovpn")
+	build := exec.Command("go", "build", "-o", bin, ".")
+	build.Dir = "."
+	if out, err := build.CombinedOutput(); err != nil {
+		t.Fatalf("go build: %v\n%s", err, out)
+	}
+
+	// Start a helper listener in-process.
+	ln := listenNotify(t, sock)
+	defer ln.Close()
+
+	cmd := exec.Command(bin, "run", "-log-level", "INFO")
+	cmd.Env = append(os.Environ(), "NOTIFY_SOCKET="+sock, "JOURNAL_STREAM=", "INVOCATION_ID=")
+	var stderr bytes.Buffer
+	cmd.Stderr = &stderr
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	defer cmd.Process.Kill()
+
+	got := readNotify(t, ln, 3*time.Second)
+	if got != "READY=1" {
+		t.Fatalf("notify = %q, want READY=1; stderr %q", got, stderr.String())
+	}
+	if err := cmd.Process.Signal(syscall.SIGTERM); err != nil {
+		t.Fatal(err)
+	}
+	done := make(chan error, 1)
+	go func() { done <- cmd.Wait() }()
+	select {
+	case err := <-done:
+		if err != nil {
+			t.Fatalf("wait: %v stderr %q", err, stderr.String())
+		}
+	case <-time.After(3 * time.Second):
+		t.Fatal("run did not exit after SIGTERM")
+	}
+	if !strings.Contains(stderr.String(), version.String()) {
+		t.Fatalf("run log missing version: %q", stderr.String())
 	}
 }
 

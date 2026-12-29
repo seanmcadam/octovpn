@@ -1,0 +1,20 @@
+[Unit]
+Description=octovpn multi-path VPN
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=notify
+User=octovpn
+ExecStart=/usr/local/bin/octovpn run -config /etc/octovpn/octovpn.json
+ExecReload=/bin/kill -HUP $MAINPID
+Restart=on-failure
+WatchdogSec=30
+RuntimeDirectory=octovpn
+StateDirectory=octovpn
+AmbientCapabilities=CAP_NET_ADMIN
+CapabilityBoundingSet=CAP_NET_ADMIN
+NoNewPrivileges=yes
+
+[Install]
+WantedBy=multi-user.target

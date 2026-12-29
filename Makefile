@@ -5,7 +5,7 @@ COMMIT  ?= $(shell git rev-parse HEAD 2>/dev/null || echo unknown)
 LDFLAGS := -X github.com/seanmcadam/octovpn/internal/version.Version=$(VERSION) \
 	-X github.com/seanmcadam/octovpn/internal/version.Commit=$(COMMIT)
 
-.PHONY: build test vet fmt
+.PHONY: build test vet fmt generate
 
 build:
 	go build -ldflags "$(LDFLAGS)" -o octovpn ./cmd/octovpn
@@ -18,3 +18,6 @@ vet:
 
 fmt:
 	gofmt -w .
+
+generate:
+	go generate ./internal/msgcode

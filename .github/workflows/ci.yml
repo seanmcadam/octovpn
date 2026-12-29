@@ -11,12 +11,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Check out
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
       - name: Set up Go
-        uses: actions/setup-go@v5
+        uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
 
@@ -37,6 +37,17 @@ jobs:
           VERSION=$(git describe --tags --dirty 2>/dev/null || echo v0.0.1-dev)
           COMMIT=$(git rev-parse HEAD)
           go build -ldflags "-X github.com/seanmcadam/octovpn/internal/version.Version=${VERSION} -X github.com/seanmcadam/octovpn/internal/version.Commit=${COMMIT}" ./...
+
+      - name: go generate catalog
+        run: |
+          go generate ./internal/msgcode
+          git diff --exit-code -- internal/msgcode/catalog_gen.go docs/messages.md
+
+      - name: protocol pin
+        run: |
+          tag=$(tr -d '[:space:]' < internal/msgcode/PROTOCOL_TAG)
+          curl -fsSL "https://raw.githubusercontent.com/seanmcadam/octovpn-protocol/${tag}/registry/messages.json" -o /tmp/messages.json
+          diff -u internal/msgcode/messages.json /tmp/messages.json
 
       - name: go test -race
         run: go test -race ./...
@@ -63,5 +74,5 @@ jobs:
             fi
           fi
 
-      # M0 has no network code. Dual-stack IPv4/IPv6 testing begins with
-      # the first network milestone.
+      # M1 has no network data path. Dual-stack IPv4/IPv6 testing begins
+      # with the first network milestone.
