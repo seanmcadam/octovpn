@@ -19,6 +19,11 @@ tag, and a fresh Unreleased section stays at the top.
   `config_validation_errors_total{code}`, `config_reloads_total{result}`,
   `config_reload_restart_required_total`,
   `config_last_reload_success_timestamp_seconds`.
+
+## v0.4.0 (M3) — 2026-12-29
+
+M3 is complete. This tag records Linux privilege preflight.
+
 - M3 Linux privilege preflight: `internal/priv` maps the loaded config to
   required capabilities, reads effective, permitted, and ambient sets
   with `capget`/`prctl`, and exits non-zero with `setcap` and systemd fix
@@ -28,6 +33,7 @@ tag, and a fresh Unreleased section stays at the top.
   `CAP_NET_ADMIN` when the device exists and is accessible. Metrics:
   `preflight_ok`, `preflight_required_caps{cap}`,
   `preflight_effective_caps{cap}`, `preflight_missing_caps`.
+- Record M3 as complete. The next tag is `v0.4.0`.
 
 ## v0.3.0 (M2) — 2026-12-29
 
