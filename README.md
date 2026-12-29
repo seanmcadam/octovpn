@@ -5,8 +5,8 @@ Go daemon that routes network traffic over multiple simultaneous paths.
 This repository is a from-scratch rebuild. Development happens on the `dev`
 branch. The Go implementation plan is in [`docs/PLAN.md`](docs/PLAN.md).
 
-M6 is complete. The next tag is `v0.7.0`. M7 (UDP underlay and single
-path) is in review.
+M7 is complete. The next tag is `v0.8.0`. Next implementation work is M8
+(version handshake).
 The test kit API is in [`docs/TESTKIT.md`](docs/TESTKIT.md).
 The endpoint API is in [`docs/ENDPOINT.md`](docs/ENDPOINT.md).
 The UDP underlay and path API is in [`docs/PATH.md`](docs/PATH.md).
