@@ -17,3 +17,4 @@
 # Built daemon and config tool binaries
 /octovpn
 /octovpncfg
+/octovpn-peer

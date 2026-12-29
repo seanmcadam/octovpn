@@ -38,6 +38,7 @@ jobs:
           COMMIT=$(git rev-parse HEAD)
           go build -ldflags "-X github.com/seanmcadam/octovpn/internal/version.Version=${VERSION} -X github.com/seanmcadam/octovpn/internal/version.Commit=${COMMIT}" ./...
           go build -ldflags "-X github.com/seanmcadam/octovpn/internal/version.Version=${VERSION} -X github.com/seanmcadam/octovpn/internal/version.Commit=${COMMIT}" -o octovpncfg ./cmd/octovpncfg
+          go build -ldflags "-X github.com/seanmcadam/octovpn/internal/version.Version=${VERSION} -X github.com/seanmcadam/octovpn/internal/version.Commit=${COMMIT}" -o octovpn-peer ./cmd/octovpn-peer
 
       - name: go generate catalog
         run: |

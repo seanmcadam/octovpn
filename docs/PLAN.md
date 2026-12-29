@@ -1079,6 +1079,7 @@ keep their numbers.
   `sink_discarded_total`, `loop_bounced_total`, `gen_sent_total`,
   `gen_received_total`, `gen_out_of_order_total`, `gen_rtt_seconds`,
   `endpoint_mtu_bytes`.
+- Status: in review.
 
 ### M7 UDP underlay and single path
 
@@ -1589,6 +1590,6 @@ encoding, are listed in
   octovpn-protocol in parallel. Until those documents exist, Go work uses
   the decisions in this plan and switches to the protocol documents when
   they land.
-- M5 is complete. The next tag is `v0.6.0`. Next implementation work is
-  M6 (loop, sink, generator endpoints and test peer). The current vendored
-  protocol pin is `v1.0.0-draft.6`.
+- M5 is complete. The next tag is `v0.6.0`. M6 (loop, sink, generator
+  endpoints and test peer) is in review. The current vendored protocol pin
+  is `v1.0.0-draft.6`.

@@ -10,6 +10,7 @@ LDFLAGS := -X github.com/seanmcadam/octovpn/internal/version.Version=$(VERSION) 
 build:
 	go build -ldflags "$(LDFLAGS)" -o octovpn ./cmd/octovpn
 	go build -ldflags "$(LDFLAGS)" -o octovpncfg ./cmd/octovpncfg
+	go build -ldflags "$(LDFLAGS)" -o octovpn-peer ./cmd/octovpn-peer
 
 test:
 	go test -race ./...
