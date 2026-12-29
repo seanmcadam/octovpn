@@ -1,0 +1,15 @@
+{
+  "api": {
+    "listeners": [
+      {
+        "address": "127.0.0.1:9100",
+        "tls": false
+      },
+      {
+        "address": "[::1]:9100",
+        "tls": false
+      }
+    ],
+    "allow": []
+  }
+}

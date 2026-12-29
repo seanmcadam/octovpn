@@ -1,0 +1,12 @@
+{
+  "endpoints": [
+    {
+      "name": "loop0",
+      "type": "loop"
+    },
+    {
+      "name": "loop0",
+      "type": "sink"
+    }
+  ]
+}

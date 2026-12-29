@@ -1,0 +1,36 @@
+{
+  "endpoints": [
+    {
+      "name": "loop0",
+      "type": "loop"
+    },
+    {
+      "name": "sink0",
+      "type": "sink"
+    },
+    {
+      "name": "gen0",
+      "type": "generator"
+    },
+    {
+      "name": "tap0",
+      "type": "tap",
+      "device": "tap0",
+      "addresses": [
+        "10.77.2.1/24",
+        "fd77:2::1/64"
+      ],
+      "precreated": true
+    },
+    {
+      "name": "proxy0",
+      "type": "proxy",
+      "listen": "127.0.0.1:1080"
+    }
+  ],
+  "scheduler": {
+    "redundancy": "n+m",
+    "m": 2,
+    "adaptive": true
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "sites": [
+    {
+      "name": "lab",
+      "endpoints": [
+        {
+          "name": "octo0",
+          "type": "tun"
+        },
+        {
+          "name": "octo0",
+          "type": "loop"
+        }
+      ]
+    }
+  ]
+}

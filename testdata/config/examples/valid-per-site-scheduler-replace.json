@@ -1,0 +1,21 @@
+{
+  "scheduler": {
+    "redundancy": "n+m",
+    "m": 2,
+    "adaptive": false
+  },
+  "sites": [
+    {
+      "name": "lab",
+      "scheduler": {
+        "redundancy": "n+1"
+      },
+      "paths": [
+        {
+          "name": "wan",
+          "remote": "192.0.2.10:4500"
+        }
+      ]
+    }
+  ]
+}

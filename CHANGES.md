@@ -7,6 +7,19 @@ tag, and a fresh Unreleased section stays at the top.
 
 ## Unreleased
 
+- M2 config: `internal/config` loads pretty-printed JSON, validates it
+  against the vendored octovpn-protocol schema and every `docs/CONFIG.md`
+  semantic check, and applies the same defaults. `cmd/octovpncfg`
+  provides `init`, `validate`, `fmt`, `show`, `set`, and `cert`.
+  `octovpn check-config` uses the same validator. `log.level` and
+  `log.format` come from config; `-log-level` overrides the config.
+  SIGHUP reloads log settings and calls hooks for the API TLS cert and
+  allowlist; other changes are reported as needing a restart.
+- Re-pin the vendored message catalog, config schema, and config
+  fixtures to octovpn-protocol tag `v1.0.0-draft.4` (commit
+  `3de88fed65be3946f6402a003af3ed556f84de8d`). CI checks that those
+  vendored files match the tag.
+
 ## v0.2.1 — 2026-12-29
 
 This tag re-pins the message catalog to octovpn-protocol

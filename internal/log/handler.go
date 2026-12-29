@@ -19,8 +19,8 @@ import (
 	"github.com/seanmcadam/octovpn/internal/msgcode"
 )
 
-// Options configures a Logger. Config does not exist until M2; callers
-// fill this from flags now and from config later.
+// Options configures a Logger. Callers fill this from config, then apply
+// flag overrides.
 type Options struct {
 	Level      Level
 	Subsystems map[string]Level
@@ -77,7 +77,37 @@ func (l *Logger) Ring() *Ring { return l.ring }
 // Slog returns the underlying slog logger.
 func (l *Logger) Slog() *slog.Logger { return l.slog }
 
-// SetLevel replaces the default level. SIGHUP will call this once config exists.
+// SetFormat replaces the output encoding. SIGHUP calls this for log.format.
+func (l *Logger) SetFormat(format Format) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.opts.Format = format
+	if h, ok := l.handler.(*handler); ok {
+		h.mu.Lock()
+		h.opts.Format = format
+		h.mu.Unlock()
+	}
+}
+
+// SetRingSize replaces the debug-dump ring, keeping the newest records
+// that still fit.
+func (l *Logger) SetRingSize(size int) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	next := NewRing(size)
+	for _, rec := range l.ring.Snapshot() {
+		next.Add(rec)
+	}
+	l.ring = next
+	if h, ok := l.handler.(*handler); ok {
+		h.mu.Lock()
+		h.ring = next
+		h.opts.RingSize = size
+		h.mu.Unlock()
+	}
+}
+
+// SetLevel replaces the default level. SIGHUP calls this for log.level.
 func (l *Logger) SetLevel(level Level) {
 	l.mu.Lock()
 	defer l.mu.Unlock()

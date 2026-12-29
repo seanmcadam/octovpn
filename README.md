@@ -5,7 +5,7 @@ Go daemon that routes network traffic over multiple simultaneous paths.
 This repository is a from-scratch rebuild. Development happens on the `dev`
 branch. The Go implementation plan is in [`docs/PLAN.md`](docs/PLAN.md).
 
-M1 is complete. The next tag is `v0.2.1`. Next implementation work is M2
+M1 is complete. The next tag is `v0.2.1`. This branch implements M2
 (config schema and octovpncfg).
 
 The language-neutral wire protocol, versioning rules, registries, and
@@ -13,8 +13,13 @@ conformance vectors live in
 [octovpn-protocol](https://github.com/seanmcadam/octovpn-protocol). That
 repository is also the home of the config schema, API schemas, metrics and
 message registries, logging semantics, and cross-implementation testing
-rules. M1 vendors `registry/messages.json` from protocol tag
-`v1.0.0-draft.3`. The git submodule pin lands with the wire codec in M4.
+rules. This tree vendors `registry/messages.json`,
+`schema/config.schema.json`, and the config fixtures from protocol tag
+`v1.0.0-draft.4`. The git submodule pin lands with the wire codec in M4.
+
+Validate a config with `octovpn check-config -config FILE` or
+`octovpncfg validate FILE`. `octovpncfg init` writes a minimal valid
+document.
 
 Install notes for the sample systemd unit are in [`docs/INSTALL.md`](docs/INSTALL.md).
 The generated message catalog is [`docs/messages.md`](docs/messages.md).

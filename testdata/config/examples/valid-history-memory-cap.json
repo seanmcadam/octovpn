@@ -1,0 +1,24 @@
+{
+  "api": {
+    "listeners": [
+      {
+        "address": "127.0.0.1:9100"
+      }
+    ],
+    "allow": [
+      "192.0.2.0/24",
+      "2001:db8::/32"
+    ],
+    "tls": {
+      "cert_file": "/etc/octovpn/api.crt",
+      "key_file": "/etc/octovpn/api.key"
+    },
+    "history": {
+      "interval": "1s",
+      "max_bytes": 16777216,
+      "persist": true,
+      "disk_dir": "/var/lib/octovpn/metrics",
+      "disk_max_bytes": 268435456
+    }
+  }
+}
