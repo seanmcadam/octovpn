@@ -7,6 +7,10 @@ tag, and a fresh Unreleased section stays at the top.
 
 ## Unreleased
 
+## v0.10.0 (M9) — 2026-12-29
+
+M9 is complete. This tag records ping, stats, events, and the in-flight limiter.
+
 - Add M9 ping, stats, events, and the in-flight limiter. After Up, a path
   sends Ping every 1 s, echoes Pong sequence and Timestamp, and computes
   RTT from the echoed send time. Pong timeout is 3 s. Each missed Pong
@@ -28,6 +32,8 @@ tag, and a fresh Unreleased section stays at the top.
   `path_state{path}`, `path_events_total{path,kind}`.
 - A HelloAck that arrives before the peer Hello is held and applied when
   the Hello arrives.
+- Record M9 completion. The next tag is `v0.10.0`. Next implementation
+  work is M10.
 
 ## v0.9.0 (M8) — 2026-12-29
 
