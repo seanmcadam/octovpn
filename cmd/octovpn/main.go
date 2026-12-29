@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/seanmcadam/octovpn/internal/config"
+	"github.com/seanmcadam/octovpn/internal/endpoint"
 	"github.com/seanmcadam/octovpn/internal/log"
 	"github.com/seanmcadam/octovpn/internal/metrics"
 	"github.com/seanmcadam/octovpn/internal/msgcode"
@@ -318,6 +319,13 @@ func (c *cli) cmdRun(args []string) int {
 	sig := make(chan os.Signal, 2)
 	signal.Notify(sig, syscall.SIGHUP, syscall.SIGTERM, syscall.SIGINT)
 	defer signal.Stop(sig)
+
+	eps, err := endpoint.OpenConfig(c.cfg, endpoint.Options{Registry: c.reg, Logger: c.logger})
+	if err != nil {
+		c.logger.Error(msgcode.StartupFailed, "endpoint", err.Error(), "")
+		return 1
+	}
+	defer endpoint.CloseAll(eps)
 
 	if err := notify.Notify("READY=1"); err != nil {
 		c.logger.Error(msgcode.StartupFailed, "core", err.Error(), "")

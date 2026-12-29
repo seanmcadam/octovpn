@@ -7,6 +7,31 @@ tag, and a fresh Unreleased section stays at the top.
 
 ## Unreleased
 
+- M6 endpoints: `internal/endpoint` adds the L4 `Endpoint` interface with
+  MTU, a loop that bounces far-side packets with a reply marker, a sink
+  that counts and discards, and a generator that emits sequenced,
+  timestamped IPv4 and IPv6 packets and checks replies for loss, RTT,
+  order, and duplicates. The daemon opens loop, sink, and generator
+  endpoints from config. `octovpn-peer --mode loop|sink|generator` runs
+  the same endpoints. Tests glue generator to loop over `mempath` with
+  `impair`, assert counters from registry JSON, and run as `ipv4` and
+  `ipv6` subtests. No real sockets. Generator packet size, interval, and
+  family stay Go and CLI options because protocol tag `v1.0.0-draft.6`
+  does not allow those config keys. Metrics:
+  `endpoint_packets_read_total{endpoint,family}`,
+  `endpoint_packets_written_total{endpoint,family}`,
+  `endpoint_bytes_read_total{endpoint,family}`,
+  `endpoint_bytes_written_total{endpoint,family}`,
+  `endpoint_discards_total{endpoint}`, `endpoint_mtu_bytes{endpoint}`,
+  `sink_discarded_total{endpoint}`, `loop_bounced_total{endpoint}`,
+  `gen_sent_total{endpoint,family}`, `gen_received_total{endpoint,family}`,
+  `gen_out_of_order_total{endpoint}`, `gen_rtt_seconds{endpoint}`. The
+  package API is in `docs/ENDPOINT.md`. M6 is in review.
+- Fix a race in the impairment delay pump: `After` is registered against
+  the absolute due time and rechecked, so a fake-clock Advance between
+  `Now` and `After` still delivers the datagram. `TestDelayObserved`
+  stays on the fake clock.
+
 ## v0.6.0 (M5) — 2026-12-29
 
 M5 is complete. This tag records the test kit.

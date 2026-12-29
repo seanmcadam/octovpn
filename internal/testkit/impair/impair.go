@@ -236,18 +236,36 @@ func (s *shim) pump() {
 			}
 			continue
 		}
-		wait := next.Sub(s.clock.Now())
-		if wait > 0 {
-			select {
-			case <-s.closed:
-				return
-			case <-s.clock.After(wait):
-			case <-s.wake:
-				continue
-			}
+		if !s.waitUntil(next) {
+			return
 		}
 		s.flushDue()
 	}
+}
+
+// waitUntil blocks until the fake or real clock reaches deadline, a new
+// packet is queued, or the shim closes. After is registered against an
+// absolute deadline so a clock Advance between Now and After cannot
+// schedule the wait past the due time.
+func (s *shim) waitUntil(deadline time.Time) bool {
+	for s.clock.Now().Before(deadline) {
+		wait := deadline.Sub(s.clock.Now())
+		if wait <= 0 {
+			return true
+		}
+		ch := s.clock.After(wait)
+		if !s.clock.Now().Before(deadline) {
+			return true
+		}
+		select {
+		case <-s.closed:
+			return false
+		case <-ch:
+		case <-s.wake:
+			return true
+		}
+	}
+	return true
 }
 
 func (s *shim) flushDue() {
