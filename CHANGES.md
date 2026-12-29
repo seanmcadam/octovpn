@@ -7,6 +7,10 @@ tag, and a fresh Unreleased section stays at the top.
 
 ## Unreleased
 
+## v0.8.1 — 2026-12-29
+
+This tag records the re-pin to octovpn-protocol `v1.0.0-draft.7`.
+
 - Re-pin the vendored message catalog, config schema, config fixtures,
   invalid-fixture catalog codes, wire vectors, and inner packet vectors
   to octovpn-protocol tag `v1.0.0-draft.7` (tag object
@@ -23,6 +27,7 @@ tag, and a fresh Unreleased section stays at the top.
   Decode errors increment `wire_decode_errors_total{reason}` and the
   deprecated `octovpn_wire_decode_errors_total{reason}`.
   `wire_reserved_nonzero_total` is unchanged.
+- Record the protocol re-pin. The next tag is `v0.8.1`.
 
 ## v0.8.0 (M7) — 2026-12-29
 
