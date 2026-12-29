@@ -1,0 +1,26 @@
+{
+  "sites": [
+    {
+      "name": "east",
+      "id": 1,
+      "paths": [
+        {
+          "name": "wan",
+          "role": "client",
+          "remote": "192.0.2.10:4500"
+        }
+      ]
+    },
+    {
+      "name": "west",
+      "id": 1,
+      "paths": [
+        {
+          "name": "wan",
+          "role": "client",
+          "remote": "192.0.2.20:4500"
+        }
+      ]
+    }
+  ]
+}

@@ -113,7 +113,8 @@
       "type": "object",
       "additionalProperties": false,
       "required": [
-        "name"
+        "name",
+        "id"
       ],
       "properties": {
         "name": {
@@ -122,9 +123,9 @@
           "minLength": 1
         },
         "id": {
-          "description": "Optional numeric site id. Assignment rules are TODO.",
+          "description": "Required unsigned 32-bit site id for connection management and loop detection. 0 is reserved and invalid. Site id values MUST be unique across all sites.",
           "type": "integer",
-          "minimum": 0,
+          "minimum": 1,
           "maximum": 4294967295
         },
         "prefixes": {
@@ -161,12 +162,20 @@
       "additionalProperties": false,
       "required": [
         "name",
-        "remote"
+        "role"
       ],
       "properties": {
         "name": {
           "type": "string",
           "minLength": 1
+        },
+        "role": {
+          "description": "Path role. server binds listen and accepts only. client dials remote only.",
+          "type": "string",
+          "enum": [
+            "server",
+            "client"
+          ]
         },
         "underlay": {
           "description": "UDP is primary. TCP is the fallback underlay. QUIC is post-1.0 and MUST NOT appear here.",
@@ -187,11 +196,11 @@
           "default": ""
         },
         "listen": {
-          "description": "Optional local bind address. IPv6 MUST use [addr]:port.",
+          "description": "Local bind address. Required when role is server. MUST be omitted when role is client. IPv6 MUST use [addr]:port.",
           "$ref": "#/$defs/listenAddress"
         },
         "remote": {
-          "description": "Peer address. IPv6 MUST use [addr]:port.",
+          "description": "Peer address. Required when role is client. MUST be omitted when role is server. IPv6 MUST use [addr]:port.",
           "$ref": "#/$defs/listenAddress"
         }
       },
@@ -214,6 +223,50 @@
                   ""
                 ]
               }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "role": {
+                "const": "server"
+              }
+            },
+            "required": [
+              "role"
+            ]
+          },
+          "then": {
+            "required": [
+              "listen"
+            ],
+            "not": {
+              "required": [
+                "remote"
+              ]
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "role": {
+                "const": "client"
+              }
+            },
+            "required": [
+              "role"
+            ]
+          },
+          "then": {
+            "required": [
+              "remote"
+            ],
+            "not": {
+              "required": [
+                "listen"
+              ]
             }
           }
         }
@@ -263,6 +316,22 @@
         "listen": {
           "description": "Listen address for a proxy endpoint. Proxy protocol and remaining proxy keys are added in milestone M22.",
           "$ref": "#/$defs/listenAddress"
+        },
+        "route_table": {
+          "description": "Linux routing table name or number used when a TUN installs site prefix routes. Default main. TAP endpoints MUST NOT set this key. TAP MAC route keys are added in milestone M22.",
+          "oneOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 4294967295
+            },
+            {
+              "type": "string",
+              "minLength": 1,
+              "pattern": "^[A-Za-z_][A-Za-z0-9_.-]*$"
+            }
+          ],
+          "default": "main"
         }
       },
       "allOf": [
@@ -317,6 +386,23 @@
               }
             }
           }
+        },
+        {
+          "if": {
+            "required": [
+              "route_table"
+            ]
+          },
+          "then": {
+            "properties": {
+              "type": {
+                "const": "tun"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          }
         }
       ]
     },
@@ -340,7 +426,7 @@
           "minimum": 2
         },
         "adaptive": {
-          "description": "When true, demote lossy paths and raise m automatically, with a hold time. Thresholds are TODO.",
+          "description": "When true, demote lossy paths and raise m automatically, with a hold time. Shared defaults: demote_loss_ratio 0.05, recover_loss_ratio 0.02, adapt_hold 30s, rank_hysteresis 5ms, target_loss_ratio 0.01. Those keys are reserved and MUST be rejected in this Draft.",
           "type": "boolean",
           "default": true
         }

@@ -1,0 +1,29 @@
+{
+  "sites": [
+    {
+      "name": "lab",
+      "id": 7,
+      "prefixes": [
+        "10.77.1.0/24",
+        "fd77:1::/64"
+      ],
+      "paths": [
+        {
+          "name": "wan",
+          "role": "client",
+          "remote": "192.0.2.10:4500"
+        }
+      ],
+      "endpoints": [
+        {
+          "name": "octo0",
+          "type": "tun",
+          "addresses": [
+            "10.77.0.1/24"
+          ],
+          "route_table": "main"
+        }
+      ]
+    }
+  ]
+}

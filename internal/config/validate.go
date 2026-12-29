@@ -11,12 +11,20 @@ import (
 func semantic(cfg *Config) Issues {
 	var out Issues
 	seenSite := map[string]int{}
+	seenID := map[uint32]int{}
 	for i, site := range cfg.Sites {
 		base := fmt.Sprintf("sites[%d]", i)
 		if prev, ok := seenSite[site.Name]; ok {
 			out = append(out, issue(msgcode.InvalidConfig, base+".name", fmt.Sprintf("duplicate site name %q (also sites[%d])", site.Name, prev)))
 		} else {
 			seenSite[site.Name] = i
+		}
+		if site.ID == 0 {
+			out = append(out, issue(msgcode.InvalidSiteId, base+".id", "site id is missing, 0, or reserved"))
+		} else if prev, ok := seenID[site.ID]; ok {
+			out = append(out, issue(msgcode.InvalidSiteId, base+".id", fmt.Sprintf("duplicate site id %d (also sites[%d])", site.ID, prev)))
+		} else {
+			seenID[site.ID] = i
 		}
 		for j, p := range site.Prefixes {
 			if iss := checkPrefix(fmt.Sprintf("%s.prefixes[%d]", base, j), p); iss != nil {
@@ -31,6 +39,7 @@ func semantic(cfg *Config) Issues {
 			} else {
 				seenPath[path.Name] = j
 			}
+			out = append(out, checkPathRole(pbase, path)...)
 			underlay := path.Underlay
 			if underlay == "" {
 				underlay = "udp"
@@ -43,8 +52,10 @@ func semantic(cfg *Config) Issues {
 					out = append(out, *iss)
 				}
 			}
-			if iss := checkSocket(pbase+".remote", path.Remote); iss != nil {
-				out = append(out, *iss)
+			if path.Remote != "" {
+				if iss := checkSocket(pbase+".remote", path.Remote); iss != nil {
+					out = append(out, *iss)
+				}
 			}
 		}
 		out = append(out, checkEndpoints(base+".endpoints", site.Endpoints)...)
@@ -58,6 +69,29 @@ func semantic(cfg *Config) Issues {
 	}
 	if cfg.API != nil {
 		out = append(out, checkAPI(cfg.API)...)
+	}
+	return out
+}
+
+func checkPathRole(path string, p Path) Issues {
+	var out Issues
+	switch p.Role {
+	case "server":
+		if p.Listen == "" {
+			out = append(out, issue(msgcode.InvalidPathRole, path+".listen", "server path requires listen"))
+		}
+		if p.Remote != "" {
+			out = append(out, issue(msgcode.InvalidPathRole, path+".remote", "server path must not set remote"))
+		}
+	case "client":
+		if p.Remote == "" {
+			out = append(out, issue(msgcode.InvalidPathRole, path+".remote", "client path requires remote"))
+		}
+		if p.Listen != "" {
+			out = append(out, issue(msgcode.InvalidPathRole, path+".listen", "client path must not set listen"))
+		}
+	default:
+		out = append(out, issue(msgcode.InvalidPathRole, path+".role", "path role is required and must be server or client"))
 	}
 	return out
 }
@@ -83,6 +117,13 @@ func checkEndpoints(base string, endpoints []Endpoint) Issues {
 		if ep.Listen != "" {
 			if iss := checkSocket(path+".listen", ep.Listen); iss != nil {
 				out = append(out, *iss)
+			}
+		}
+		if ep.RouteTable != nil && ep.RouteTable.IsSet() {
+			if ep.Type != "tun" {
+				out = append(out, issue(msgcode.InvalidRouteTable, path+".route_table", "route_table is allowed only on tun endpoints"))
+			} else if !validRouteTable(*ep.RouteTable) {
+				out = append(out, issue(msgcode.InvalidRouteTable, path+".route_table", "invalid route table "+ep.RouteTable.String()))
 			}
 		}
 	}

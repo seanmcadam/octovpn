@@ -2,13 +2,16 @@
   "sites": [
     {
       "name": "lab",
+      "id": 1,
       "paths": [
         {
           "name": "wan",
+          "role": "client",
           "remote": "192.0.2.10:4500"
         },
         {
           "name": "wan",
+          "role": "client",
           "remote": "[2001:db8::10]:4500"
         }
       ]

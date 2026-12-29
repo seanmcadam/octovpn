@@ -2,6 +2,7 @@
   "sites": [
     {
       "name": "lab",
+      "id": 1,
       "prefixes": [
         "fd77::1/129"
       ]

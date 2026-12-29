@@ -5,7 +5,7 @@ package config
 import "reflect"
 
 // Reload describes what a SIGHUP may apply from a newly loaded config.
-// draft.4 reloads log settings, API TLS cert and key, and the API allowlist.
+// draft.5 reloads log settings, API TLS cert and key, and the API allowlist.
 // Every other change needs a restart.
 type Reload struct {
 	LogChanged     bool

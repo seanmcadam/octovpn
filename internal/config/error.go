@@ -27,6 +27,15 @@ func (i Issue) Error() string {
 // Issues is a list of validation failures.
 type Issues []Issue
 
+// Unwrap lets errors.As walk each issue.
+func (is Issues) Unwrap() []error {
+	out := make([]error, len(is))
+	for i, iss := range is {
+		out[i] = iss
+	}
+	return out
+}
+
 func (is Issues) Error() string {
 	if len(is) == 0 {
 		return "invalid config"

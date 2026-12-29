@@ -2,9 +2,11 @@
   "sites": [
     {
       "name": "lab",
+      "id": 1,
       "paths": [
         {
           "name": "wan",
+          "role": "client",
           "underlay": "quic",
           "remote": "192.0.2.10:4500"
         }

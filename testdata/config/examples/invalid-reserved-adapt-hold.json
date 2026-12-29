@@ -1,0 +1,6 @@
+{
+  "scheduler": {
+    "adaptive": true,
+    "adapt_hold": "30s"
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "scheduler": {
+    "adaptive": true,
+    "demote_loss_ratio": 0.05
+  }
+}

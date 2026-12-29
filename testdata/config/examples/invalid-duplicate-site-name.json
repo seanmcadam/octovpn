@@ -2,18 +2,22 @@
   "sites": [
     {
       "name": "lab",
+      "id": 1,
       "paths": [
         {
           "name": "wan-a",
+          "role": "client",
           "remote": "192.0.2.10:4500"
         }
       ]
     },
     {
       "name": "lab",
+      "id": 2,
       "paths": [
         {
           "name": "wan-b",
+          "role": "client",
           "remote": "192.0.2.20:4500"
         }
       ]

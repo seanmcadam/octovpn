@@ -2,6 +2,7 @@
   "sites": [
     {
       "name": "lab",
+      "id": 1,
       "endpoints": [
         {
           "name": "octo0",

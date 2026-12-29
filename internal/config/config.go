@@ -26,7 +26,7 @@ type Config struct {
 // Site is a remote peer group.
 type Site struct {
 	Name      string     `json:"name"`
-	ID        *uint32    `json:"id,omitempty"`
+	ID        uint32     `json:"id"`
 	Prefixes  []string   `json:"prefixes"`
 	Paths     []Path     `json:"paths"`
 	Endpoints []Endpoint `json:"endpoints"`
@@ -34,22 +34,25 @@ type Site struct {
 }
 
 // Path is one underlay connection to a site.
+// Role server binds Listen and accepts only. Role client dials Remote only.
 type Path struct {
 	Name     string `json:"name"`
+	Role     string `json:"role"`
 	Underlay string `json:"underlay"`
 	Fallback string `json:"fallback"`
 	Listen   string `json:"listen,omitempty"`
-	Remote   string `json:"remote"`
+	Remote   string `json:"remote,omitempty"`
 }
 
 // Endpoint is a local packet source or sink.
 type Endpoint struct {
-	Name       string   `json:"name"`
-	Type       string   `json:"type"`
-	Addresses  []string `json:"addresses"`
-	Device     string   `json:"device"`
-	Precreated bool     `json:"precreated"`
-	Listen     string   `json:"listen,omitempty"`
+	Name       string      `json:"name"`
+	Type       string      `json:"type"`
+	Addresses  []string    `json:"addresses"`
+	Device     string      `json:"device"`
+	Precreated bool        `json:"precreated"`
+	Listen     string      `json:"listen,omitempty"`
+	RouteTable *RouteTable `json:"route_table,omitempty"`
 }
 
 // Scheduler is the N+m redundancy block. A per-site block replaces the
