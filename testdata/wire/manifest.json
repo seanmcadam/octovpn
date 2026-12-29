@@ -1,0 +1,906 @@
+{
+  "protocol": "v1.0.0-draft.6",
+  "wire_version": 1,
+  "vectors": [
+    {
+      "name": "hello-valid",
+      "protocol": "v1.0.0-draft.1",
+      "description": "Valid Hello from octovpn v0.1.0 implementing protocol 1.0.0.",
+      "file": "hello-valid.hex",
+      "hex": "010c000000010020000000000000000000000000000f4240a1b2c3d4003d0000010100070600000100000000000000000000000000000000000102030405060708090a0b0c0d0e0f01020304050607086f63746f76706e76302e312e30",
+      "expect": {
+        "decode": {
+          "version": 1,
+          "type": 12,
+          "type_name": "Hello",
+          "flags": 0,
+          "path_id": 1,
+          "header_length": 32,
+          "packet_id": 0,
+          "timestamp_us": 1000000,
+          "session": 2712847316,
+          "payload_length": 61,
+          "auth_ext": 0,
+          "hello": {
+            "wire_version": 1,
+            "min_wire_version": 1,
+            "flags": 0,
+            "implementation_id_length": 7,
+            "software_version_length": 6,
+            "reserved": 0,
+            "protocol_major": 1,
+            "protocol_minor": 0,
+            "protocol_patch": 0,
+            "reserved2": 0,
+            "features": 0,
+            "node_id_hex": "000102030405060708090a0b0c0d0e0f",
+            "nonce": 72623859790382856,
+            "implementation_id": "octovpn",
+            "software_version": "v0.1.0"
+          }
+        }
+      }
+    },
+    {
+      "name": "helloack-accept",
+      "protocol": "v1.0.0-draft.1",
+      "description": "HelloAck accept verdict from octorsvpn v0.1.0. Agreed protocol 1.0.0, agreed features 0, nonce echoed.",
+      "file": "helloack-accept.hex",
+      "hex": "010d000000010020000000000000000000000000000f424011223344004f000001010209060000010000000000010000000000000000000000000000000000000000000000000000101112131415161718191a1b1c1d1e1f01020304050607086f63746f727376706e76302e312e30",
+      "expect": {
+        "decode": {
+          "version": 1,
+          "type": 13,
+          "type_name": "HelloAck",
+          "flags": 0,
+          "path_id": 1,
+          "header_length": 32,
+          "packet_id": 0,
+          "timestamp_us": 1000000,
+          "session": 287454020,
+          "payload_length": 79,
+          "auth_ext": 0,
+          "helloack": {
+            "wire_version": 1,
+            "min_wire_version": 1,
+            "flags": 2,
+            "verdict_present": true,
+            "reject": false,
+            "defer": false,
+            "implementation_id_length": 9,
+            "software_version_length": 6,
+            "reason_length": 0,
+            "protocol_major": 1,
+            "protocol_minor": 0,
+            "protocol_patch": 0,
+            "agreed_major": 1,
+            "agreed_minor": 0,
+            "agreed_patch": 0,
+            "reject_code": 0,
+            "reserved": 0,
+            "features": 0,
+            "agreed_features": 0,
+            "node_id_hex": "101112131415161718191a1b1c1d1e1f",
+            "nonce": 72623859790382856,
+            "implementation_id": "octorsvpn",
+            "software_version": "v0.1.0",
+            "reason": ""
+          }
+        }
+      }
+    },
+    {
+      "name": "helloack-reject",
+      "protocol": "v1.0.0-draft.1",
+      "description": "HelloAck reject verdict. Code 7003, reason wire version unsupported.",
+      "file": "helloack-reject.hex",
+      "hex": "010d000000010020000000000000000000000000000f424011223344006700000101030906180001000000000000000000001b5b0000000000000000000000000000000000000000101112131415161718191a1b1c1d1e1f01020304050607086f63746f727376706e76302e312e30776972652076657273696f6e20756e737570706f72746564",
+      "expect": {
+        "decode": {
+          "version": 1,
+          "type": 13,
+          "type_name": "HelloAck",
+          "flags": 0,
+          "path_id": 1,
+          "header_length": 32,
+          "packet_id": 0,
+          "timestamp_us": 1000000,
+          "session": 287454020,
+          "payload_length": 103,
+          "auth_ext": 0,
+          "helloack": {
+            "wire_version": 1,
+            "min_wire_version": 1,
+            "flags": 3,
+            "verdict_present": true,
+            "reject": true,
+            "defer": false,
+            "implementation_id_length": 9,
+            "software_version_length": 6,
+            "reason_length": 24,
+            "protocol_major": 1,
+            "protocol_minor": 0,
+            "protocol_patch": 0,
+            "agreed_major": 0,
+            "agreed_minor": 0,
+            "agreed_patch": 0,
+            "reject_code": 7003,
+            "reserved": 0,
+            "features": 0,
+            "agreed_features": 0,
+            "node_id_hex": "101112131415161718191a1b1c1d1e1f",
+            "nonce": 72623859790382856,
+            "implementation_id": "octorsvpn",
+            "software_version": "v0.1.0",
+            "reason": "wire version unsupported"
+          }
+        }
+      }
+    },
+    {
+      "name": "ping-valid",
+      "protocol": "v1.0.0-draft.1",
+      "description": "Valid Ping with sequence 1 and reserved payload bytes zero.",
+      "file": "ping-valid.hex",
+      "hex": "0102000000010020000000000000000000000000000f4240a1b2c3d4000800000000000100000000",
+      "expect": {
+        "decode": {
+          "version": 1,
+          "type": 2,
+          "type_name": "Ping",
+          "flags": 0,
+          "path_id": 1,
+          "header_length": 32,
+          "packet_id": 0,
+          "timestamp_us": 1000000,
+          "session": 2712847316,
+          "payload_length": 8,
+          "auth_ext": 0,
+          "ping": {
+            "sequence": 1,
+            "reserved": 0
+          }
+        }
+      }
+    },
+    {
+      "name": "header-reserved-flag-bit",
+      "protocol": "v1.0.0-draft.1",
+      "description": "Ping whose header Flags bit 3 is set. Sender MUST zero reserved bits; receiver MUST ignore them in wire version 1. Decode succeeds.",
+      "file": "header-reserved-flag-bit.hex",
+      "hex": "0102000800010020000000000000000000000000000f4240a1b2c3d4000800000000000100000000",
+      "expect": {
+        "decode": {
+          "version": 1,
+          "type": 2,
+          "type_name": "Ping",
+          "flags": 8,
+          "flags_reserved_nonzero": true,
+          "path_id": 1,
+          "header_length": 32,
+          "packet_id": 0,
+          "timestamp_us": 1000000,
+          "session": 2712847316,
+          "payload_length": 8,
+          "auth_ext": 0,
+          "ping": {
+            "sequence": 1,
+            "reserved": 0
+          }
+        }
+      }
+    },
+    {
+      "name": "truncated-frame",
+      "protocol": "v1.0.0-draft.1",
+      "description": "First 16 bytes of ping-valid. Shorter than the 32-byte header.",
+      "file": "truncated-frame.hex",
+      "hex": "01020000000100200000000000000000",
+      "expect": {
+        "reject": {
+          "error_code": "OVPN-W3001",
+          "reason": "truncated frame"
+        }
+      }
+    },
+    {
+      "name": "unknown-frame-type",
+      "protocol": "v1.0.0-draft.1",
+      "description": "Well-formed 32-byte header with Type 99 and empty payload. Drop and count; do not close the path.",
+      "file": "unknown-frame-type.hex",
+      "hex": "0163000000010020000000000000000000000000000f4240a1b2c3d400000000",
+      "expect": {
+        "reject": {
+          "error_code": "OVPN-W3002",
+          "reason": "unknown frame type"
+        }
+      }
+    },
+    {
+      "name": "fragment-valid",
+      "protocol": "v1.0.0-draft.6",
+      "description": "Valid Fragment with the type 1 critical TLV, 8-byte value, Header length 44, and Packet ID 1.",
+      "file": "fragment-valid.hex",
+      "hex": "010b00010001002c000000000000000100000000000f4240a1b2c3d4000800000101000800000008000000000102030405060708",
+      "expect": {
+        "decode": {
+          "version": 1,
+          "type": 11,
+          "type_name": "Fragment",
+          "flags": 1,
+          "path_id": 1,
+          "header_length": 44,
+          "packet_id": 1,
+          "timestamp_us": 1000000,
+          "session": 2712847316,
+          "payload_length": 8,
+          "auth_ext": 0,
+          "fragment": {
+            "extension_type": 1,
+            "extension_flags": 1,
+            "extension_critical": true,
+            "extension_length": 8,
+            "offset": 0,
+            "original_length": 8,
+            "fragment_flags": 0,
+            "more_fragments": false,
+            "reserved": 0,
+            "reserved2": 0,
+            "bytes_hex": "0102030405060708"
+          }
+        }
+      }
+    },
+    {
+      "name": "flags-bit0-set-header-length-32",
+      "protocol": "v1.0.0-draft.6",
+      "description": "Ping with Flags bit 0 set and Header length 32. Receiver MUST reject as malformed.",
+      "file": "flags-bit0-set-header-length-32.hex",
+      "hex": "0102000100010020000000000000000000000000000f4240a1b2c3d4000800000000000100000000",
+      "expect": {
+        "reject": {
+          "error_code": "OVPN-W3001",
+          "reason": "flags bit 0 set with header length 32"
+        }
+      }
+    },
+    {
+      "name": "flags-bit0-clear-header-length-gt-32",
+      "protocol": "v1.0.0-draft.6",
+      "description": "Ping with Flags bit 0 clear and Header length 36. Receiver MUST reject as malformed.",
+      "file": "flags-bit0-clear-header-length-gt-32.hex",
+      "hex": "0102000000010024000000000000000000000000000f4240a1b2c3d400080000000000000000000100000000",
+      "expect": {
+        "reject": {
+          "error_code": "OVPN-W3001",
+          "reason": "flags bit 0 clear with header length greater than 32"
+        }
+      }
+    },
+    {
+      "name": "session-zero",
+      "protocol": "v1.0.0-draft.6",
+      "description": "Ping with Session 0. Receiver MUST reject as malformed.",
+      "file": "session-zero.hex",
+      "hex": "0102000000010020000000000000000000000000000f424000000000000800000000000100000000",
+      "expect": {
+        "reject": {
+          "error_code": "OVPN-W3001",
+          "reason": "session is zero"
+        }
+      }
+    },
+    {
+      "name": "data-valid",
+      "protocol": "v1.0.0-draft.6",
+      "description": "Valid Data frame on a single path. Flags bit 2 is clear. Packet ID 1.",
+      "file": "data-valid.hex",
+      "hex": "0101000000010020000000000000000100000000000f4240a1b2c3d400040000deadbeef",
+      "expect": {
+        "decode": {
+          "version": 1,
+          "type": 1,
+          "type_name": "Data",
+          "flags": 0,
+          "path_id": 1,
+          "header_length": 32,
+          "packet_id": 1,
+          "timestamp_us": 1000000,
+          "session": 2712847316,
+          "payload_length": 4,
+          "auth_ext": 0,
+          "data": {
+            "bytes_hex": "deadbeef"
+          }
+        }
+      }
+    },
+    {
+      "name": "data-redundant-copy",
+      "protocol": "v1.0.0-draft.6",
+      "description": "Data copy with Flags bit 2 set. Decode succeeds; bit 2 is metrics-only and is not a dedup key.",
+      "file": "data-redundant-copy.hex",
+      "hex": "0101000400010020000000000000000100000000000f4240a1b2c3d400040000deadbeef",
+      "expect": {
+        "decode": {
+          "version": 1,
+          "type": 1,
+          "type_name": "Data",
+          "flags": 4,
+          "path_id": 1,
+          "header_length": 32,
+          "packet_id": 1,
+          "timestamp_us": 1000000,
+          "session": 2712847316,
+          "payload_length": 4,
+          "auth_ext": 0,
+          "data": {
+            "bytes_hex": "deadbeef"
+          }
+        }
+      }
+    },
+    {
+      "name": "close-valid",
+      "protocol": "v1.0.0-draft.6",
+      "description": "Valid Close with catalog code 0 and reserved payload bytes zero. Packet ID 0.",
+      "file": "close-valid.hex",
+      "hex": "0106000000010020000000000000000000000000000f4240a1b2c3d40004000000000000",
+      "expect": {
+        "decode": {
+          "version": 1,
+          "type": 6,
+          "type_name": "Close",
+          "flags": 0,
+          "path_id": 1,
+          "header_length": 32,
+          "packet_id": 0,
+          "timestamp_us": 1000000,
+          "session": 2712847316,
+          "payload_length": 4,
+          "auth_ext": 0,
+          "close": {
+            "code": 0,
+            "reserved": 0
+          }
+        }
+      }
+    },
+    {
+      "name": "mtuprobe-valid",
+      "protocol": "v1.0.0-draft.6",
+      "description": "Valid MTUProbe with sequence 1, direction 0, reserved 0, probed size 64, and zero padding so the frame length is 64. OQ-28 (size unit) stays open; this vector encodes the payload table and sets probed size to the octovpn frame length. The vector will move if OQ-28 changes that unit.",
+      "file": "mtuprobe-valid.hex",
+      "hex": "0109000000010020000000000000000000000000000f4240a1b2c3d4002000000000000100000040000000000000000000000000000000000000000000000000",
+      "expect": {
+        "decode": {
+          "version": 1,
+          "type": 9,
+          "type_name": "MTUProbe",
+          "flags": 0,
+          "path_id": 1,
+          "header_length": 32,
+          "packet_id": 0,
+          "timestamp_us": 1000000,
+          "session": 2712847316,
+          "payload_length": 32,
+          "auth_ext": 0,
+          "mtuprobe": {
+            "sequence": 1,
+            "direction": 0,
+            "reserved": 0,
+            "probed_size": 64,
+            "padding_hex": "000000000000000000000000000000000000000000000000"
+          }
+        }
+      }
+    },
+    {
+      "name": "mtuprobeack-valid",
+      "protocol": "v1.0.0-draft.6",
+      "description": "Valid MTUProbeAck echoing sequence 1, direction 0, probed size 64, and the probe Timestamp. OQ-28 stays open; see mtuprobe-valid.",
+      "file": "mtuprobeack-valid.hex",
+      "hex": "010a000000010020000000000000000000000000000f4240a1b2c3d4002000000000000100000040000000000000000000000000000000000000000000000000",
+      "expect": {
+        "decode": {
+          "version": 1,
+          "type": 10,
+          "type_name": "MTUProbeAck",
+          "flags": 0,
+          "path_id": 1,
+          "header_length": 32,
+          "packet_id": 0,
+          "timestamp_us": 1000000,
+          "session": 2712847316,
+          "payload_length": 32,
+          "auth_ext": 0,
+          "mtuprobe": {
+            "sequence": 1,
+            "direction": 0,
+            "reserved": 0,
+            "probed_size": 64,
+            "padding_hex": "000000000000000000000000000000000000000000000000"
+          }
+        }
+      }
+    },
+    {
+      "name": "pong-valid",
+      "protocol": "v1.0.0-draft.6",
+      "description": "Valid Pong echoing Ping sequence 1 and the Ping Timestamp. Packet ID 0. Reserved payload bytes zero.",
+      "file": "pong-valid.hex",
+      "hex": "0103000000010020000000000000000000000000000f4240a1b2c3d4000800000000000100000000",
+      "expect": {
+        "decode": {
+          "version": 1,
+          "type": 3,
+          "type_name": "Pong",
+          "flags": 0,
+          "path_id": 1,
+          "header_length": 32,
+          "packet_id": 0,
+          "timestamp_us": 1000000,
+          "session": 2712847316,
+          "payload_length": 8,
+          "auth_ext": 0,
+          "ping": {
+            "sequence": 1,
+            "reserved": 0
+          }
+        }
+      }
+    },
+    {
+      "name": "tlv-unknown-noncritical-skipped",
+      "protocol": "v1.0.0-draft.6",
+      "description": "Ping with an unknown non-critical TLV type 200, Length 0. Receiver skips the TLV and accepts the frame.",
+      "file": "tlv-unknown-noncritical-skipped.hex",
+      "hex": "0102000100010024000000000000000000000000000f4240a1b2c3d400080000c80000000000000100000000",
+      "expect": {
+        "decode": {
+          "version": 1,
+          "type": 2,
+          "type_name": "Ping",
+          "flags": 1,
+          "path_id": 1,
+          "header_length": 36,
+          "packet_id": 0,
+          "timestamp_us": 1000000,
+          "session": 2712847316,
+          "payload_length": 8,
+          "auth_ext": 0,
+          "ping": {
+            "sequence": 1,
+            "reserved": 0
+          },
+          "extensions": [
+            {
+              "type": 200,
+              "flags": 0,
+              "critical": false,
+              "length": 0,
+              "padding_length": 0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "tlv-unknown-critical-rejected",
+      "protocol": "v1.0.0-draft.6",
+      "description": "Ping with an unknown critical TLV type 200. Receiver MUST reject the frame with OVPN-E3004.",
+      "file": "tlv-unknown-critical-rejected.hex",
+      "hex": "0102000100010024000000000000000000000000000f4240a1b2c3d400080000c80100000000000100000000",
+      "expect": {
+        "reject": {
+          "error_code": "OVPN-E3004",
+          "reason": "unknown critical extension"
+        }
+      }
+    },
+    {
+      "name": "tlv-length-excludes-padding",
+      "protocol": "v1.0.0-draft.6",
+      "description": "Ping with a non-critical TLV whose Value length is 1 and whose 3 padding bytes make the TLV 8 bytes. Length is the unpadded value length (OQ-25). Frame is accepted.",
+      "file": "tlv-length-excludes-padding.hex",
+      "hex": "0102000100010028000000000000000000000000000f4240a1b2c3d400080000c9000001aa0000000000000100000000",
+      "expect": {
+        "decode": {
+          "version": 1,
+          "type": 2,
+          "type_name": "Ping",
+          "flags": 1,
+          "path_id": 1,
+          "header_length": 40,
+          "packet_id": 0,
+          "timestamp_us": 1000000,
+          "session": 2712847316,
+          "payload_length": 8,
+          "auth_ext": 0,
+          "ping": {
+            "sequence": 1,
+            "reserved": 0
+          },
+          "extensions": [
+            {
+              "type": 201,
+              "flags": 0,
+              "critical": false,
+              "length": 1,
+              "value_hex": "aa",
+              "padding_length": 3
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "ping-reserved-nonzero",
+      "protocol": "v1.0.0-draft.6",
+      "description": "Ping with nonzero reserved payload bytes. Receiver MUST accept the frame, ignore the reserved bytes, and SHOULD count them (OQ-12).",
+      "file": "ping-reserved-nonzero.hex",
+      "hex": "0102000000010020000000000000000000000000000f4240a1b2c3d4000800000000000100000001",
+      "expect": {
+        "decode": {
+          "version": 1,
+          "type": 2,
+          "type_name": "Ping",
+          "flags": 0,
+          "path_id": 1,
+          "header_length": 32,
+          "packet_id": 0,
+          "timestamp_us": 1000000,
+          "session": 2712847316,
+          "payload_length": 8,
+          "auth_ext": 0,
+          "ping": {
+            "sequence": 1,
+            "reserved": 1
+          },
+          "reserved_payload_nonzero": true
+        }
+      }
+    },
+    {
+      "name": "hello-max-bounds",
+      "protocol": "v1.0.0-draft.6",
+      "description": "Hello with I=32 and S=64, the current draft maxima. Accepted. These bounds are still the OQ-5 proposals; this vector will move if OQ-5 changes.",
+      "file": "hello-max-bounds.hex",
+      "hex": "010c000000010020000000000000000000000000000f4240a1b2c3d400900000010100204000000100000000000000000000000000000000000102030405060708090a0b0c0d0e0f0102030405060708616161616161616161616161616161616161616161616161616161616161616162626262626262626262626262626262626262626262626262626262626262626262626262626262626262626262626262626262626262626262626262626262",
+      "expect": {
+        "decode": {
+          "version": 1,
+          "type": 12,
+          "type_name": "Hello",
+          "flags": 0,
+          "path_id": 1,
+          "header_length": 32,
+          "packet_id": 0,
+          "timestamp_us": 1000000,
+          "session": 2712847316,
+          "payload_length": 144,
+          "auth_ext": 0,
+          "hello": {
+            "wire_version": 1,
+            "min_wire_version": 1,
+            "flags": 0,
+            "implementation_id_length": 32,
+            "software_version_length": 64,
+            "reserved": 0,
+            "protocol_major": 1,
+            "protocol_minor": 0,
+            "protocol_patch": 0,
+            "reserved2": 0,
+            "features": 0,
+            "node_id_hex": "000102030405060708090a0b0c0d0e0f",
+            "nonce": 72623859790382856,
+            "implementation_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "software_version": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+          }
+        }
+      }
+    },
+    {
+      "name": "hello-i-over-bound",
+      "protocol": "v1.0.0-draft.6",
+      "description": "Hello with I=33, one byte over the current draft maximum. Rejected as malformed (OVPN-W3001). These bounds are still the OQ-5 proposals; this vector will move if OQ-5 changes.",
+      "file": "hello-i-over-bound.hex",
+      "hex": "010c000000010020000000000000000000000000000f4240a1b2c3d400570000010100210600000100000000000000000000000000000000000102030405060708090a0b0c0d0e0f010203040506070861616161616161616161616161616161616161616161616161616161616161616176302e312e30",
+      "expect": {
+        "reject": {
+          "error_code": "OVPN-W3001",
+          "reason": "implementation id length exceeds draft bound"
+        }
+      }
+    },
+    {
+      "name": "hello-s-over-bound",
+      "protocol": "v1.0.0-draft.6",
+      "description": "Hello with S=65, one byte over the current draft maximum. Rejected as malformed (OVPN-W3001). These bounds are still the OQ-5 proposals; this vector will move if OQ-5 changes.",
+      "file": "hello-s-over-bound.hex",
+      "hex": "010c000000010020000000000000000000000000000f4240a1b2c3d400780000010100074100000100000000000000000000000000000000000102030405060708090a0b0c0d0e0f01020304050607086f63746f76706e6262626262626262626262626262626262626262626262626262626262626262626262626262626262626262626262626262626262626262626262626262626262",
+      "expect": {
+        "reject": {
+          "error_code": "OVPN-W3001",
+          "reason": "software version length exceeds draft bound"
+        }
+      }
+    },
+    {
+      "name": "helloack-max-bounds",
+      "protocol": "v1.0.0-draft.6",
+      "description": "HelloAck accept with I=32 and S=64, the current draft maxima. Accepted. These bounds are still the OQ-5 proposals; this vector will move if OQ-5 changes.",
+      "file": "helloack-max-bounds.hex",
+      "hex": "010d000000010020000000000000000000000000000f42401122334400a0000001010220400000010000000000010000000000000000000000000000000000000000000000000000101112131415161718191a1b1c1d1e1f0102030405060708616161616161616161616161616161616161616161616161616161616161616162626262626262626262626262626262626262626262626262626262626262626262626262626262626262626262626262626262626262626262626262626262",
+      "expect": {
+        "decode": {
+          "version": 1,
+          "type": 13,
+          "type_name": "HelloAck",
+          "flags": 0,
+          "path_id": 1,
+          "header_length": 32,
+          "packet_id": 0,
+          "timestamp_us": 1000000,
+          "session": 287454020,
+          "payload_length": 160,
+          "auth_ext": 0,
+          "helloack": {
+            "wire_version": 1,
+            "min_wire_version": 1,
+            "flags": 2,
+            "verdict_present": true,
+            "reject": false,
+            "defer": false,
+            "implementation_id_length": 32,
+            "software_version_length": 64,
+            "reason_length": 0,
+            "protocol_major": 1,
+            "protocol_minor": 0,
+            "protocol_patch": 0,
+            "agreed_major": 1,
+            "agreed_minor": 0,
+            "agreed_patch": 0,
+            "reject_code": 0,
+            "reserved": 0,
+            "features": 0,
+            "agreed_features": 0,
+            "node_id_hex": "101112131415161718191a1b1c1d1e1f",
+            "nonce": 72623859790382856,
+            "implementation_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "software_version": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "reason": ""
+          }
+        }
+      }
+    },
+    {
+      "name": "helloack-i-over-bound",
+      "protocol": "v1.0.0-draft.6",
+      "description": "HelloAck with I=33, one byte over the current draft maximum. Rejected as malformed (OVPN-W3001). These bounds are still the OQ-5 proposals; this vector will move if OQ-5 changes.",
+      "file": "helloack-i-over-bound.hex",
+      "hex": "010d000000010020000000000000000000000000000f4240112233440067000001010221060000010000000000010000000000000000000000000000000000000000000000000000101112131415161718191a1b1c1d1e1f010203040506070861616161616161616161616161616161616161616161616161616161616161616176302e312e30",
+      "expect": {
+        "reject": {
+          "error_code": "OVPN-W3001",
+          "reason": "implementation id length exceeds draft bound"
+        }
+      }
+    },
+    {
+      "name": "helloack-s-over-bound",
+      "protocol": "v1.0.0-draft.6",
+      "description": "HelloAck with S=65, one byte over the current draft maximum. Rejected as malformed (OVPN-W3001). These bounds are still the OQ-5 proposals; this vector will move if OQ-5 changes.",
+      "file": "helloack-s-over-bound.hex",
+      "hex": "010d000000010020000000000000000000000000000f424011223344008a000001010209410000010000000000010000000000000000000000000000000000000000000000000000101112131415161718191a1b1c1d1e1f01020304050607086f63746f727376706e6262626262626262626262626262626262626262626262626262626262626262626262626262626262626262626262626262626262626262626262626262626262",
+      "expect": {
+        "reject": {
+          "error_code": "OVPN-W3001",
+          "reason": "software version length exceeds draft bound"
+        }
+      }
+    },
+    {
+      "name": "helloack-r-max-bound",
+      "protocol": "v1.0.0-draft.6",
+      "description": "HelloAck reject with R=128, the current draft maximum. Accepted. These bounds are still the OQ-5 proposals; this vector will move if OQ-5 changes.",
+      "file": "helloack-r-max-bound.hex",
+      "hex": "010d000000010020000000000000000000000000000f42401122334400cf00000101030906800001000000000000000000001b5b0000000000000000000000000000000000000000101112131415161718191a1b1c1d1e1f01020304050607086f63746f727376706e76302e312e307878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878",
+      "expect": {
+        "decode": {
+          "version": 1,
+          "type": 13,
+          "type_name": "HelloAck",
+          "flags": 0,
+          "path_id": 1,
+          "header_length": 32,
+          "packet_id": 0,
+          "timestamp_us": 1000000,
+          "session": 287454020,
+          "payload_length": 207,
+          "auth_ext": 0,
+          "helloack": {
+            "wire_version": 1,
+            "min_wire_version": 1,
+            "flags": 3,
+            "verdict_present": true,
+            "reject": true,
+            "defer": false,
+            "implementation_id_length": 9,
+            "software_version_length": 6,
+            "reason_length": 128,
+            "protocol_major": 1,
+            "protocol_minor": 0,
+            "protocol_patch": 0,
+            "agreed_major": 0,
+            "agreed_minor": 0,
+            "agreed_patch": 0,
+            "reject_code": 7003,
+            "reserved": 0,
+            "features": 0,
+            "agreed_features": 0,
+            "node_id_hex": "101112131415161718191a1b1c1d1e1f",
+            "nonce": 72623859790382856,
+            "implementation_id": "octorsvpn",
+            "software_version": "v0.1.0",
+            "reason": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+          }
+        }
+      }
+    },
+    {
+      "name": "helloack-r-over-bound",
+      "protocol": "v1.0.0-draft.6",
+      "description": "HelloAck reject with R=129, one byte over the current draft maximum. Rejected as malformed (OVPN-W3001). These bounds are still the OQ-5 proposals; this vector will move if OQ-5 changes.",
+      "file": "helloack-r-over-bound.hex",
+      "hex": "010d000000010020000000000000000000000000000f42401122334400d000000101030906810001000000000000000000001b5b0000000000000000000000000000000000000000101112131415161718191a1b1c1d1e1f01020304050607086f63746f727376706e76302e312e30787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878787878",
+      "expect": {
+        "reject": {
+          "error_code": "OVPN-W3001",
+          "reason": "reject reason length exceeds draft bound"
+        }
+      }
+    },
+    {
+      "name": "hello-reserved-flags-nonzero",
+      "protocol": "v1.0.0-draft.6",
+      "description": "Hello whose payload Flags byte is nonzero. All Hello payload Flags bits are reserved. Receiver MUST accept the frame, ignore the bits, and SHOULD count them.",
+      "file": "hello-reserved-flags-nonzero.hex",
+      "hex": "010c000000010020000000000000000000000000000f4240a1b2c3d4003d0000010101070600000100000000000000000000000000000000000102030405060708090a0b0c0d0e0f01020304050607086f63746f76706e76302e312e30",
+      "expect": {
+        "decode": {
+          "version": 1,
+          "type": 12,
+          "type_name": "Hello",
+          "flags": 0,
+          "path_id": 1,
+          "header_length": 32,
+          "packet_id": 0,
+          "timestamp_us": 1000000,
+          "session": 2712847316,
+          "payload_length": 61,
+          "auth_ext": 0,
+          "hello": {
+            "wire_version": 1,
+            "min_wire_version": 1,
+            "flags": 1,
+            "implementation_id_length": 7,
+            "software_version_length": 6,
+            "reserved": 0,
+            "protocol_major": 1,
+            "protocol_minor": 0,
+            "protocol_patch": 0,
+            "reserved2": 0,
+            "features": 0,
+            "node_id_hex": "000102030405060708090a0b0c0d0e0f",
+            "nonce": 72623859790382856,
+            "implementation_id": "octovpn",
+            "software_version": "v0.1.0"
+          },
+          "reserved_payload_nonzero": true
+        }
+      }
+    },
+    {
+      "name": "helloack-reserved-flag-bit3",
+      "protocol": "v1.0.0-draft.6",
+      "description": "HelloAck accept with reserved Flags bit 3 set. Receiver MUST accept the frame, ignore bit 3, not act on it, and SHOULD count it.",
+      "file": "helloack-reserved-flag-bit3.hex",
+      "hex": "010d000000010020000000000000000000000000000f424011223344004f000001010a09060000010000000000010000000000000000000000000000000000000000000000000000101112131415161718191a1b1c1d1e1f01020304050607086f63746f727376706e76302e312e30",
+      "expect": {
+        "decode": {
+          "version": 1,
+          "type": 13,
+          "type_name": "HelloAck",
+          "flags": 0,
+          "path_id": 1,
+          "header_length": 32,
+          "packet_id": 0,
+          "timestamp_us": 1000000,
+          "session": 287454020,
+          "payload_length": 79,
+          "auth_ext": 0,
+          "helloack": {
+            "wire_version": 1,
+            "min_wire_version": 1,
+            "flags": 10,
+            "verdict_present": true,
+            "reject": false,
+            "defer": false,
+            "implementation_id_length": 9,
+            "software_version_length": 6,
+            "reason_length": 0,
+            "protocol_major": 1,
+            "protocol_minor": 0,
+            "protocol_patch": 0,
+            "agreed_major": 1,
+            "agreed_minor": 0,
+            "agreed_patch": 0,
+            "reject_code": 0,
+            "reserved": 0,
+            "features": 0,
+            "agreed_features": 0,
+            "node_id_hex": "101112131415161718191a1b1c1d1e1f",
+            "nonce": 72623859790382856,
+            "implementation_id": "octorsvpn",
+            "software_version": "v0.1.0",
+            "reason": ""
+          },
+          "reserved_payload_nonzero": true
+        }
+      }
+    },
+    {
+      "name": "loopprobe-valid",
+      "protocol": "v1.0.0-draft.6",
+      "description": "Valid LoopProbe with generator sequence 1 and send timestamp 1000000. Packet ID 0. Layout vector only; OQ-20 (release that ships LoopProbe) stays open.",
+      "file": "loopprobe-valid.hex",
+      "hex": "0104000000010020000000000000000000000000000f4240a1b2c3d400100000000000000000000100000000000f4240",
+      "expect": {
+        "decode": {
+          "version": 1,
+          "type": 4,
+          "type_name": "LoopProbe",
+          "flags": 0,
+          "path_id": 1,
+          "header_length": 32,
+          "packet_id": 0,
+          "timestamp_us": 1000000,
+          "session": 2712847316,
+          "payload_length": 16,
+          "auth_ext": 0,
+          "loopprobe": {
+            "generator_sequence": 1,
+            "send_timestamp_us": 1000000
+          }
+        }
+      }
+    },
+    {
+      "name": "loopreply-valid",
+      "protocol": "v1.0.0-draft.6",
+      "description": "Valid LoopReply echoing generator sequence 1, send timestamp 1000000, and the LoopProbe Timestamp. Packet ID 0. Layout vector only; OQ-20 stays open.",
+      "file": "loopreply-valid.hex",
+      "hex": "0105000000010020000000000000000000000000000f4240a1b2c3d400100000000000000000000100000000000f4240",
+      "expect": {
+        "decode": {
+          "version": 1,
+          "type": 5,
+          "type_name": "LoopReply",
+          "flags": 0,
+          "path_id": 1,
+          "header_length": 32,
+          "packet_id": 0,
+          "timestamp_us": 1000000,
+          "session": 2712847316,
+          "payload_length": 16,
+          "auth_ext": 0,
+          "loopreply": {
+            "generator_sequence": 1,
+            "send_timestamp_us": 1000000
+          }
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,9 @@
+{
+  "endpoints": [
+    {
+      "name": "octo0",
+      "type": "tun",
+      "route_table": "1table"
+    }
+  ]
+}

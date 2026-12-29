@@ -34,5 +34,6 @@
   "invalid-server-with-remote.json": "OVPN-E2008",
   "invalid-client-with-listen.json": "OVPN-E2008",
   "invalid-route-table.json": "OVPN-E2009",
+  "invalid-route-table-name.json": "OVPN-E2009",
   "invalid-tap-route-table.json": "OVPN-E2009"
 }
