@@ -1,0 +1,10 @@
+{
+  "endpoints": [
+    {
+      "name": "proxy0",
+      "type": "proxy",
+      "listen": "127.0.0.1:1080",
+      "protocol": "socks5"
+    }
+  ]
+}

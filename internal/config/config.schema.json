@@ -1,0 +1,685 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/seanmcadam/octovpn-protocol/schema/config.schema.json",
+  "title": "octovpn shared configuration",
+  "description": "Language-neutral configuration file shared by octovpn (Go) and octorsvpn (Rust). Both implementations MUST accept the same documents that this schema and docs/CONFIG.md allow, and MUST apply the same defaults. Keys marked TODO in docs/CONFIG.md are not settled.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "sites": {
+      "description": "Remote sites. Each site owns a path set, optional local endpoints, and optional inner prefixes.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/site"
+      },
+      "default": []
+    },
+    "endpoints": {
+      "description": "Local endpoints not attached to a single site. A site MAY also list endpoints.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/endpoint"
+      },
+      "default": []
+    },
+    "scheduler": {
+      "$ref": "#/$defs/scheduler"
+    },
+    "mtu": {
+      "$ref": "#/$defs/mtu"
+    },
+    "frag": {
+      "$ref": "#/$defs/frag"
+    },
+    "log": {
+      "$ref": "#/$defs/log"
+    },
+    "api": {
+      "$ref": "#/$defs/api"
+    },
+    "protect": {
+      "$ref": "#/$defs/protect"
+    }
+  },
+  "$defs": {
+    "duration": {
+      "description": "Duration string with a unit suffix: ns, us, ms, s, m, or h. Examples: 1s, 10s, 5s, 10m, 1h.",
+      "type": "string",
+      "pattern": "^[0-9]+(ns|us|ms|s|m|h)$"
+    },
+    "ipv4": {
+      "type": "string",
+      "pattern": "^(?:(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])\\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])$"
+    },
+    "ipv6": {
+      "description": "IPv6 address without brackets and without a zone index.",
+      "type": "string",
+      "pattern": "^[0-9A-Fa-f:]+$",
+      "minLength": 2
+    },
+    "ipAddress": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/ipv4"
+        },
+        {
+          "$ref": "#/$defs/ipv6"
+        }
+      ]
+    },
+    "ipv4Prefix": {
+      "type": "string",
+      "pattern": "^(?:(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])\\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])/(?:3[0-2]|[12]?[0-9])$"
+    },
+    "ipv6Prefix": {
+      "type": "string",
+      "pattern": "^[0-9A-Fa-f:]+/(?:12[0-8]|1[01][0-9]|[1-9]?[0-9])$"
+    },
+    "ipPrefix": {
+      "description": "IPv4 or IPv6 CIDR prefix.",
+      "oneOf": [
+        {
+          "$ref": "#/$defs/ipv4Prefix"
+        },
+        {
+          "$ref": "#/$defs/ipv6Prefix"
+        }
+      ]
+    },
+    "port": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 65535
+    },
+    "listenAddress": {
+      "description": "Listener or underlay socket address. IPv4 is host:port. IPv6 MUST be bracketed as [addr]:port.",
+      "type": "string",
+      "pattern": "^(?:(?:(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])\\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9]):(?:6553[0-5]|655[0-2][0-9]|65[0-4][0-9]{2}|6[0-4][0-9]{3}|[1-5][0-9]{4}|[1-9][0-9]{0,3})|\\[[0-9A-Fa-f:]+\\]:(?:6553[0-5]|655[0-2][0-9]|65[0-4][0-9]{2}|6[0-4][0-9]{3}|[1-5][0-9]{4}|[1-9][0-9]{0,3}))$"
+    },
+    "syslogLevel": {
+      "type": "string",
+      "enum": [
+        "EMERG",
+        "ALERT",
+        "CRIT",
+        "ERR",
+        "WARNING",
+        "NOTICE",
+        "INFO",
+        "DEBUG"
+      ]
+    },
+    "site": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name"
+      ],
+      "properties": {
+        "name": {
+          "description": "Site name. Site names MUST be globally unique.",
+          "type": "string",
+          "minLength": 1
+        },
+        "id": {
+          "description": "Optional numeric site id. Assignment rules are TODO.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4294967295
+        },
+        "prefixes": {
+          "description": "Inner IPv4 and IPv6 prefixes reached through this site.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ipPrefix"
+          },
+          "default": []
+        },
+        "paths": {
+          "description": "Underlay connections (paths) to this site. Paths MAY mix IPv4 and IPv6.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/path"
+          },
+          "default": []
+        },
+        "endpoints": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/endpoint"
+          },
+          "default": []
+        },
+        "scheduler": {
+          "description": "Per-site scheduler. When present, this block replaces the global scheduler block as a whole. There is no field-level merge.",
+          "$ref": "#/$defs/scheduler"
+        }
+      }
+    },
+    "path": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "remote"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "underlay": {
+          "description": "UDP is primary. TCP is the fallback underlay. QUIC is post-1.0 and MUST NOT appear here.",
+          "type": "string",
+          "enum": [
+            "udp",
+            "tcp"
+          ],
+          "default": "udp"
+        },
+        "fallback": {
+          "description": "When underlay is udp, optional fallback. Empty means no fallback. fallback tcp on a tcp underlay is rejected.",
+          "type": "string",
+          "enum": [
+            "",
+            "tcp"
+          ],
+          "default": ""
+        },
+        "listen": {
+          "description": "Optional local bind address. IPv6 MUST use [addr]:port.",
+          "$ref": "#/$defs/listenAddress"
+        },
+        "remote": {
+          "description": "Peer address. IPv6 MUST use [addr]:port.",
+          "$ref": "#/$defs/listenAddress"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "underlay": {
+                "const": "tcp"
+              }
+            },
+            "required": [
+              "underlay"
+            ]
+          },
+          "then": {
+            "properties": {
+              "fallback": {
+                "enum": [
+                  ""
+                ]
+              }
+            }
+          }
+        }
+      ]
+    },
+    "endpoint": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "type"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "type": {
+          "type": "string",
+          "enum": [
+            "loop",
+            "sink",
+            "generator",
+            "tun",
+            "tap",
+            "proxy"
+          ]
+        },
+        "addresses": {
+          "description": "Local interface addresses as IPv4 or IPv6 prefixes. Used by tun and tap.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ipPrefix"
+          },
+          "default": []
+        },
+        "device": {
+          "description": "OS device name for tun or tap. Empty lets the implementation choose when precreated is false. Required and non-empty when precreated is true.",
+          "type": "string",
+          "default": ""
+        },
+        "precreated": {
+          "description": "When true, the TUN or TAP already exists and is owned by the process user. A pre-created device MUST be named. Runtime MTU changes MAY fail; see docs/CONFIG.md.",
+          "type": "boolean",
+          "default": false
+        },
+        "listen": {
+          "description": "Listen address for a proxy endpoint. Proxy protocol and remaining proxy keys are added in milestone M22.",
+          "$ref": "#/$defs/listenAddress"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "enum": [
+                  "loop",
+                  "sink",
+                  "generator"
+                ]
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "precreated": {
+                "const": false
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "enum": [
+                  "tun",
+                  "tap"
+                ]
+              },
+              "precreated": {
+                "const": true
+              }
+            },
+            "required": [
+              "type",
+              "precreated"
+            ]
+          },
+          "then": {
+            "required": [
+              "device"
+            ],
+            "properties": {
+              "device": {
+                "minLength": 1
+              }
+            }
+          }
+        }
+      ]
+    },
+    "scheduler": {
+      "description": "N sends on the lowest-latency usable path (m=0). N+1 sends on the two lowest (m=1). N+m sends on the m+1 lowest. First complete copy wins. m is allowed only with redundancy n+m. A per-site block replaces the global block as a whole.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "redundancy": {
+          "type": "string",
+          "enum": [
+            "n",
+            "n+1",
+            "n+m"
+          ],
+          "default": "n"
+        },
+        "m": {
+          "description": "Extra copies beyond the first. Allowed only with redundancy n+m, where it is required and MUST be >= 2. n implies m 0. n+1 implies m 1. Supplying m with n or n+1 is an error.",
+          "type": "integer",
+          "minimum": 2
+        },
+        "adaptive": {
+          "description": "When true, demote lossy paths and raise m automatically, with a hold time. Thresholds are TODO.",
+          "type": "boolean",
+          "default": true
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "required": [
+              "m"
+            ]
+          },
+          "then": {
+            "required": [
+              "redundancy"
+            ],
+            "properties": {
+              "redundancy": {
+                "const": "n+m"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "redundancy": {
+                "const": "n+m"
+              }
+            },
+            "required": [
+              "redundancy"
+            ]
+          },
+          "then": {
+            "required": [
+              "m"
+            ],
+            "properties": {
+              "m": {
+                "minimum": 2
+              }
+            }
+          }
+        }
+      ]
+    },
+    "mtu": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "max": {
+          "description": "Cap on the underlay datagram size a path may use. Each path settles at min(probed MTU, mtu.max).",
+          "type": "integer",
+          "minimum": 576,
+          "default": 1500
+        },
+        "probe_interval": {
+          "type": "string",
+          "pattern": "^[0-9]+(ns|us|ms|s|m|h)$",
+          "default": "10m"
+        },
+        "change_min_interval": {
+          "description": "Minimum interval between interface MTU decreases.",
+          "type": "string",
+          "pattern": "^[0-9]+(ns|us|ms|s|m|h)$",
+          "default": "10s"
+        },
+        "increase_hold": {
+          "description": "Hold time before an interface MTU increase is applied.",
+          "type": "string",
+          "pattern": "^[0-9]+(ns|us|ms|s|m|h)$",
+          "default": "60s"
+        },
+        "floor_ipv6": {
+          "description": "Interface MTU floor when the local endpoint carries IPv6. A path whose send payload MTU is below the floor is unusable.",
+          "type": "integer",
+          "const": 1280,
+          "default": 1280
+        },
+        "floor_ipv4": {
+          "description": "Interface MTU floor when the local endpoint carries IPv4 only.",
+          "type": "integer",
+          "const": 576,
+          "default": 576
+        }
+      }
+    },
+    "frag": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "reassembly_timeout": {
+          "type": "string",
+          "pattern": "^[0-9]+(ns|us|ms|s|m|h)$",
+          "default": "5s"
+        },
+        "reassembly_max_bytes": {
+          "type": "integer",
+          "minimum": 1,
+          "default": 8388608
+        }
+      }
+    },
+    "log": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "level": {
+          "$ref": "#/$defs/syslogLevel",
+          "default": "INFO"
+        },
+        "format": {
+          "description": "auto selects text on a terminal and JSON otherwise. journal is used under systemd when configured.",
+          "type": "string",
+          "enum": [
+            "auto",
+            "text",
+            "json",
+            "journal"
+          ],
+          "default": "auto"
+        },
+        "ring_size": {
+          "description": "Bounded in-memory ring of recent records for debug-dump.",
+          "type": "integer",
+          "minimum": 1,
+          "default": 10000
+        },
+        "subsystems": {
+          "description": "Per-subsystem level overrides. Keys are subsystem names. The closed set of names is TODO; implementations MUST accept the names listed in docs/LOGGING.md.",
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/syslogLevel"
+          },
+          "default": {}
+        }
+      }
+    },
+    "api": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "listeners": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/apiListener"
+          },
+          "description": "Listen addresses. When omitted, implementations MUST bind HTTP on 127.0.0.1:9100 and [::1]:9100.",
+          "default": [
+            {
+              "address": "127.0.0.1:9100",
+              "tls": false
+            },
+            {
+              "address": "[::1]:9100",
+              "tls": false
+            }
+          ]
+        },
+        "allow": {
+          "description": "CIDR allowlist for API and web. An empty array means loopback only (127.0.0.0/8 and ::1).",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ipPrefix"
+          },
+          "default": []
+        },
+        "tls": {
+          "$ref": "#/$defs/apiTls"
+        },
+        "history": {
+          "$ref": "#/$defs/apiHistory"
+        }
+      }
+    },
+    "apiListener": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "address"
+      ],
+      "properties": {
+        "address": {
+          "description": "Listen address, including a tunnel-internal IP reachable across the VPN. IPv6 MUST use [addr]:port.",
+          "$ref": "#/$defs/listenAddress"
+        },
+        "tls": {
+          "description": "false is HTTP. true is HTTPS.",
+          "type": "boolean",
+          "default": false
+        }
+      }
+    },
+    "apiTls": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "cert_file": {
+          "description": "PEM certificate path. Empty with empty key_file means use or generate the self-signed cert in state_dir.",
+          "type": "string",
+          "default": ""
+        },
+        "key_file": {
+          "description": "PEM private key path. Empty with empty cert_file means use or generate the self-signed key in state_dir.",
+          "type": "string",
+          "default": ""
+        },
+        "state_dir": {
+          "description": "Directory for the generated self-signed cert and key. The pair is written on first start and reused until removed.",
+          "type": "string",
+          "default": "/var/lib/octovpn"
+        },
+        "self_signed_hosts": {
+          "description": "Names and addresses placed on a generated self-signed certificate.",
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "default": []
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "cert_file": {
+                "minLength": 1
+              }
+            },
+            "required": [
+              "cert_file"
+            ]
+          },
+          "then": {
+            "required": [
+              "key_file"
+            ],
+            "properties": {
+              "key_file": {
+                "minLength": 1
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "key_file": {
+                "minLength": 1
+              }
+            },
+            "required": [
+              "key_file"
+            ]
+          },
+          "then": {
+            "required": [
+              "cert_file"
+            ],
+            "properties": {
+              "cert_file": {
+                "minLength": 1
+              }
+            }
+          }
+        }
+      ]
+    },
+    "apiHistory": {
+      "description": "History depth is a time window or a memory cap. Exactly one of window or max_bytes MAY be set. If neither is set, the default is window of 1h.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "interval": {
+          "type": "string",
+          "pattern": "^[0-9]+(ns|us|ms|s|m|h)$",
+          "default": "1s"
+        },
+        "window": {
+          "description": "Time-based depth. Default 1h when neither window nor max_bytes is set.",
+          "type": "string",
+          "pattern": "^[0-9]+(ns|us|ms|s|m|h)$"
+        },
+        "max_bytes": {
+          "description": "Memory cap in bytes. Used only when window is omitted.",
+          "type": "integer",
+          "minimum": 1
+        },
+        "persist": {
+          "description": "When false, history is memory only.",
+          "type": "boolean",
+          "default": false
+        },
+        "disk_dir": {
+          "type": "string",
+          "default": "/var/lib/octovpn/metrics"
+        },
+        "disk_max_bytes": {
+          "description": "Disk size limit when persist is true. Oldest samples are dropped first.",
+          "type": "integer",
+          "minimum": 1,
+          "default": 268435456
+        }
+      },
+      "not": {
+        "required": [
+          "window",
+          "max_bytes"
+        ]
+      }
+    },
+    "protect": {
+      "description": "Auth and crypto plug-in placeholders. Scheme names, key material, and handshake policy are added on the auth/crypto X track. Plain frames remain the default.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "auth": {
+          "$ref": "#/$defs/pluginPlaceholder"
+        },
+        "crypto": {
+          "$ref": "#/$defs/pluginPlaceholder"
+        }
+      }
+    },
+    "pluginPlaceholder": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "type": "boolean",
+          "default": false
+        },
+        "scheme": {
+          "description": "Plug-in scheme name. Empty means none. Assigned scheme names are added on the auth/crypto X track.",
+          "type": "string",
+          "default": ""
+        }
+      }
+    }
+  }
+}

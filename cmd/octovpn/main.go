@@ -10,9 +10,11 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"strings"
 	"syscall"
 	"time"
 
+	"github.com/seanmcadam/octovpn/internal/config"
 	"github.com/seanmcadam/octovpn/internal/log"
 	"github.com/seanmcadam/octovpn/internal/metrics"
 	"github.com/seanmcadam/octovpn/internal/msgcode"
@@ -23,24 +25,28 @@ import (
 const usage = `octovpn routes traffic over multiple simultaneous paths.
 
 Usage:
-  octovpn run [-log-level LEVEL]
-  octovpn connect [--peer ADDR] [-log-level LEVEL]
+  octovpn run [-config FILE] [-log-level LEVEL]
+  octovpn connect [--peer ADDR] [-config FILE] [-log-level LEVEL]
   octovpn check-config -config FILE
-  octovpn debug-dump [-out FILE] [-log-level LEVEL]
+  octovpn debug-dump [-config FILE] [-out FILE] [-log-level LEVEL]
   octovpn version [--json]
   octovpn help [COMMAND]
 
-Log level defaults to INFO. Config arrives in M2; until then -log-level is
-the seam that config will fill.
+Log level defaults to INFO. Config log.level fills that default; -log-level
+overrides the config.
 `
 
 type cli struct {
-	stdout io.Writer
-	stderr io.Writer
-	args   []string
-	reg    *metrics.Registry
-	logger *log.Logger
-	level  log.Level
+	stdout     io.Writer
+	stderr     io.Writer
+	args       []string
+	reg        *metrics.Registry
+	logger     *log.Logger
+	level      log.Level
+	cfg        *config.Config
+	configPath string
+	levelFlag  string
+	hooks      config.Hooks
 }
 
 func main() {
@@ -53,6 +59,20 @@ func run(args []string, stdout, stderr io.Writer) int {
 	if err := metrics.RegisterProcess(c.reg, version.String(), version.Commit, time.Now()); err != nil {
 		fmt.Fprintf(stderr, "octovpn: %v\n", err)
 		return 1
+	}
+	c.hooks = config.Hooks{
+		ReloadTLS: func(certFile, keyFile string) error {
+			if c.logger != nil {
+				c.logger.Info(msgcode.DaemonReady, "api", "tls reload hook", "API TLS reload lands with the API process", "cert_file", certFile, "key_file", keyFile)
+			}
+			return nil
+		},
+		ReloadAllow: func(allow []string) error {
+			if c.logger != nil {
+				c.logger.Info(msgcode.DaemonReady, "api", "allowlist reload hook", "API allowlist reload lands with the API process", "allow", strings.Join(allow, ","))
+			}
+			return nil
+		},
 	}
 
 	if len(args) == 0 {
@@ -80,8 +100,48 @@ func run(args []string, stdout, stderr io.Writer) int {
 	}
 }
 
+func (c *cli) loadConfig(path string) error {
+	c.configPath = path
+	if path == "" {
+		c.cfg = config.ApplyDefaults(&config.Config{})
+		return nil
+	}
+	cfg, err := config.LoadEffective(path)
+	if err != nil {
+		return err
+	}
+	c.cfg = cfg
+	return nil
+}
+
 func (c *cli) setupLog(levelFlag string) error {
+	c.levelFlag = levelFlag
 	level := log.DefaultLevel
+	formatName := "auto"
+	ringSize := log.DefaultRingSize
+	subsystems := map[string]log.Level{}
+	if c.cfg != nil && c.cfg.Log != nil {
+		if c.cfg.Log.Level != "" {
+			parsed, err := log.ParseLevel(c.cfg.Log.Level)
+			if err != nil {
+				return err
+			}
+			level = parsed
+		}
+		if c.cfg.Log.Format != "" {
+			formatName = c.cfg.Log.Format
+		}
+		if c.cfg.Log.RingSize != nil {
+			ringSize = *c.cfg.Log.RingSize
+		}
+		for name, lv := range c.cfg.Log.Subsystems {
+			parsed, err := log.ParseLevel(lv)
+			if err != nil {
+				return err
+			}
+			subsystems[name] = parsed
+		}
+	}
 	if levelFlag != "" {
 		parsed, err := log.ParseLevel(levelFlag)
 		if err != nil {
@@ -91,11 +151,13 @@ func (c *cli) setupLog(levelFlag string) error {
 	}
 	c.level = level
 	lg, err := log.New(log.Options{
-		Level:    level,
-		Format:   log.DetectFormat(),
-		Output:   c.stderr,
-		Version:  version.String(),
-		Registry: c.reg,
+		Level:      level,
+		Subsystems: subsystems,
+		Format:     log.ResolveFormat(formatName),
+		Output:     c.stderr,
+		Version:    version.String(),
+		Registry:   c.reg,
+		RingSize:   ringSize,
 	})
 	if err != nil {
 		return err
@@ -103,6 +165,90 @@ func (c *cli) setupLog(levelFlag string) error {
 	c.logger = lg
 	c.logger.Info(msgcode.DaemonReady, "core", "startup", "starting", "commit", version.Commit)
 	return nil
+}
+
+func (c *cli) applyLogFromConfig() error {
+	if c.cfg == nil || c.cfg.Log == nil {
+		return nil
+	}
+	level := log.DefaultLevel
+	if c.cfg.Log.Level != "" {
+		parsed, err := log.ParseLevel(c.cfg.Log.Level)
+		if err != nil {
+			return err
+		}
+		level = parsed
+	}
+	if c.levelFlag != "" {
+		parsed, err := log.ParseLevel(c.levelFlag)
+		if err != nil {
+			return err
+		}
+		level = parsed
+	}
+	c.level = level
+	c.logger.SetLevel(level)
+	formatName := c.cfg.Log.Format
+	if formatName == "" {
+		formatName = "auto"
+	}
+	c.logger.SetFormat(log.ResolveFormat(formatName))
+	subsystems := map[string]log.Level{}
+	for name, lv := range c.cfg.Log.Subsystems {
+		parsed, err := log.ParseLevel(lv)
+		if err != nil {
+			return err
+		}
+		subsystems[name] = parsed
+	}
+	c.logger.SetSubsystems(subsystems)
+	if c.cfg.Log.RingSize != nil {
+		c.logger.SetRingSize(*c.cfg.Log.RingSize)
+	}
+	return nil
+}
+
+func (c *cli) reload() {
+	if c.configPath == "" {
+		c.logger.SetLevel(c.level)
+		c.logger.Notice(msgcode.DaemonReady, "core", "SIGHUP", "hangup received; no config file to reload")
+		return
+	}
+	next, err := config.LoadEffective(c.configPath)
+	if err != nil {
+		c.logger.Error(msgcode.InvalidConfig, "config", err.Error(), "reload failed", "key", c.configPath)
+		return
+	}
+	diff := config.DiffReload(c.cfg, next)
+	c.cfg = next
+	if diff.LogChanged {
+		if err := c.applyLogFromConfig(); err != nil {
+			c.logger.Error(msgcode.InvalidConfig, "config", err.Error(), "log reload failed", "key", "log")
+			return
+		}
+	}
+	if diff.TLSChanged && c.hooks.ReloadTLS != nil {
+		cert, key := "", ""
+		if c.cfg.API != nil && c.cfg.API.TLS != nil {
+			cert, key = c.cfg.API.TLS.CertFile, c.cfg.API.TLS.KeyFile
+		}
+		if err := c.hooks.ReloadTLS(cert, key); err != nil {
+			c.logger.Error(msgcode.StartupFailed, "api", err.Error(), "tls reload hook failed")
+		}
+	}
+	if diff.AllowChanged && c.hooks.ReloadAllow != nil {
+		allow := []string{}
+		if c.cfg.API != nil {
+			allow = c.cfg.API.Allow
+		}
+		if err := c.hooks.ReloadAllow(allow); err != nil {
+			c.logger.Error(msgcode.StartupFailed, "api", err.Error(), "allowlist reload hook failed")
+		}
+	}
+	if diff.RestartNeeded {
+		c.logger.Warning(msgcode.InvalidConfig, "config", "restart required", "config change needs a restart", "key", strings.Join(diff.RestartReasons, ","))
+	}
+	c.logger.Notice(msgcode.DaemonReady, "core", "SIGHUP", "reloaded log settings")
 }
 
 func (c *cli) cmdVersion(args []string) int {
@@ -137,19 +283,20 @@ func (c *cli) cmdHelp(args []string) int {
 func (c *cli) cmdRun(args []string) int {
 	fs := flag.NewFlagSet("run", flag.ContinueOnError)
 	fs.SetOutput(c.stderr)
-	levelFlag := fs.String("log-level", "", "syslog log level (default INFO)")
+	levelFlag := fs.String("log-level", "", "syslog log level (overrides config)")
 	foreground := fs.Bool("foreground", true, "run in the foreground")
-	configPath := fs.String("config", "", "config file (loaded in M2)")
+	configPath := fs.String("config", "", "config file")
 	if err := fs.Parse(args); err != nil {
 		return 2
 	}
 	_ = foreground
+	if err := c.loadConfig(*configPath); err != nil {
+		fmt.Fprintf(c.stderr, "octovpn: %v\n", err)
+		return 1
+	}
 	if err := c.setupLog(*levelFlag); err != nil {
 		fmt.Fprintf(c.stderr, "octovpn: %v\n", err)
 		return 2
-	}
-	if *configPath != "" {
-		c.logger.Warning(msgcode.InvalidConfig, "config", "config loading lands in M2", "config file ignored until M2", "key", *configPath)
 	}
 
 	sig := make(chan os.Signal, 2)
@@ -169,10 +316,7 @@ func (c *cli) cmdRun(args []string) int {
 		s := <-sig
 		switch s {
 		case syscall.SIGHUP:
-			// Config reload lands in M2. Re-apply the current flag level
-			// so the hangup path exists.
-			c.logger.SetLevel(c.level)
-			c.logger.Notice(msgcode.DaemonReady, "core", "SIGHUP", "hangup received; config reload lands in M2")
+			c.reload()
 		case syscall.SIGTERM, syscall.SIGINT:
 			_ = notify.Notify("STOPPING=1")
 			c.logger.Notice(msgcode.DaemonReady, "core", s.String(), "shutting down")
@@ -205,10 +349,15 @@ func startWatchdog() func() {
 func (c *cli) cmdConnect(args []string) int {
 	fs := flag.NewFlagSet("connect", flag.ContinueOnError)
 	fs.SetOutput(c.stderr)
-	levelFlag := fs.String("log-level", "", "syslog log level (default INFO)")
+	levelFlag := fs.String("log-level", "", "syslog log level (overrides config)")
 	peer := fs.String("peer", "", "peer address")
+	configPath := fs.String("config", "", "config file")
 	if err := fs.Parse(args); err != nil {
 		return 2
+	}
+	if err := c.loadConfig(*configPath); err != nil {
+		fmt.Fprintf(c.stderr, "octovpn: %v\n", err)
+		return 1
 	}
 	if err := c.setupLog(*levelFlag); err != nil {
 		fmt.Fprintf(c.stderr, "octovpn: %v\n", err)
@@ -234,13 +383,17 @@ func (c *cli) cmdCheckConfig(args []string) int {
 		fmt.Fprintln(c.stderr, "octovpn: check-config requires -config FILE")
 		return 2
 	}
-	fmt.Fprintf(c.stderr, "octovpn: %s config validation lands in M2 (file %s)\n", msgcode.InvalidConfig, *configPath)
-	return 1
+	if _, err := config.Load(*configPath); err != nil {
+		fmt.Fprintf(c.stderr, "octovpn: %v\n", err)
+		return 1
+	}
+	return 0
 }
 
 type dumpFile struct {
 	Version string          `json:"version"`
 	Commit  string          `json:"commit"`
+	Config  json.RawMessage `json:"config,omitempty"`
 	Metrics json.RawMessage `json:"metrics"`
 	Logs    []log.Record    `json:"logs"`
 }
@@ -248,18 +401,19 @@ type dumpFile struct {
 func (c *cli) cmdDebugDump(args []string) int {
 	fs := flag.NewFlagSet("debug-dump", flag.ContinueOnError)
 	fs.SetOutput(c.stderr)
-	levelFlag := fs.String("log-level", "", "syslog log level (default INFO)")
+	levelFlag := fs.String("log-level", "", "syslog log level (overrides config)")
 	outPath := fs.String("out", "", "write the dump to FILE (default stdout)")
-	configPath := fs.String("config", "", "config file (redacted dump lands in M2)")
+	configPath := fs.String("config", "", "config file")
 	if err := fs.Parse(args); err != nil {
 		return 2
+	}
+	if err := c.loadConfig(*configPath); err != nil {
+		fmt.Fprintf(c.stderr, "octovpn: %v\n", err)
+		return 1
 	}
 	if err := c.setupLog(*levelFlag); err != nil {
 		fmt.Fprintf(c.stderr, "octovpn: %v\n", err)
 		return 2
-	}
-	if *configPath != "" {
-		c.logger.Info(msgcode.DaemonReady, "core", "debug-dump", "config redaction lands in M2", "key", *configPath)
 	}
 
 	snap := c.reg.Snapshot()
@@ -275,6 +429,15 @@ func (c *cli) cmdDebugDump(args []string) int {
 		Commit:  version.Commit,
 		Metrics: json.RawMessage(metricsBuf.b),
 		Logs:    c.logger.Ring().Snapshot(),
+	}
+	if *configPath != "" && c.cfg != nil {
+		redacted := redactConfig(c.cfg)
+		raw, err := config.MarshalPretty(redacted)
+		if err != nil {
+			fmt.Fprintf(c.stderr, "octovpn: %v\n", err)
+			return 1
+		}
+		dump.Config = json.RawMessage(raw)
 	}
 	var w io.Writer = c.stdout
 	if *outPath != "" {
@@ -294,6 +457,14 @@ func (c *cli) cmdDebugDump(args []string) int {
 		return 1
 	}
 	return 0
+}
+
+func redactConfig(cfg *config.Config) *config.Config {
+	out := config.ApplyDefaults(cfg)
+	if out.API != nil && out.API.TLS != nil && out.API.TLS.KeyFile != "" {
+		out.API.TLS.KeyFile = "<redacted>"
+	}
+	return out
 }
 
 type jsonBuffer struct{ b []byte }

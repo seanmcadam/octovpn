@@ -1,0 +1,15 @@
+{
+  "sites": [
+    {
+      "name": "lab",
+      "paths": [
+        {
+          "name": "tcp-wan",
+          "underlay": "tcp",
+          "fallback": "tcp",
+          "remote": "192.0.2.10:4500"
+        }
+      ]
+    }
+  ]
+}

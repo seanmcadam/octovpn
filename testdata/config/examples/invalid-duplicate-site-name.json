@@ -1,0 +1,22 @@
+{
+  "sites": [
+    {
+      "name": "lab",
+      "paths": [
+        {
+          "name": "wan-a",
+          "remote": "192.0.2.10:4500"
+        }
+      ]
+    },
+    {
+      "name": "lab",
+      "paths": [
+        {
+          "name": "wan-b",
+          "remote": "192.0.2.20:4500"
+        }
+      ]
+    }
+  ]
+}

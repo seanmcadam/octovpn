@@ -37,6 +37,7 @@ jobs:
           VERSION=$(git describe --tags --dirty 2>/dev/null || echo v0.0.1-dev)
           COMMIT=$(git rev-parse HEAD)
           go build -ldflags "-X github.com/seanmcadam/octovpn/internal/version.Version=${VERSION} -X github.com/seanmcadam/octovpn/internal/version.Commit=${COMMIT}" ./...
+          go build -ldflags "-X github.com/seanmcadam/octovpn/internal/version.Version=${VERSION} -X github.com/seanmcadam/octovpn/internal/version.Commit=${COMMIT}" -o octovpncfg ./cmd/octovpncfg
 
       - name: go generate catalog
         run: |
@@ -46,8 +47,16 @@ jobs:
       - name: protocol pin
         run: |
           tag=$(tr -d '[:space:]' < internal/msgcode/PROTOCOL_TAG)
-          curl -fsSL "https://raw.githubusercontent.com/seanmcadam/octovpn-protocol/${tag}/registry/messages.json" -o /tmp/messages.json
-          diff -u internal/msgcode/messages.json /tmp/messages.json
+          git clone --depth 1 --branch "$tag" https://github.com/seanmcadam/octovpn-protocol.git /tmp/octovpn-protocol
+          diff -u internal/msgcode/messages.json /tmp/octovpn-protocol/registry/messages.json
+          diff -u internal/config/config.schema.json /tmp/octovpn-protocol/schema/config.schema.json
+          diff -u testdata/config/examples /tmp/octovpn-protocol/schema/examples
+
+      - name: octovpncfg validate fixtures
+        run: |
+          for f in testdata/config/examples/valid-*.json; do
+            ./octovpncfg validate "$f"
+          done
 
       - name: go test -race
         run: go test -race ./...
@@ -74,5 +83,6 @@ jobs:
             fi
           fi
 
-      # M1 has no network data path. Dual-stack IPv4/IPv6 testing begins
-      # with the first network milestone.
+      # Config address, prefix, and listener checks run as ipv4 and ipv6
+      # subtests. The data-path family coverage check lands with later
+      # network milestones.

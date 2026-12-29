@@ -1,0 +1,137 @@
+// SPDX-License-Identifier: GPL-2.0-only
+
+// Package config loads, validates, and formats the shared pretty-printed
+// JSON configuration. Types mirror schema/config.schema.json from the
+// pinned octovpn-protocol tag.
+package config
+
+import "github.com/seanmcadam/octovpn/internal/msgcode"
+
+// ProtocolTag is the octovpn-protocol tag this package is pinned to.
+const ProtocolTag = msgcode.ProtocolTag
+
+// Config is the root document. Every key is optional; omitted keys take
+// the defaults in ApplyDefaults.
+type Config struct {
+	Sites     []Site     `json:"sites"`
+	Endpoints []Endpoint `json:"endpoints"`
+	Scheduler *Scheduler `json:"scheduler"`
+	MTU       *MTU       `json:"mtu"`
+	Frag      *Frag      `json:"frag"`
+	Log       *Log       `json:"log"`
+	API       *API       `json:"api"`
+	Protect   *Protect   `json:"protect"`
+}
+
+// Site is a remote peer group.
+type Site struct {
+	Name      string     `json:"name"`
+	ID        *uint32    `json:"id,omitempty"`
+	Prefixes  []string   `json:"prefixes"`
+	Paths     []Path     `json:"paths"`
+	Endpoints []Endpoint `json:"endpoints"`
+	Scheduler *Scheduler `json:"scheduler"`
+}
+
+// Path is one underlay connection to a site.
+type Path struct {
+	Name     string `json:"name"`
+	Underlay string `json:"underlay"`
+	Fallback string `json:"fallback"`
+	Listen   string `json:"listen,omitempty"`
+	Remote   string `json:"remote"`
+}
+
+// Endpoint is a local packet source or sink.
+type Endpoint struct {
+	Name       string   `json:"name"`
+	Type       string   `json:"type"`
+	Addresses  []string `json:"addresses"`
+	Device     string   `json:"device"`
+	Precreated bool     `json:"precreated"`
+	Listen     string   `json:"listen,omitempty"`
+}
+
+// Scheduler is the N+m redundancy block. A per-site block replaces the
+// global block as a whole.
+type Scheduler struct {
+	Redundancy string `json:"redundancy"`
+	M          *int   `json:"m"`
+	Adaptive   *bool  `json:"adaptive"`
+}
+
+// MTU holds path and interface MTU limits.
+type MTU struct {
+	Max               *int   `json:"max"`
+	ProbeInterval     string `json:"probe_interval"`
+	ChangeMinInterval string `json:"change_min_interval"`
+	IncreaseHold      string `json:"increase_hold"`
+	FloorIPv6         *int   `json:"floor_ipv6"`
+	FloorIPv4         *int   `json:"floor_ipv4"`
+}
+
+// Frag holds fragmentation and reassembly limits.
+type Frag struct {
+	ReassemblyTimeout  string `json:"reassembly_timeout"`
+	ReassemblyMaxBytes *int64 `json:"reassembly_max_bytes"`
+}
+
+// Log holds process logging settings. SIGHUP reloads this block.
+type Log struct {
+	Level      string            `json:"level"`
+	Format     string            `json:"format"`
+	RingSize   *int              `json:"ring_size"`
+	Subsystems map[string]string `json:"subsystems"`
+}
+
+// API holds metrics API listeners, allowlist, TLS, and history.
+type API struct {
+	Listeners []Listener `json:"listeners"`
+	Allow     []string   `json:"allow"`
+	TLS       *TLS       `json:"tls"`
+	History   *History   `json:"history"`
+}
+
+// Listener is one API bind address.
+type Listener struct {
+	Address string `json:"address"`
+	TLS     bool   `json:"tls"`
+}
+
+// TLS is API certificate material or self-signed generation settings.
+type TLS struct {
+	CertFile        string   `json:"cert_file"`
+	KeyFile         string   `json:"key_file"`
+	StateDir        string   `json:"state_dir"`
+	SelfSignedHosts []string `json:"self_signed_hosts"`
+}
+
+// History is metrics history depth and optional disk persistence.
+// Exactly one of Window or MaxBytes may be set. If neither is set, the
+// default is Window "1h".
+type History struct {
+	Interval     string `json:"interval"`
+	Window       string `json:"window,omitempty"`
+	MaxBytes     *int64 `json:"max_bytes,omitempty"`
+	Persist      *bool  `json:"persist"`
+	DiskDir      string `json:"disk_dir"`
+	DiskMaxBytes *int64 `json:"disk_max_bytes"`
+}
+
+// Protect holds auth and crypto plug-in placeholders.
+type Protect struct {
+	Auth   *Plugin `json:"auth"`
+	Crypto *Plugin `json:"crypto"`
+}
+
+// Plugin is an auth or crypto placeholder.
+type Plugin struct {
+	Enabled bool   `json:"enabled"`
+	Scheme  string `json:"scheme"`
+}
+
+// Default API listeners when api.listeners is omitted.
+const (
+	DefaultListenIPv4 = "127.0.0.1:9100"
+	DefaultListenIPv6 = "[::1]:9100"
+)

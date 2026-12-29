@@ -1,0 +1,84 @@
+// SPDX-License-Identifier: GPL-2.0-only
+
+package config
+
+import (
+	"bytes"
+	"encoding/json"
+	"fmt"
+	"os"
+
+	"github.com/santhosh-tekuri/jsonschema/v6"
+	"github.com/seanmcadam/octovpn/internal/msgcode"
+)
+
+// Load reads path, validates it against the embedded schema and CONFIG.md
+// semantic checks, and returns the decoded document without defaults.
+func Load(path string) (*Config, error) {
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		return nil, Issues{issue(msgcode.InvalidConfig, path, err.Error())}
+	}
+	return Parse(raw)
+}
+
+// Parse validates raw JSON and returns the decoded document without defaults.
+func Parse(raw []byte) (*Config, error) {
+	inst, err := jsonschema.UnmarshalJSON(bytes.NewReader(raw))
+	if err != nil {
+		return nil, Issues{issue(msgcode.InvalidConfig, "$", "invalid JSON: "+err.Error())}
+	}
+	if issues := validateSchema(inst); len(issues) > 0 {
+		return nil, issues
+	}
+	var cfg Config
+	dec := json.NewDecoder(bytes.NewReader(raw))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(&cfg); err != nil {
+		return nil, Issues{issue(msgcode.InvalidConfig, "$", err.Error())}
+	}
+	if issues := semantic(&cfg); len(issues) > 0 {
+		return nil, issues
+	}
+	return &cfg, nil
+}
+
+// LoadEffective loads path, validates it, and applies defaults.
+func LoadEffective(path string) (*Config, error) {
+	cfg, err := Load(path)
+	if err != nil {
+		return nil, err
+	}
+	return ApplyDefaults(cfg), nil
+}
+
+// FormatJSON pretty-prints raw JSON with a 2-space indent and a trailing newline.
+func FormatJSON(raw []byte) ([]byte, error) {
+	var v any
+	dec := json.NewDecoder(bytes.NewReader(raw))
+	dec.UseNumber()
+	if err := dec.Decode(&v); err != nil {
+		return nil, fmt.Errorf("invalid JSON: %w", err)
+	}
+	if dec.More() {
+		return nil, fmt.Errorf("invalid JSON: trailing data")
+	}
+	return MarshalPretty(v)
+}
+
+// MarshalPretty encodes v as pretty-printed JSON with a 2-space indent.
+func MarshalPretty(v any) ([]byte, error) {
+	var buf bytes.Buffer
+	enc := json.NewEncoder(&buf)
+	enc.SetIndent("", "  ")
+	enc.SetEscapeHTML(false)
+	if err := enc.Encode(v); err != nil {
+		return nil, err
+	}
+	return buf.Bytes(), nil
+}
+
+// Minimal is a minimal valid config document.
+func Minimal() []byte {
+	return []byte("{}\n")
+}

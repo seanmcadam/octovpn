@@ -1,0 +1,8 @@
+{
+  "api": {
+    "tls": {
+      "cert_file": "/etc/octovpn/api.crt",
+      "key_file": ""
+    }
+  }
+}

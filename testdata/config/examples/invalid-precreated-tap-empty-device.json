@@ -1,0 +1,10 @@
+{
+  "endpoints": [
+    {
+      "name": "tap0",
+      "type": "tap",
+      "device": "",
+      "precreated": true
+    }
+  ]
+}

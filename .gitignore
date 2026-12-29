@@ -14,5 +14,6 @@
 # Dependency directories (remove the comment below to include it)
 # vendor/
 
-# Built daemon binary
+# Built daemon and config tool binaries
 /octovpn
+/octovpncfg

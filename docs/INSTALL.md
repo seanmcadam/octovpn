@@ -1,8 +1,8 @@
 # Install notes
 
-M1 ships a sample systemd unit. Config loading lands in M2; until then
-`octovpn run` starts the process skeleton, logs the software version, and
-notifies systemd.
+The sample systemd unit loads `/etc/octovpn/octovpn.json`. Write a
+minimal file with `octovpncfg init` and check it with
+`octovpn check-config -config FILE` before starting the service.
 
 ## User and directories
 
@@ -38,5 +38,7 @@ Under systemd the process detects `INVOCATION_ID` or `JOURNAL_STREAM` and
 writes journal lines with syslog priority prefixes such as `<3>`. CLI runs
 write readable text to stderr.
 
-SIGHUP is accepted; config reload lands in M2. SIGTERM and SIGINT send
-`STOPPING=1` and exit.
+SIGHUP reloads log settings. API TLS certificate and allowlist reload
+hooks are present; the API process lands later. Changes to paths, sites,
+or endpoints need a restart. SIGTERM and SIGINT send `STOPPING=1` and
+exit.

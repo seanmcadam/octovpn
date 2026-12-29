@@ -1,0 +1,18 @@
+{
+  "api": {
+    "listeners": [
+      {
+        "address": "192.168.1.10:9100",
+        "tls": true
+      }
+    ],
+    "allow": [
+      "192.168.1.0/24"
+    ],
+    "tls": {
+      "cert_file": "/etc/octovpn/api.crt",
+      "key_file": "/etc/octovpn/api.key",
+      "state_dir": "/var/lib/octovpn"
+    }
+  }
+}

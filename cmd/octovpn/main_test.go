@@ -94,7 +94,7 @@ func TestCheckConfigRequiresFile(t *testing.T) {
 	}
 }
 
-func TestCheckConfigStub(t *testing.T) {
+func TestCheckConfigMissingFile(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	code := run([]string{"check-config", "-config", "octovpn.json"}, &stdout, &stderr)
 	if code != 1 {
@@ -102,6 +102,80 @@ func TestCheckConfigStub(t *testing.T) {
 	}
 	if !strings.Contains(stderr.String(), "OVPN-E2001") {
 		t.Fatalf("stderr = %q", stderr.String())
+	}
+}
+
+func TestCheckConfigValid(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "c.json")
+	if err := os.WriteFile(path, []byte("{}\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	var stdout, stderr bytes.Buffer
+	if code := run([]string{"check-config", "-config", path}, &stdout, &stderr); code != 0 {
+		t.Fatalf("exit %d, stderr %q", code, stderr.String())
+	}
+}
+
+func TestCheckConfigInvalidUnknownField(t *testing.T) {
+	path := filepath.Join("..", "..", "testdata", "config", "examples", "invalid-unknown-field.json")
+	var stdout, stderr bytes.Buffer
+	code := run([]string{"check-config", "-config", path}, &stdout, &stderr)
+	if code != 1 {
+		t.Fatalf("exit %d, want 1", code)
+	}
+	if !strings.Contains(stderr.String(), "OVPN-E2002") {
+		t.Fatalf("stderr = %q", stderr.String())
+	}
+}
+
+func TestRunLoadsConfigAndFlagOverridesLevel(t *testing.T) {
+	t.Setenv("JOURNAL_STREAM", "")
+	t.Setenv("INVOCATION_ID", "")
+	dir := t.TempDir()
+	path := filepath.Join(dir, "c.json")
+	if err := os.WriteFile(path, []byte("{\n  \"log\": {\n    \"level\": \"DEBUG\",\n    \"format\": \"json\"\n  }\n}\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	bin := filepath.Join(dir, "octovpn")
+	build := exec.Command("go", "build", "-o", bin, ".")
+	build.Dir = "."
+	if out, err := build.CombinedOutput(); err != nil {
+		t.Fatalf("go build: %v\n%s", err, out)
+	}
+	cmd := exec.Command(bin, "connect", "-config", path, "-log-level", "ERR", "--peer", "192.0.2.10:4500")
+	cmd.Env = append(os.Environ(), "JOURNAL_STREAM=", "INVOCATION_ID=")
+	var stderr bytes.Buffer
+	cmd.Stderr = &stderr
+	_ = cmd.Run()
+	out := stderr.String()
+	if strings.Contains(out, "starting") {
+		t.Fatalf("INFO startup leaked at ERR override:\n%s", out)
+	}
+	if !strings.Contains(out, "OVPN-E1004") {
+		t.Fatalf("stderr = %q", out)
+	}
+}
+
+func TestDaemonLoadsToolWrittenFile(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "c.json")
+	cfgBin := filepath.Join(dir, "octovpncfg")
+	build := exec.Command("go", "build", "-o", cfgBin, "../octovpncfg")
+	if out, err := build.CombinedOutput(); err != nil {
+		t.Fatalf("build octovpncfg: %v\n%s", err, out)
+	}
+	init := exec.Command(cfgBin, "init")
+	raw, err := init.Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, raw, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	var stdout, stderr bytes.Buffer
+	if code := run([]string{"check-config", "-config", path}, &stdout, &stderr); code != 0 {
+		t.Fatalf("daemon rejected tool-written file: %s", stderr.String())
 	}
 }
 

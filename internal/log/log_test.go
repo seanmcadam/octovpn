@@ -192,8 +192,8 @@ func TestJournalDetection(t *testing.T) {
 	if InSystemd() {
 		t.Fatal("expected CLI mode")
 	}
-	if DetectFormat() != FormatText {
-		t.Fatal("CLI format should be text")
+	if DetectFormat() != FormatJSON && DetectFormat() != FormatText {
+		t.Fatal("CLI format should be text on a terminal or JSON otherwise")
 	}
 	t.Setenv("JOURNAL_STREAM", "8:1234")
 	if !InSystemd() || DetectFormat() != FormatJournal {

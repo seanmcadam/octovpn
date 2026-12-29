@@ -1,0 +1,34 @@
+{
+  "sites": [
+    {
+      "name": "east",
+      "paths": [
+        {
+          "name": "wan",
+          "remote": "192.0.2.10:4500"
+        }
+      ],
+      "endpoints": [
+        {
+          "name": "octo0",
+          "type": "tun"
+        }
+      ]
+    },
+    {
+      "name": "west",
+      "paths": [
+        {
+          "name": "wan",
+          "remote": "192.0.2.20:4500"
+        }
+      ],
+      "endpoints": [
+        {
+          "name": "octo0",
+          "type": "tun"
+        }
+      ]
+    }
+  ]
+}

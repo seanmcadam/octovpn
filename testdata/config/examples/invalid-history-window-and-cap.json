@@ -1,0 +1,8 @@
+{
+  "api": {
+    "history": {
+      "window": "1h",
+      "max_bytes": 16777216
+    }
+  }
+}

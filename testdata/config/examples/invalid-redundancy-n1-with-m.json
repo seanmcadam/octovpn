@@ -1,0 +1,6 @@
+{
+  "scheduler": {
+    "redundancy": "n+1",
+    "m": 1
+  }
+}

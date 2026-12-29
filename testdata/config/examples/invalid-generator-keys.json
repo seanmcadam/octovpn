@@ -1,0 +1,10 @@
+{
+  "endpoints": [
+    {
+      "name": "gen0",
+      "type": "generator",
+      "interval": "1s",
+      "packet_size": 64
+    }
+  ]
+}
