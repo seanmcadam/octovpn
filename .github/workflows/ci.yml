@@ -89,5 +89,5 @@ jobs:
           fi
 
       # Config address, prefix, and listener checks run as ipv4 and ipv6
-      # subtests. The data-path family coverage check lands with later
-      # network milestones.
+      # subtests. testkit/family records Dual subtests and fails a run
+      # that is missing ipv4 or ipv6.

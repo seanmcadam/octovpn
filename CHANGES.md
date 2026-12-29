@@ -7,6 +7,14 @@ tag, and a fresh Unreleased section stays at the top.
 
 ## Unreleased
 
+- M5 test kit: `internal/testkit` adds a shared `Transport` shape,
+  `fakeclock`, an in-memory `mempath` pair with per-direction MTU drop,
+  a seeded `impair` shim (loss, delay, jitter, duplication, reorder, MTU),
+  `family` dual-stack helpers with loopback addresses and a coverage
+  check, metrics snapshot/JSON asserters, and `logcap` over the existing
+  logger. Kit counters are asserted from registry JSON. No real sockets.
+  M5 is in review.
+
 ## v0.5.0 (M4) — 2026-12-29
 
 M4 is complete. This tag records the wire codec from octovpn-protocol

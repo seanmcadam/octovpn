@@ -1057,6 +1057,7 @@ keep their numbers.
 - Accept: `go test -race ./internal/testkit/...`; family helper fails a
   deliberately single-family test. Docs and `CHANGES.md` updated before
   tagging.
+- Status: in review.
 
 ### M6 Loop, sink, generator endpoints and test peer
 
@@ -1588,5 +1589,5 @@ encoding, are listed in
   octovpn-protocol in parallel. Until those documents exist, Go work uses
   the decisions in this plan and switches to the protocol documents when
   they land.
-- M4 is complete. The next tag is `v0.5.0`. Next implementation work is
-  M5 (test kit). The current vendored protocol pin is `v1.0.0-draft.6`.
+- M4 is complete. The next tag is `v0.5.0`. M5 (test kit) is in review.
+  The current vendored protocol pin is `v1.0.0-draft.6`.
