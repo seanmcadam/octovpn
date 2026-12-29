@@ -1,8 +1,8 @@
 {
   "registry": "messages",
   "append_only": true,
-  "protocol": "v1.0.0-draft.2",
-  "notes": "Shared append-only warning, error, and notice catalog for octovpn and octorsvpn. Scheme: OVPN- plus severity letter (E, W, N) plus four digits; the first digit is the subsystem (1 core and startup, 2 config, 3 wire, 4 path and underlay, 5 site/scheduler/MTU/fragmentation, 6 privileges, 7 handshake and version, 8 API and web, 9 endpoint and TUN). A code never changes number or meaning and is never reused. Wire codes in registry/error-codes.json keep their assigned codes and meanings; this catalog is the full operational set. Mapping: every code in registry/error-codes.json MUST appear here with the same code and name. The u16 encoding of a catalog code on the wire remains an open question in the wire spec.",
+  "protocol": "v1.0.0-draft.3",
+  "notes": "Shared append-only warning, error, notice, and crit catalog for octovpn and octorsvpn. Scheme: OVPN- plus severity letter (E, W, N) plus four digits; the first digit is the subsystem (1 core and startup, 2 config, 3 wire, 4 path and underlay, 5 site/scheduler/MTU/fragmentation, 6 privileges, 7 handshake and version, 8 API and web, 9 endpoint and TUN). A code never changes number or meaning and is never reused. Wire codes in registry/error-codes.json keep their assigned codes and meanings; this catalog is the full operational set. Mapping: every code in registry/error-codes.json MUST appear here with the same code and name. The u16 encoding of a catalog code on the wire remains an open question in the wire spec.",
   "error_codes_mapping": {
     "source": "registry/error-codes.json",
     "rule": "Keep registry/error-codes.json stable and append-only. Do not renumber those codes. New wire codes MUST be appended to both registries. Operational codes that never appear on the wire live only in registry/messages.json.",
@@ -30,7 +30,7 @@
       "context": [
         "version"
       ],
-      "introduced_in": "v1.0.0-draft",
+      "introduced_in": "v1.0.0-draft.1",
       "deprecated_in": "",
       "description": "Startup completed and the process is ready."
     },
@@ -43,7 +43,7 @@
       "context": [
         "reason"
       ],
-      "introduced_in": "v1.0.0-draft",
+      "introduced_in": "v1.0.0-draft.1",
       "deprecated_in": "",
       "description": "Startup failed before the process became ready."
     },
@@ -56,20 +56,20 @@
       "context": [
         "reason"
       ],
-      "introduced_in": "v1.0.0-draft",
+      "introduced_in": "v1.0.0-draft.1",
       "deprecated_in": "",
       "description": "An error occurred during shutdown."
     },
     {
       "code": "OVPN-E1003",
       "name": "panic-recovered",
-      "severity": "error",
+      "severity": "crit",
       "subsystem": "core",
       "message": "panic recovered",
       "context": [
         "reason"
       ],
-      "introduced_in": "v1.0.0-draft",
+      "introduced_in": "v1.0.0-draft.1",
       "deprecated_in": "",
       "description": "A panic was recovered at a worker boundary and logged with a stack."
     },
@@ -82,7 +82,7 @@
       "context": [
         "reason"
       ],
-      "introduced_in": "v1.0.0-draft",
+      "introduced_in": "v1.0.0-draft.1",
       "deprecated_in": "",
       "description": "Startup aborted. The plan example OVPN-E6002 is also used for capability preflight abort; see mapping notes."
     },
@@ -96,7 +96,7 @@
         "reason",
         "key"
       ],
-      "introduced_in": "v1.0.0-draft",
+      "introduced_in": "v1.0.0-draft.1",
       "deprecated_in": "",
       "description": "Configuration failed schema or semantic validation."
     },
@@ -109,7 +109,7 @@
       "context": [
         "key"
       ],
-      "introduced_in": "v1.0.0-draft",
+      "introduced_in": "v1.0.0-draft.1",
       "deprecated_in": "",
       "description": "Configuration contains a field that is not in the shared schema."
     },
@@ -123,7 +123,7 @@
         "window",
         "max_bytes"
       ],
-      "introduced_in": "v1.0.0-draft",
+      "introduced_in": "v1.0.0-draft.1",
       "deprecated_in": "",
       "description": "api.history.window and a nonzero api.history.max_bytes were both set."
     },
@@ -137,7 +137,7 @@
         "value",
         "family"
       ],
-      "introduced_in": "v1.0.0-draft",
+      "introduced_in": "v1.0.0-draft.1",
       "deprecated_in": "",
       "description": "An IPv4 or IPv6 address, prefix, or listen address is invalid."
     },
@@ -151,7 +151,7 @@
         "cert_file",
         "key_file"
       ],
-      "introduced_in": "v1.0.0-draft",
+      "introduced_in": "v1.0.0-draft.1",
       "deprecated_in": "",
       "description": "Exactly one of api.tls.cert_file and api.tls.key_file was set."
     },
@@ -165,7 +165,7 @@
         "path",
         "reason"
       ],
-      "introduced_in": "v1.0.0-draft",
+      "introduced_in": "v1.0.0-draft.1",
       "deprecated_in": "",
       "description": "Malformed frame dropped. Truncation, length mismatch, or other decode failure."
     },
@@ -179,7 +179,7 @@
         "path",
         "type"
       ],
-      "introduced_in": "v1.0.0-draft",
+      "introduced_in": "v1.0.0-draft.1",
       "deprecated_in": "",
       "description": "Unknown frame type dropped. The path MUST NOT be closed for this reason alone."
     },
@@ -192,7 +192,7 @@
       "context": [
         "path"
       ],
-      "introduced_in": "v1.0.0-draft",
+      "introduced_in": "v1.0.0-draft.1",
       "deprecated_in": "",
       "description": "Non-Hello frame received before a completed Hello. Dropped and counted."
     },
@@ -206,7 +206,7 @@
         "path",
         "extension"
       ],
-      "introduced_in": "v1.0.0-draft",
+      "introduced_in": "v1.0.0-draft.1",
       "deprecated_in": "",
       "description": "Unknown critical extension. The frame is rejected."
     },
@@ -221,7 +221,7 @@
         "site",
         "family"
       ],
-      "introduced_in": "v1.0.0-draft",
+      "introduced_in": "v1.0.0-draft.1",
       "deprecated_in": "",
       "description": "Path reached Up after Hello."
     },
@@ -235,7 +235,7 @@
         "path",
         "site"
       ],
-      "introduced_in": "v1.0.0-draft",
+      "introduced_in": "v1.0.0-draft.1",
       "deprecated_in": "",
       "description": "Path missed pongs and is considered lossy."
     },
@@ -250,7 +250,7 @@
         "site",
         "reason"
       ],
-      "introduced_in": "v1.0.0-draft",
+      "introduced_in": "v1.0.0-draft.1",
       "deprecated_in": "",
       "description": "Path went Down."
     },
@@ -266,7 +266,7 @@
         "family",
         "reason"
       ],
-      "introduced_in": "v1.0.0-draft",
+      "introduced_in": "v1.0.0-draft.1",
       "deprecated_in": "",
       "description": "Underlay dial or listen failed."
     },
@@ -280,7 +280,7 @@
         "path",
         "family"
       ],
-      "introduced_in": "v1.0.0-draft",
+      "introduced_in": "v1.0.0-draft.1",
       "deprecated_in": "",
       "description": "UDP path fell back to TCP."
     },
@@ -293,7 +293,7 @@
       "context": [
         "path"
       ],
-      "introduced_in": "v1.0.0-draft",
+      "introduced_in": "v1.0.0-draft.1",
       "deprecated_in": "",
       "description": "Send rejected because the in-flight limiter was full."
     },
@@ -309,7 +309,7 @@
         "payload_mtu",
         "floor"
       ],
-      "introduced_in": "v1.0.0-draft",
+      "introduced_in": "v1.0.0-draft.1",
       "deprecated_in": "",
       "description": "Path send payload MTU is below the interface MTU floor. The path is unusable until a re-probe succeeds."
     },
@@ -324,7 +324,7 @@
         "mtu",
         "direction"
       ],
-      "introduced_in": "v1.0.0-draft",
+      "introduced_in": "v1.0.0-draft.1",
       "deprecated_in": "",
       "description": "Site or interface MTU was applied."
     },
@@ -338,7 +338,7 @@
         "path",
         "packet_id"
       ],
-      "introduced_in": "v1.0.0-draft",
+      "introduced_in": "v1.0.0-draft.1",
       "deprecated_in": "",
       "description": "Incomplete fragment copy expired."
     },
@@ -352,7 +352,7 @@
         "path",
         "reason"
       ],
-      "introduced_in": "v1.0.0-draft",
+      "introduced_in": "v1.0.0-draft.1",
       "deprecated_in": "",
       "description": "A fragment could not be sent."
     },
@@ -366,7 +366,7 @@
         "site",
         "path"
       ],
-      "introduced_in": "v1.0.0-draft",
+      "introduced_in": "v1.0.0-draft.1",
       "deprecated_in": "",
       "description": "Scheduler selected a different lowest-latency path."
     },
@@ -381,7 +381,7 @@
         "wanted",
         "usable"
       ],
-      "introduced_in": "v1.0.0-draft",
+      "introduced_in": "v1.0.0-draft.1",
       "deprecated_in": "",
       "description": "Fewer usable paths than the redundancy selection required."
     },
@@ -395,7 +395,7 @@
         "missing",
         "endpoint"
       ],
-      "introduced_in": "v1.0.0-draft",
+      "introduced_in": "v1.0.0-draft.1",
       "deprecated_in": "",
       "description": "Required Linux capabilities are missing. The process exits non-zero with fix instructions."
     },
@@ -408,7 +408,7 @@
       "context": [
         "reason"
       ],
-      "introduced_in": "v1.0.0-draft",
+      "introduced_in": "v1.0.0-draft.1",
       "deprecated_in": "",
       "description": "Startup aborted because capability preflight failed. Plan journal example uses this code with reason capability preflight failed."
     },
@@ -421,7 +421,7 @@
       "context": [
         "endpoint"
       ],
-      "introduced_in": "v1.0.0-draft",
+      "introduced_in": "v1.0.0-draft.1",
       "deprecated_in": "",
       "description": "TUN is pre-created and owned by the user; starting in degraded mode. Runtime MTU changes may fail."
     },
@@ -437,7 +437,7 @@
         "peer_protocol",
         "reason"
       ],
-      "introduced_in": "v1.0.0-draft",
+      "introduced_in": "v1.0.0-draft.1",
       "deprecated_in": "",
       "description": "Incompatible peer version. Used as a HelloAck reject when compatibility fails for a reason other than an unknown required feature bit or an unsupported wire version."
     },
@@ -451,7 +451,7 @@
         "path",
         "bit"
       ],
-      "introduced_in": "v1.0.0-draft",
+      "introduced_in": "v1.0.0-draft.1",
       "deprecated_in": "",
       "description": "Unknown required feature bit. HelloAck reject."
     },
@@ -465,7 +465,7 @@
         "path",
         "wire"
       ],
-      "introduced_in": "v1.0.0-draft",
+      "introduced_in": "v1.0.0-draft.1",
       "deprecated_in": "",
       "description": "Wire version unsupported. HelloAck reject."
     },
@@ -478,7 +478,7 @@
       "context": [
         "path"
       ],
-      "introduced_in": "v1.0.0-draft",
+      "introduced_in": "v1.0.0-draft.1",
       "deprecated_in": "",
       "description": "Hello timeout. Local log. The path goes Down after the retry budget."
     },
@@ -493,7 +493,7 @@
         "implementation",
         "software"
       ],
-      "introduced_in": "v1.0.0-draft",
+      "introduced_in": "v1.0.0-draft.1",
       "deprecated_in": "",
       "description": "Peer's implementation id and software version match a compatibility-table deny-list row. HelloAck reject."
     },
@@ -508,7 +508,7 @@
         "local_protocol",
         "peer_protocol"
       ],
-      "introduced_in": "v1.0.0-draft",
+      "introduced_in": "v1.0.0-draft.1",
       "deprecated_in": "",
       "description": "Declared protocol releases are absent from the table or below each other's minimum compatible protocol. HelloAck reject."
     },
@@ -522,7 +522,7 @@
         "path",
         "feature"
       ],
-      "introduced_in": "v1.0.0-draft",
+      "introduced_in": "v1.0.0-draft.1",
       "deprecated_in": "",
       "description": "Accept verdict selected a feature the lower end did not advertise or does not implement. The lower end refuses the path."
     },
@@ -536,7 +536,7 @@
         "client",
         "family"
       ],
-      "introduced_in": "v1.0.0-draft",
+      "introduced_in": "v1.0.0-draft.1",
       "deprecated_in": "",
       "description": "API or web request denied. Empty allowlist permits loopback only."
     },
@@ -551,7 +551,7 @@
         "family",
         "reason"
       ],
-      "introduced_in": "v1.0.0-draft",
+      "introduced_in": "v1.0.0-draft.1",
       "deprecated_in": "",
       "description": "TLS handshake failed on an API listener."
     },
@@ -564,7 +564,7 @@
       "context": [
         "state_dir"
       ],
-      "introduced_in": "v1.0.0-draft",
+      "introduced_in": "v1.0.0-draft.1",
       "deprecated_in": "",
       "description": "Self-signed API certificate written to the state directory on first start."
     },
@@ -577,7 +577,7 @@
       "context": [
         "reason"
       ],
-      "introduced_in": "v1.0.0-draft",
+      "introduced_in": "v1.0.0-draft.1",
       "deprecated_in": "",
       "description": "History persistence write failed. Serving continues."
     },
@@ -590,7 +590,7 @@
       "context": [
         "reason"
       ],
-      "introduced_in": "v1.0.0-draft",
+      "introduced_in": "v1.0.0-draft.1",
       "deprecated_in": "",
       "description": "API process could not read a daemon metrics snapshot."
     },
@@ -603,7 +603,7 @@
       "context": [
         "listener"
       ],
-      "introduced_in": "v1.0.0-draft",
+      "introduced_in": "v1.0.0-draft.1",
       "deprecated_in": "",
       "description": "API certificate reloaded, including on SIGHUP."
     },
@@ -617,7 +617,7 @@
         "endpoint",
         "type"
       ],
-      "introduced_in": "v1.0.0-draft",
+      "introduced_in": "v1.0.0-draft.1",
       "deprecated_in": "",
       "description": "Local endpoint started."
     },
@@ -631,7 +631,7 @@
         "endpoint",
         "reason"
       ],
-      "introduced_in": "v1.0.0-draft",
+      "introduced_in": "v1.0.0-draft.1",
       "deprecated_in": "",
       "description": "TUN or TAP could not be opened."
     },
@@ -645,7 +645,7 @@
         "endpoint",
         "mtu"
       ],
-      "introduced_in": "v1.0.0-draft",
+      "introduced_in": "v1.0.0-draft.1",
       "deprecated_in": "",
       "description": "Runtime TUN MTU change failed. Current MTU is kept."
     },
@@ -660,7 +660,7 @@
         "family",
         "mtu"
       ],
-      "introduced_in": "v1.0.0-draft",
+      "introduced_in": "v1.0.0-draft.1",
       "deprecated_in": "",
       "description": "Oversize packet reached the TUN and was answered with ICMP or ICMPv6 Packet Too Big."
     }
