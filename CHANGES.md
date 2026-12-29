@@ -7,6 +7,11 @@ tag, and a fresh Unreleased section stays at the top.
 
 ## Unreleased
 
+## v0.2.0 (M1) — 2026-12-29
+
+M1 is complete. This tag records the message catalog, structured logging,
+and the CLI and daemon skeleton.
+
 - M1 foundations: append-only message catalog in `internal/msgcode`,
   generated from octovpn-protocol `registry/messages.json` at tag
   `v1.0.0-draft.2`; `log/slog` handler with syslog levels, required
@@ -23,6 +28,7 @@ tag, and a fresh Unreleased section stays at the top.
   renumbered relative to the vendored file or the v0.1.0 snapshot.
 - Bump GitHub Actions `actions/checkout` to v7 and `actions/setup-go` to
   v7 so CI no longer uses the Node 20 action runtimes.
+- Record M1 as complete. The next tag is `v0.2.0`.
 
 ## v0.1.0 (M0) — 2026-12-29
 
