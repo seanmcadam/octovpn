@@ -1,0 +1,239 @@
+# Message catalog
+
+Generated from `internal/msgcode/messages.json`, vendored from [octovpn-protocol](https://github.com/seanmcadam/octovpn-protocol) tag `v1.0.0-draft.2`. Do not edit by hand; run `go generate ./internal/msgcode`.
+
+Codes are append-only. A code never changes number or meaning and is never reused.
+
+| Code | Name | Severity | Subsystem | Message | Context | Introduced |
+| --- | --- | --- | --- | --- | --- | --- |
+| `OVPN-N1001` | `daemon-ready` | notice | core | daemon ready | version | v1.0.0-draft |
+| `OVPN-E1001` | `startup-failed` | error | core | startup failed | reason | v1.0.0-draft |
+| `OVPN-E1002` | `shutdown-error` | error | core | shutdown error | reason | v1.0.0-draft |
+| `OVPN-E1003` | `panic-recovered` | error | core | panic recovered | reason | v1.0.0-draft |
+| `OVPN-E1004` | `startup-aborted` | error | core | startup aborted | reason | v1.0.0-draft |
+| `OVPN-E2001` | `invalid-config` | error | config | invalid config | reason, key | v1.0.0-draft |
+| `OVPN-E2002` | `unknown-config-field` | error | config | unknown config field | key | v1.0.0-draft |
+| `OVPN-E2003` | `history-window-and-memory-cap` | error | config | history window and memory cap both set | window, max_bytes | v1.0.0-draft |
+| `OVPN-E2004` | `invalid-address` | error | config | invalid address or prefix | value, family | v1.0.0-draft |
+| `OVPN-E2005` | `tls-cert-key-mismatch` | error | config | TLS cert and key must both be set or both empty | cert_file, key_file | v1.0.0-draft |
+| `OVPN-W3001` | `malformed-frame-dropped` | warning | wire | malformed frame dropped | path, reason | v1.0.0-draft |
+| `OVPN-W3002` | `unknown-frame-type-dropped` | warning | wire | unknown frame type dropped | path, type | v1.0.0-draft |
+| `OVPN-W3003` | `data-received-before-hello` | warning | wire | data received before hello | path | v1.0.0-draft |
+| `OVPN-E3004` | `unknown-critical-extension` | error | wire | unknown critical extension | path, extension | v1.0.0-draft |
+| `OVPN-N4001` | `path-up` | notice | path | path up | path, site, family | v1.0.0-draft |
+| `OVPN-W4001` | `path-loss` | warning | path | path loss | path, site | v1.0.0-draft |
+| `OVPN-E4001` | `path-down` | error | path | path down | path, site, reason | v1.0.0-draft |
+| `OVPN-E4002` | `underlay-dial-failed` | error | path | underlay dial failed | path, remote, family, reason | v1.0.0-draft |
+| `OVPN-W4003` | `tcp-fallback` | warning | path | falling back to tcp | path, family | v1.0.0-draft |
+| `OVPN-W4004` | `path-saturated` | warning | path | path saturated | path | v1.0.0-draft |
+| `OVPN-W5001` | `path-mtu-below-floor` | warning | mtu | path MTU below floor | path, site, payload_mtu, floor | v1.0.0-draft |
+| `OVPN-N5001` | `site-mtu-changed` | notice | mtu | site MTU changed | site, mtu, direction | v1.0.0-draft |
+| `OVPN-W5002` | `reassembly-timeout` | warning | frag | reassembly timeout | path, packet_id | v1.0.0-draft |
+| `OVPN-E5003` | `fragment-send-failed` | error | frag | fragment send failed | path, reason | v1.0.0-draft |
+| `OVPN-N5004` | `scheduler-failover` | notice | sched | scheduler failover | site, path | v1.0.0-draft |
+| `OVPN-W5005` | `redundancy-shortfall` | warning | sched | redundancy shortfall | site, wanted, usable | v1.0.0-draft |
+| `OVPN-E6001` | `missing-capabilities` | error | priv | missing capabilities | missing, endpoint | v1.0.0-draft |
+| `OVPN-E6002` | `capability-preflight-aborted` | error | priv | startup aborted | reason | v1.0.0-draft |
+| `OVPN-W6003` | `precreated-tun-degraded` | warning | priv | pre-created tun without capabilities | endpoint | v1.0.0-draft |
+| `OVPN-E7001` | `incompatible-peer-version` | error | hello | incompatible peer version | path, local_protocol, peer_protocol, reason | v1.0.0-draft |
+| `OVPN-E7002` | `unknown-required-feature-bit` | error | hello | unknown required feature bit | path, bit | v1.0.0-draft |
+| `OVPN-E7003` | `wire-version-unsupported` | error | hello | wire version unsupported | path, wire | v1.0.0-draft |
+| `OVPN-E7004` | `hello-timeout` | error | hello | hello timeout | path | v1.0.0-draft |
+| `OVPN-E7005` | `known-bad-build` | error | hello | known-bad build | path, implementation, software | v1.0.0-draft |
+| `OVPN-E7006` | `incompatible-protocol-release` | error | hello | incompatible protocol release | path, local_protocol, peer_protocol | v1.0.0-draft |
+| `OVPN-E7007` | `verdict-unadvertised-feature` | error | hello | verdict selected unadvertised feature | path, feature | v1.0.0-draft |
+| `OVPN-E8001` | `api-allowlist-denied` | error | api | client address is not on the API allowlist | client, family | v1.0.0-draft |
+| `OVPN-E8002` | `api-tls-handshake-failed` | error | api | tls handshake failed | listener, family, reason | v1.0.0-draft |
+| `OVPN-N8001` | `api-cert-generated` | notice | api | generated self-signed api certificate | state_dir | v1.0.0-draft |
+| `OVPN-W8002` | `history-disk-write-failed` | warning | api | history disk write failed | reason | v1.0.0-draft |
+| `OVPN-E8003` | `api-snapshot-failed` | error | api | metrics snapshot fetch failed | reason | v1.0.0-draft |
+| `OVPN-N8004` | `api-cert-reloaded` | notice | api | api certificate reloaded | listener | v1.0.0-draft |
+| `OVPN-N9001` | `endpoint-started` | notice | endpoint | endpoint started | endpoint, type | v1.0.0-draft |
+| `OVPN-E9001` | `tun-open-failed` | error | endpoint | tun open failed | endpoint, reason | v1.0.0-draft |
+| `OVPN-W9002` | `tun-mtu-change-failed` | warning | endpoint | tun MTU change failed | endpoint, mtu | v1.0.0-draft |
+| `OVPN-W9003` | `icmp-too-big-sent` | warning | endpoint | icmp packet too big sent | endpoint, family, mtu | v1.0.0-draft |
+
+## `OVPN-N1001`
+
+Startup completed and the process is ready.
+
+## `OVPN-E1001`
+
+Startup failed before the process became ready.
+
+## `OVPN-E1002`
+
+An error occurred during shutdown.
+
+## `OVPN-E1003`
+
+A panic was recovered at a worker boundary and logged with a stack.
+
+## `OVPN-E1004`
+
+Startup aborted. The plan example OVPN-E6002 is also used for capability preflight abort; see mapping notes.
+
+## `OVPN-E2001`
+
+Configuration failed schema or semantic validation.
+
+## `OVPN-E2002`
+
+Configuration contains a field that is not in the shared schema.
+
+## `OVPN-E2003`
+
+api.history.window and a nonzero api.history.max_bytes were both set.
+
+## `OVPN-E2004`
+
+An IPv4 or IPv6 address, prefix, or listen address is invalid.
+
+## `OVPN-E2005`
+
+Exactly one of api.tls.cert_file and api.tls.key_file was set.
+
+## `OVPN-W3001`
+
+Malformed frame dropped. Truncation, length mismatch, or other decode failure.
+
+## `OVPN-W3002`
+
+Unknown frame type dropped. The path MUST NOT be closed for this reason alone.
+
+## `OVPN-W3003`
+
+Non-Hello frame received before a completed Hello. Dropped and counted.
+
+## `OVPN-E3004`
+
+Unknown critical extension. The frame is rejected.
+
+## `OVPN-N4001`
+
+Path reached Up after Hello.
+
+## `OVPN-W4001`
+
+Path missed pongs and is considered lossy.
+
+## `OVPN-E4001`
+
+Path went Down.
+
+## `OVPN-E4002`
+
+Underlay dial or listen failed.
+
+## `OVPN-W4003`
+
+UDP path fell back to TCP.
+
+## `OVPN-W4004`
+
+Send rejected because the in-flight limiter was full.
+
+## `OVPN-W5001`
+
+Path send payload MTU is below the interface MTU floor. The path is unusable until a re-probe succeeds.
+
+## `OVPN-N5001`
+
+Site or interface MTU was applied.
+
+## `OVPN-W5002`
+
+Incomplete fragment copy expired.
+
+## `OVPN-E5003`
+
+A fragment could not be sent.
+
+## `OVPN-N5004`
+
+Scheduler selected a different lowest-latency path.
+
+## `OVPN-W5005`
+
+Fewer usable paths than the redundancy selection required.
+
+## `OVPN-E6001`
+
+Required Linux capabilities are missing. The process exits non-zero with fix instructions.
+
+## `OVPN-E6002`
+
+Startup aborted because capability preflight failed. Plan journal example uses this code with reason capability preflight failed.
+
+## `OVPN-W6003`
+
+TUN is pre-created and owned by the user; starting in degraded mode. Runtime MTU changes may fail.
+
+## `OVPN-E7001`
+
+Incompatible peer version. Used as a HelloAck reject when compatibility fails for a reason other than an unknown required feature bit or an unsupported wire version.
+
+## `OVPN-E7002`
+
+Unknown required feature bit. HelloAck reject.
+
+## `OVPN-E7003`
+
+Wire version unsupported. HelloAck reject.
+
+## `OVPN-E7004`
+
+Hello timeout. Local log. The path goes Down after the retry budget.
+
+## `OVPN-E7005`
+
+Peer's implementation id and software version match a compatibility-table deny-list row. HelloAck reject.
+
+## `OVPN-E7006`
+
+Declared protocol releases are absent from the table or below each other's minimum compatible protocol. HelloAck reject.
+
+## `OVPN-E7007`
+
+Accept verdict selected a feature the lower end did not advertise or does not implement. The lower end refuses the path.
+
+## `OVPN-E8001`
+
+API or web request denied. Empty allowlist permits loopback only.
+
+## `OVPN-E8002`
+
+TLS handshake failed on an API listener.
+
+## `OVPN-N8001`
+
+Self-signed API certificate written to the state directory on first start.
+
+## `OVPN-W8002`
+
+History persistence write failed. Serving continues.
+
+## `OVPN-E8003`
+
+API process could not read a daemon metrics snapshot.
+
+## `OVPN-N8004`
+
+API certificate reloaded, including on SIGHUP.
+
+## `OVPN-N9001`
+
+Local endpoint started.
+
+## `OVPN-E9001`
+
+TUN or TAP could not be opened.
+
+## `OVPN-W9002`
+
+Runtime TUN MTU change failed. Current MTU is kept.
+
+## `OVPN-W9003`
+
+Oversize packet reached the TUN and was answered with ICMP or ICMPv6 Packet Too Big.
+

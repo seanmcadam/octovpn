@@ -18,9 +18,10 @@ import (
 
 // Process metric names from registry/metrics.json.
 const (
-	NameBuildInfo = "octovpn_build_info"
-	NameStartTime = "octovpn_start_time_seconds"
-	NameSeries    = "octovpn_metrics_series"
+	NameBuildInfo   = "octovpn_build_info"
+	NameStartTime   = "octovpn_start_time_seconds"
+	NameSeries      = "octovpn_metrics_series"
+	NameLogMessages = "log_messages_total"
 )
 
 const (

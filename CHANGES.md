@@ -7,6 +7,23 @@ tag, and a fresh Unreleased section stays at the top.
 
 ## Unreleased
 
+- M1 foundations: append-only message catalog in `internal/msgcode`,
+  generated from octovpn-protocol `registry/messages.json` at tag
+  `v1.0.0-draft.2`; `log/slog` handler with syslog levels, required
+  fields, stacks at ERR and above, panic recovery, journal detection,
+  and a debug-dump log ring; CLI and daemon skeleton (`run`, `connect`
+  stub, `check-config` stub, `debug-dump`, `version`, `help`);
+  sd_notify READY/STOPPING/WATCHDOG; SIGHUP and SIGTERM handling;
+  sample systemd unit and install notes. Log level comes from
+  `-log-level` until config lands in M2. Metrics:
+  `log_messages_total{level,code}`.
+- Pin the message catalog to protocol tag `v1.0.0-draft.2` with a
+  vendored `messages.json` and a CI check that the vendored file matches
+  that tag. Codes are append-only: a test fails if a code is removed or
+  renumbered relative to the vendored file or the v0.1.0 snapshot.
+- Bump GitHub Actions `actions/checkout` to v7 and `actions/setup-go` to
+  v7 so CI no longer uses the Node 20 action runtimes.
+
 ## v0.1.0 (M0) — 2026-12-29
 
 M0 is complete. This tag records the skeleton, CI, and metrics registry.

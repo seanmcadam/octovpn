@@ -1,0 +1,6 @@
+{
+  "registry": "messages",
+  "released_in": "v0.1.0",
+  "notes": "M0 shipped no message catalog. The first catalog lands in M1.",
+  "entries": []
+}
