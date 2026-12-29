@@ -1,0 +1,67 @@
+name: ci
+
+on:
+  push:
+    branches: [dev, main]
+  pull_request:
+    branches: [dev, main]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      - name: gofmt
+        run: |
+          unformatted=$(gofmt -l .)
+          if [ -n "$unformatted" ]; then
+            echo "gofmt needed:"
+            echo "$unformatted"
+            exit 1
+          fi
+
+      - name: go vet
+        run: go vet ./...
+
+      - name: go build
+        run: |
+          VERSION=$(git describe --tags --dirty 2>/dev/null || echo v0.0.1-dev)
+          COMMIT=$(git rev-parse HEAD)
+          go build -ldflags "-X github.com/seanmcadam/octovpn/internal/version.Version=${VERSION} -X github.com/seanmcadam/octovpn/internal/version.Commit=${COMMIT}" ./...
+
+      - name: go test -race
+        run: go test -race ./...
+
+      - name: staticcheck
+        run: |
+          go install honnef.co/go/tools/cmd/staticcheck@latest
+          "$(go env GOPATH)/bin/staticcheck" ./...
+
+      - name: CHANGES.md Unreleased
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          text = Path("CHANGES.md").read_text(encoding="utf-8")
+          headings = [line.strip() for line in text.splitlines() if line.startswith("## ")]
+          if not headings or headings[0] != "## Unreleased":
+              raise SystemExit("CHANGES.md must start with an ## Unreleased section")
+          PY
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            git fetch origin "${{ github.base_ref }}"
+            if git diff --quiet "origin/${{ github.base_ref }}"...HEAD -- CHANGES.md; then
+              echo "PRs must update CHANGES.md Unreleased"
+              exit 1
+            fi
+          fi
+
+      # M0 has no network code. Dual-stack IPv4/IPv6 testing begins with
+      # the first network milestone.
