@@ -160,6 +160,21 @@ func (s *shim) Recv(ctx context.Context) ([]byte, error) {
 	return s.inner.Recv(ctx)
 }
 
+// SetLoss changes the send loss probability on a wrapped transport.
+func SetLoss(tr testkit.Transport, loss float64) error {
+	s, ok := tr.(*shim)
+	if !ok {
+		return fmt.Errorf("impair: transport is not a loss shim")
+	}
+	if err := checkProb("loss", loss); err != nil {
+		return err
+	}
+	s.mu.Lock()
+	s.cfg.Loss = loss
+	s.mu.Unlock()
+	return nil
+}
+
 func (s *shim) LinkMTU() int         { return s.inner.LinkMTU() }
 func (s *shim) LocalAddr() net.Addr  { return s.inner.LocalAddr() }
 func (s *shim) RemoteAddr() net.Addr { return s.inner.RemoteAddr() }

@@ -7,6 +7,28 @@ tag, and a fresh Unreleased section stays at the top.
 
 ## Unreleased
 
+- Add M9 ping, stats, events, and the in-flight limiter. After Up, a path
+  sends Ping every 1 s, echoes Pong sequence and Timestamp, and computes
+  RTT from the echoed send time. Pong timeout is 3 s. Each missed Pong
+  emits Loss. Three consecutive losses move the path Closing then Down,
+  then reconnect with the M8 backoff.
+- SRTT and RTTVAR use RFC 6298. Loss ratio is an EWMA of ping hit/miss.
+  Bandwidth is a 1 s rate from byte counters. Late or unknown Pongs are
+  dropped.
+- One shared in-flight cap defaults to 32 and must be at least 3. A send
+  that cannot get a slot returns `ErrSaturated` and emits Saturated.
+  Down still waits for 3 lost pings.
+- `Stats()` and `Events()` expose path state. Metrics:
+  `path_rtt_seconds{path,family}`, `path_loss_ratio{path,family}`,
+  `path_tx_bits_per_second{path,family}`,
+  `path_rx_bits_per_second{path,family}`,
+  `path_pings_sent_total{path,family}`,
+  `path_pings_lost_total{path,family}`, `path_inflight{path}`,
+  `path_inflight_cap{path}`, `path_limiter_rejects_total{path}`,
+  `path_state{path}`, `path_events_total{path,kind}`.
+- A HelloAck that arrives before the peer Hello is held and applied when
+  the Hello arrives.
+
 ## v0.9.0 (M8) — 2026-12-29
 
 M8 is complete. This tag records the version handshake.

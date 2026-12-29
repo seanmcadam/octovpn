@@ -47,8 +47,10 @@ type handshake struct {
 	decides   bool
 	acked     bool
 	pending   *hello.Verdict
+	earlyAck  *wire.HelloAck
 	verdict   hello.Verdict
 	done      chan struct{}
+	downCh    chan struct{}
 
 	sent     *metrics.Counter
 	recv     *metrics.Counter
@@ -115,6 +117,7 @@ func (p *Path) prepareHandshake(opt Options) error {
 		backoff:   defaultBackoff,
 		reconnect: opt.Reconnect,
 		done:      make(chan struct{}),
+		downCh:    make(chan struct{}),
 		local: hello.Identity{
 			WireVersion:    wire.Version1,
 			MinWireVersion: wire.Version1,
@@ -176,14 +179,27 @@ func (h *handshake) loop() {
 		case <-h.p.closed:
 			return
 		case <-h.done:
-			return
+			h.mu.Lock()
+			up := h.st == StateUp
+			h.mu.Unlock()
+			if !up {
+				return
+			}
+			select {
+			case <-h.p.closed:
+				return
+			case <-h.downCh:
+				h.retryConnect()
+				h.resetDone()
+				continue
+			}
 		case <-h.clock.After(h.timeout):
 			h.mu.Lock()
 			up := h.st == StateUp
 			down := h.st == StateDown
 			h.mu.Unlock()
 			if up {
-				return
+				continue
 			}
 			if down {
 				if !h.reconnect {
@@ -228,6 +244,9 @@ func (h *handshake) retryConnect() {
 	h.attempt = 0
 	h.peer = nil
 	h.acked = false
+	h.pending = nil
+	h.earlyAck = nil
+	h.downCh = make(chan struct{})
 	h.mu.Unlock()
 	select {
 	case <-h.p.closed:
@@ -321,16 +340,34 @@ func (h *handshake) onHello(peerHello wire.Hello) {
 			if acked {
 				h.finish(v, peer)
 			}
+			h.replayEarlyAck()
 			return
 		}
 	}
 	h.sendAck(hello.Verdict{Defer: true}, peer.Nonce)
+	h.replayEarlyAck()
+}
+
+func (h *handshake) replayEarlyAck() {
+	h.mu.Lock()
+	early := h.earlyAck
+	h.earlyAck = nil
+	h.mu.Unlock()
+	if early != nil {
+		h.onAck(*early)
+	}
 }
 
 func (h *handshake) onAck(ack wire.HelloAck) {
 	h.mu.Lock()
 	peer := h.peer
 	local := h.local
+	if peer == nil {
+		cp := ack
+		h.earlyAck = &cp
+		h.mu.Unlock()
+		return
+	}
 	h.mu.Unlock()
 	if ack.Nonce != local.Nonce {
 		return
@@ -423,6 +460,9 @@ func (h *handshake) finish(v hello.Verdict, peer hello.Identity) {
 			h.p.logger.Info(msgcode.PathUp, "path", "up", "", "path", h.p.name)
 		}
 		closeOnce(h.done)
+		if h.p.live != nil {
+			h.p.live.noteUp()
+		}
 		return
 	}
 	code := v.Code
@@ -507,6 +547,19 @@ func (h *handshake) notePeer(peer hello.Identity, v hello.Verdict) {
 	if err == nil {
 		a.Set(1)
 	}
+}
+
+func (h *handshake) signalDown() {
+	h.mu.Lock()
+	ch := h.downCh
+	h.mu.Unlock()
+	closeOnce(ch)
+}
+
+func (h *handshake) resetDone() {
+	h.mu.Lock()
+	h.done = make(chan struct{})
+	h.mu.Unlock()
 }
 
 func (h *handshake) setState(st int) {

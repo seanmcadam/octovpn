@@ -1592,6 +1592,6 @@ encoding, are listed in
   octovpn-protocol in parallel. Until those documents exist, Go work uses
   the decisions in this plan and switches to the protocol documents when
   they land.
-- M8 is complete. The next tag is `v0.9.0`. Next implementation work is
-  M9 (ping, stats, events, limiter). The current vendored protocol pin is
+- M8 is complete. M9 (ping, stats, events, limiter) is in progress. The
+  next tag is `v0.9.0`. The current vendored protocol pin is
   `v1.0.0-draft.8`.

@@ -5,12 +5,13 @@ Go daemon that routes network traffic over multiple simultaneous paths.
 This repository is a from-scratch rebuild. Development happens on the `dev`
 branch. The Go implementation plan is in [`docs/PLAN.md`](docs/PLAN.md).
 
-M8 is complete. The next tag is `v0.9.0`. Next implementation work is M9
-(ping, stats, events, limiter).
+M8 is complete. M9 (ping, stats, events, limiter) is in progress. The next
+tag is `v0.9.0`.
 The test kit API is in [`docs/TESTKIT.md`](docs/TESTKIT.md).
 The endpoint API is in [`docs/ENDPOINT.md`](docs/ENDPOINT.md).
 The UDP underlay and path API is in [`docs/PATH.md`](docs/PATH.md).
 The handshake API is in [`docs/HELLO.md`](docs/HELLO.md).
+The ping and limiter API is in [`docs/PING.md`](docs/PING.md).
 `octovpn-peer --mode loop` runs a standalone loop endpoint.
 
 The language-neutral wire protocol, versioning rules, registries, and
