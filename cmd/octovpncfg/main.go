@@ -7,10 +7,13 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"os/exec"
+	"path/filepath"
 	"strconv"
 	"strings"
 
 	"github.com/seanmcadam/octovpn/internal/config"
+	"github.com/seanmcadam/octovpn/internal/priv"
 )
 
 const usage = `octovpncfg maintains and validates octovpn JSON config.
@@ -22,6 +25,7 @@ Usage:
   octovpncfg show FILE
   octovpncfg set FILE KEY VALUE
   octovpncfg cert -cert FILE -key FILE [-hosts HOST,...]
+  octovpncfg check-privileges FILE
   octovpncfg help
 `
 
@@ -51,6 +55,8 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return cmdSet(args[1:], stderr)
 	case "cert":
 		return cmdCert(args[1:], stderr)
+	case "check-privileges":
+		return cmdCheckPrivileges(args[1:], stdout, stderr)
 	default:
 		fmt.Fprintf(stderr, "octovpncfg: unknown command %q\n", args[0])
 		fmt.Fprint(stderr, usage)
@@ -146,6 +152,68 @@ func cmdSet(args []string, stderr io.Writer) int {
 		return 1
 	}
 	return 0
+}
+
+func cmdCheckPrivileges(args []string, stdout, stderr io.Writer) int {
+	if len(args) != 1 {
+		fmt.Fprintln(stderr, "octovpncfg: check-privileges requires FILE")
+		return 2
+	}
+	cfg, err := config.LoadEffective(args[0])
+	if err != nil {
+		fmt.Fprintf(stderr, "octovpncfg: %v\n", err)
+		return 1
+	}
+	required := priv.RequiredCaps(cfg)
+	fmt.Fprintf(stdout, "required: %s\n", formatCaps(required))
+	bin, err := findOctovpn()
+	if err != nil {
+		fmt.Fprintf(stderr, "octovpncfg: %v\n", err)
+		fmt.Fprintln(stderr, "octovpncfg: install octovpn or run: octovpn check-privileges -config FILE")
+		return 1
+	}
+	fmt.Fprintf(stdout, "binary: %s\n", bin)
+	cmd := exec.Command(bin, "check-privileges", "-config", args[0])
+	cmd.Stdout = stdout
+	cmd.Stderr = stderr
+	cmd.Env = os.Environ()
+	if err := cmd.Run(); err != nil {
+		return 1
+	}
+	return 0
+}
+
+func formatCaps(caps []priv.Cap) string {
+	if len(caps) == 0 {
+		return "(none)"
+	}
+	names := make([]string, len(caps))
+	for i, cap := range caps {
+		names[i] = cap.Name()
+	}
+	return strings.Join(names, ",")
+}
+
+func findOctovpn() (string, error) {
+	self, err := os.Executable()
+	if err == nil {
+		candidate := filepath.Join(filepath.Dir(self), "octovpn")
+		if isExec(candidate) {
+			return candidate, nil
+		}
+	}
+	if p, err := exec.LookPath("octovpn"); err == nil {
+		return p, nil
+	}
+	if isExec("/usr/local/bin/octovpn") {
+		return "/usr/local/bin/octovpn", nil
+	}
+	return "", fmt.Errorf("octovpn binary not found")
+}
+
+func isExec(path string) bool {
+	info, err := os.Stat(path)
+	return err == nil && !info.IsDir() && info.Mode()&0o111 != 0
 }
 
 func cmdCert(args []string, stderr io.Writer) int {

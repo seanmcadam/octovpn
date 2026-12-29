@@ -5,6 +5,7 @@ package main
 import (
 	"bytes"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -77,6 +78,40 @@ func TestCertWritesPair(t *testing.T) {
 	}
 	if info.Mode().Perm() != 0o600 {
 		t.Fatalf("key mode %o", info.Mode().Perm())
+	}
+}
+
+func TestCheckPrivilegesReportsRequired(t *testing.T) {
+	dir := t.TempDir()
+	cfgPath := filepath.Join(dir, "tun.json")
+	raw, err := os.ReadFile(filepath.Join("..", "..", "testdata", "priv", "tun.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(cfgPath, raw, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	octo := filepath.Join(dir, "octovpn")
+	buildOcto := exec.Command("go", "build", "-o", octo, "../octovpn")
+	if out, err := buildOcto.CombinedOutput(); err != nil {
+		t.Fatalf("build octovpn: %v\n%s", err, out)
+	}
+	cfgBin := filepath.Join(dir, "octovpncfg")
+	buildCfg := exec.Command("go", "build", "-o", cfgBin, ".")
+	if out, err := buildCfg.CombinedOutput(); err != nil {
+		t.Fatalf("build octovpncfg: %v\n%s", err, out)
+	}
+	cmd := exec.Command(cfgBin, "check-privileges", cfgPath)
+	cmd.Env = append(os.Environ(), "JOURNAL_STREAM=", "INVOCATION_ID=")
+	var stdout, stderr bytes.Buffer
+	cmd.Stdout = &stdout
+	cmd.Stderr = &stderr
+	err = cmd.Run()
+	if !strings.Contains(stdout.String(), "required: cap_net_admin") {
+		t.Fatalf("stdout = %q stderr = %q", stdout.String(), stderr.String())
+	}
+	if os.Geteuid() != 0 && err == nil {
+		t.Fatal("unprivileged tun config should fail the installed binary check")
 	}
 }
 

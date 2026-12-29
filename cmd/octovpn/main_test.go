@@ -251,6 +251,82 @@ func TestRunNotifyAndShutdown(t *testing.T) {
 	}
 }
 
+func TestCheckPrivilegesRequiresFile(t *testing.T) {
+	var stdout, stderr bytes.Buffer
+	if code := run([]string{"check-privileges"}, &stdout, &stderr); code != 2 {
+		t.Fatalf("exit %d, want 2", code)
+	}
+}
+
+func TestCheckPrivilegesMissingCaps(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root passes preflight")
+	}
+	t.Setenv("JOURNAL_STREAM", "")
+	t.Setenv("INVOCATION_ID", "")
+	path := filepath.Join("..", "..", "testdata", "priv", "tun.json")
+	var stdout, stderr bytes.Buffer
+	code := run([]string{"check-privileges", "-config", path}, &stdout, &stderr)
+	if code == 0 {
+		t.Fatalf("expected non-zero exit, stderr %q", stderr.String())
+	}
+	out := stderr.String()
+	if !strings.Contains(out, "OVPN-E6001") || !strings.Contains(out, "setcap") {
+		t.Fatalf("stderr = %q", out)
+	}
+	exe, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if resolved, err := os.Readlink("/proc/self/exe"); err == nil && resolved != "" {
+		exe = resolved
+	}
+	if !strings.Contains(out, exe) {
+		t.Fatalf("stderr missing executable path %q:\n%s", exe, out)
+	}
+}
+
+func TestCheckPrivilegesLoopbackConfig(t *testing.T) {
+	t.Setenv("JOURNAL_STREAM", "")
+	t.Setenv("INVOCATION_ID", "")
+	dir := t.TempDir()
+	path := filepath.Join(dir, "c.json")
+	if err := os.WriteFile(path, []byte("{}\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	var stdout, stderr bytes.Buffer
+	if code := run([]string{"check-privileges", "-config", path}, &stdout, &stderr); code != 0 {
+		t.Fatalf("exit %d, stderr %q", code, stderr.String())
+	}
+	if !strings.Contains(stdout.String(), "preflight ok") {
+		t.Fatalf("stdout = %q", stdout.String())
+	}
+}
+
+func TestCheckPrivilegesJournal(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root passes preflight")
+	}
+	t.Setenv("JOURNAL_STREAM", "8:1")
+	t.Setenv("INVOCATION_ID", "test")
+	path := filepath.Join("..", "..", "testdata", "priv", "tun.json")
+	var stdout, stderr bytes.Buffer
+	code := run([]string{"check-privileges", "-config", path, "-log-level", "ERR"}, &stdout, &stderr)
+	if code == 0 {
+		t.Fatal("expected non-zero exit")
+	}
+	out := stderr.String()
+	if !strings.Contains(out, "<3>") || !strings.Contains(out, "code=OVPN-E6001") {
+		t.Fatalf("journal stderr = %q", out)
+	}
+	if !strings.Contains(out, "AmbientCapabilities=CAP_NET_ADMIN") || !strings.Contains(out, "NoNewPrivileges=yes") {
+		t.Fatalf("journal missing systemd fix: %q", out)
+	}
+	if !strings.Contains(out, "code=OVPN-E6002") {
+		t.Fatalf("missing abort code: %q", out)
+	}
+}
+
 func TestVersionLdflags(t *testing.T) {
 	dir := t.TempDir()
 	bin := filepath.Join(dir, "octovpn")

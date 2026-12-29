@@ -7,6 +7,16 @@ tag, and a fresh Unreleased section stays at the top.
 
 ## Unreleased
 
+- M3 Linux privilege preflight: `internal/priv` maps the loaded config to
+  required capabilities, reads effective, permitted, and ambient sets
+  with `capget`/`prctl`, and exits non-zero with `setcap` and systemd fix
+  instructions when a required cap is missing. `octovpn check-privileges`
+  and `octovpncfg check-privileges` run the check without starting the
+  daemon. Pre-created TUN/TAP devices can start in degraded mode without
+  `CAP_NET_ADMIN` when the device exists and is accessible. Metrics:
+  `preflight_ok`, `preflight_required_caps{cap}`,
+  `preflight_effective_caps{cap}`, `preflight_missing_caps`.
+
 ## v0.3.0 (M2) — 2026-12-29
 
 M2 is complete. This tag records the config schema, validation package,
