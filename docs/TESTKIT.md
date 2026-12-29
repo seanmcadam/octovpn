@@ -4,8 +4,8 @@
 layer alone, glued to its neighbours, in process, on IPv4 and IPv6.
 
 The kit reuses `internal/metrics`, `internal/log`, and `internal/msgcode`.
-It does not open real sockets. UDP and TCP belong to M7. netns belongs to
-M15.
+It does not open real sockets. UDP belongs to M7. TCP belongs to M17.
+netns belongs to M15.
 
 ## Shapes
 
