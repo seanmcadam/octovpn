@@ -106,7 +106,7 @@ registry items is in octovpn-protocol.
 | Dual stack | Testing runs on IPv4 and IPv6 at every step: underlay, inner traffic, API and web listeners, config, MTU, and ICMP (added 2026-12-29) |
 | Linux privileges | Run without root using file or ambient capabilities; startup preflight exits non-zero with fix instructions when caps are missing (added 2026-12-29) |
 | Run modes | systemd daemon (`Type=notify`) and foreground CLI, one shared code path (added 2026-12-29) |
-| Version | Annotated `v*` tags in SemVer format. M4 is complete; the next tag is `v0.5.0`. Untagged builds fall back to `v0.0.1-dev`. ldflags from `git describe`. Hello/HelloAck is the first exchange on each path |
+| Version | Annotated `v*` tags in SemVer format. M5 is complete; the next tag is `v0.6.0`. Untagged builds fall back to `v0.0.1-dev`. ldflags from `git describe`. Hello/HelloAck is the first exchange on each path |
 | B note | QUIC is a post-1.0 optional underlay (P1) |
 | Logging | `log/slog` with syslog levels set in config, context and source location on every record, stacks at ERR and above (added 2026-12-29) |
 | Branching | Development on `dev`; numbered PR branches; standard merges after Sean's Merge (added 2026-12-29) |
@@ -150,7 +150,7 @@ which the path would read instead of probing.
 | Spec ownership | Normative wire spec, protocol versioning, registries, compatibility table, and conformance vectors live in [octovpn-protocol](https://github.com/seanmcadam/octovpn-protocol), consumed by octovpn as a git submodule pinned to a protocol tag, and by the Rust implementation octorsvpn |
 | Compatibility | Hello carries wire version, protocol release, implementation id, software version, and feature bits; compatibility uses the wire version plus the maintained table of compatible releases; the higher end decides with its backward-looking table and sends the verdict in HelloAck; the lower end accepts it |
 | Branching | All development on `dev`; PR branches `<NNNN>-<slug>` targeting `dev`; standard merges only, after Sean says Merge; old `vpn*` branches kept until M10 (first end-to-end loopback run), then tagged `archive/<branch>` and deleted after Sean confirms |
-| Version numbering | Annotated `vX.Y.Z` tags, no GitHub Releases unless asked; while X=0, Y is the main-track milestone number and Z the iteration; Y+1 and Z=0 when a milestone completes; M4 is complete and the next tag is `v0.5.0`; main track ends at M22, then `v1.0.0`; X and O track work ships as Z bumps in the current Y |
+| Version numbering | Annotated `vX.Y.Z` tags, no GitHub Releases unless asked; while X=0, Y is the main-track milestone number and Z the iteration; Y+1 and Z=0 when a milestone completes; M5 is complete and the next tag is `v0.6.0`; main track ends at M22, then `v1.0.0`; X and O track work ships as Z bumps in the current Y |
 | Release documentation | Every tag update MUST include the matching documentation updates. Each tag's changes are recorded in an accumulating root `CHANGES.md`, newest first, with an Unreleased section at the top that is moved into a tag section at release. Applies to octovpn and octovpn-protocol |
 | Web UI content | Home page graphs network bandwidth, interface bandwidth, latency, loss; drill-down per local interface, per remote site, per network interface (path) |
 
@@ -1045,7 +1045,7 @@ keep their numbers.
   runs on both families. Docs and `CHANGES.md` updated before tagging.
 - Metrics: `octovpn_wire_decode_errors_total{reason}`,
   `wire_reserved_nonzero_total{field}`.
-- Status: complete. The next tag is `v0.5.0`.
+- Status: complete.
 
 ### M5 Test kit
 
@@ -1057,7 +1057,7 @@ keep their numbers.
 - Accept: `go test -race ./internal/testkit/...`; family helper fails a
   deliberately single-family test. Docs and `CHANGES.md` updated before
   tagging.
-- Status: in review.
+- Status: complete. The next tag is `v0.6.0`.
 
 ### M6 Loop, sink, generator endpoints and test peer
 
@@ -1539,7 +1539,7 @@ traffic as the spec requires.
   asks.
 - While X=0, Y is the main-track milestone number being worked on and Z
   the iteration within it. When a milestone completes, Y becomes Y+1 and
-  Z resets to 0. M4 is complete. The next tag is `v0.5.0`.
+  Z resets to 0. M5 is complete. The next tag is `v0.6.0`.
 - X and O track work does not get its own Y; it ships as Z bumps within
   the current main-track Y.
 - The main track ends at M22. When M22 is complete, the version goes to
@@ -1589,5 +1589,6 @@ encoding, are listed in
   octovpn-protocol in parallel. Until those documents exist, Go work uses
   the decisions in this plan and switches to the protocol documents when
   they land.
-- M4 is complete. The next tag is `v0.5.0`. M5 (test kit) is in review.
-  The current vendored protocol pin is `v1.0.0-draft.6`.
+- M5 is complete. The next tag is `v0.6.0`. Next implementation work is
+  M6 (loop, sink, generator endpoints and test peer). The current vendored
+  protocol pin is `v1.0.0-draft.6`.

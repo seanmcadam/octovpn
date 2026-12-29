@@ -7,13 +7,18 @@ tag, and a fresh Unreleased section stays at the top.
 
 ## Unreleased
 
+## v0.6.0 (M5) — 2026-12-29
+
+M5 is complete. This tag records the test kit.
+
 - M5 test kit: `internal/testkit` adds a shared `Transport` shape,
   `fakeclock`, an in-memory `mempath` pair with per-direction MTU drop,
   a seeded `impair` shim (loss, delay, jitter, duplication, reorder, MTU),
   `family` dual-stack helpers with loopback addresses and a coverage
   check, metrics snapshot/JSON asserters, and `logcap` over the existing
   logger. Kit counters are asserted from registry JSON. No real sockets.
-  M5 is in review.
+  The package API is in `docs/TESTKIT.md`.
+- Record M5 as complete. The next tag is `v0.6.0`.
 
 ## v0.5.0 (M4) — 2026-12-29
 
