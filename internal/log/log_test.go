@@ -96,8 +96,48 @@ func TestStackOnError(t *testing.T) {
 	}
 }
 
+func TestCatalogSeverityMapsToSyslog(t *testing.T) {
+	cases := []struct {
+		severity string
+		want     Level
+	}{
+		{"error", LevelErr},
+		{"warning", LevelWarning},
+		{"notice", LevelNotice},
+		{"crit", LevelCrit},
+	}
+	for _, tc := range cases {
+		got, err := LevelFromSeverity(tc.severity)
+		if err != nil {
+			t.Errorf("LevelFromSeverity(%q): %v", tc.severity, err)
+			continue
+		}
+		if got != tc.want {
+			t.Errorf("LevelFromSeverity(%q) = %s, want %s", tc.severity, got, tc.want)
+		}
+	}
+	if _, err := LevelFromSeverity("fatal"); err == nil {
+		t.Fatal("expected error for unknown catalog severity")
+	}
+
+	e, ok := msgcode.Lookup(msgcode.PanicRecovered)
+	if !ok {
+		t.Fatal("OVPN-E1003 missing from catalog")
+	}
+	if e.Severity != "crit" {
+		t.Fatalf("OVPN-E1003 severity = %q, want crit", e.Severity)
+	}
+	got, err := LevelFromSeverity(e.Severity)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got != LevelCrit {
+		t.Fatalf("OVPN-E1003 maps to %s, want CRIT", got)
+	}
+}
+
 func TestPanicRecoveredAndLogged(t *testing.T) {
-	lg, buf, _ := testLogger(t, LevelDebug, FormatText)
+	lg, buf, reg := testLogger(t, LevelDebug, FormatText)
 	func() {
 		defer lg.Recover()
 		panic("worker died")
@@ -108,6 +148,29 @@ func TestPanicRecoveredAndLogged(t *testing.T) {
 	}
 	if !strings.Contains(out, "stack=") {
 		t.Fatalf("panic missing stack: %q", out)
+	}
+
+	snap := reg.Snapshot()
+	var crit, errLevel float64
+	for _, s := range snap.Series {
+		if s.Name != metrics.NameLogMessages {
+			continue
+		}
+		if s.Labels["code"] != "OVPN-E1003" {
+			continue
+		}
+		switch s.Labels["level"] {
+		case "CRIT":
+			crit = s.Value
+		case "ERR":
+			errLevel = s.Value
+		}
+	}
+	if crit != 1 {
+		t.Fatalf("log_messages_total{level=CRIT,code=OVPN-E1003} = %v, want 1", crit)
+	}
+	if errLevel != 0 {
+		t.Fatalf("log_messages_total{level=ERR,code=OVPN-E1003} = %v, want 0", errLevel)
 	}
 }
 

@@ -59,12 +59,19 @@ func (l *Logger) Debug(code msgcode.Code, subsystem, reason, msg string, ctxAttr
 	l.Emit(LevelDebug, code, subsystem, reason, msg, ctxAttrs...)
 }
 
-// Recover logs a recovered panic at CRIT with OVPN-E1003 and the stack.
-// Call it as defer logger.Recover() at goroutine boundaries.
+// Recover logs a recovered panic with OVPN-E1003 and the stack.
+// The syslog level comes from the catalog severity of OVPN-E1003, which
+// maps to CRIT. Call it as defer logger.Recover() at goroutine boundaries.
 func (l *Logger) Recover() {
 	v := recover()
 	if v == nil {
 		return
 	}
-	l.Crit(msgcode.PanicRecovered, "core", fmt.Sprint(v), "panic recovered")
+	level := LevelCrit
+	if e, ok := msgcode.Lookup(msgcode.PanicRecovered); ok {
+		if mapped, err := LevelFromSeverity(e.Severity); err == nil {
+			level = mapped
+		}
+	}
+	l.Emit(level, msgcode.PanicRecovered, "core", fmt.Sprint(v), "panic recovered")
 }

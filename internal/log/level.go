@@ -114,6 +114,24 @@ func levelFromSlog(l slog.Level) Level {
 	}
 }
 
+// LevelFromSeverity maps a catalog severity to the syslog level
+// implementations MUST use when they emit the record. Catalog vocabulary
+// is error, warning, notice, and crit.
+func LevelFromSeverity(severity string) (Level, error) {
+	switch strings.ToLower(strings.TrimSpace(severity)) {
+	case "crit":
+		return LevelCrit, nil
+	case "error":
+		return LevelErr, nil
+	case "warning":
+		return LevelWarning, nil
+	case "notice":
+		return LevelNotice, nil
+	default:
+		return 0, fmt.Errorf("unknown catalog severity %q", severity)
+	}
+}
+
 // ParseLevel parses a syslog level name.
 func ParseLevel(s string) (Level, error) {
 	switch strings.ToUpper(strings.TrimSpace(s)) {

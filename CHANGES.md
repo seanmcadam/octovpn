@@ -7,6 +7,13 @@ tag, and a fresh Unreleased section stays at the top.
 
 ## Unreleased
 
+- Re-pin the vendored message catalog to octovpn-protocol tag
+  `v1.0.0-draft.3`. `OVPN-E1003` (`panic-recovered`) catalog severity is
+  `crit`, and every `introduced_in` label is `v1.0.0-draft.1`. Catalog
+  severity `crit` maps to syslog `CRIT`. Recovered panics log at `CRIT`
+  with code `OVPN-E1003`. Codes are unchanged, so the append-only check
+  still holds.
+
 ## v0.2.0 (M1) — 2026-12-29
 
 M1 is complete. This tag records the message catalog, structured logging,

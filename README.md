@@ -14,7 +14,7 @@ conformance vectors live in
 repository is also the home of the config schema, API schemas, metrics and
 message registries, logging semantics, and cross-implementation testing
 rules. M1 vendors `registry/messages.json` from protocol tag
-`v1.0.0-draft.2`. The git submodule pin lands with the wire codec in M4.
+`v1.0.0-draft.3`. The git submodule pin lands with the wire codec in M4.
 
 Install notes for the sample systemd unit are in [`docs/INSTALL.md`](docs/INSTALL.md).
 The generated message catalog is [`docs/messages.md`](docs/messages.md).
