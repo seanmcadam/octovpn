@@ -19,7 +19,8 @@ repository is also the home of the config schema, API schemas, metrics and
 message registries, logging semantics, and cross-implementation testing
 rules. This tree vendors `registry/messages.json`,
 `schema/config.schema.json`, and the config fixtures from protocol tag
-`v1.0.0-draft.6`, and the wire vectors and manifest from that tag.
+`v1.0.0-draft.7`, and the wire and inner vectors and manifests from that
+tag.
 The codec API is in [`docs/WIRE.md`](docs/WIRE.md).
 
 Validate a config with `octovpn check-config -config FILE` or

@@ -54,6 +54,7 @@ jobs:
           diff -u testdata/config/examples /tmp/octovpn-protocol/schema/examples
           diff -u testdata/config/config-invalid-codes.json /tmp/octovpn-protocol/schema/config-invalid-codes.json
           diff -u testdata/wire /tmp/octovpn-protocol/testdata/wire
+          diff -u testdata/inner /tmp/octovpn-protocol/testdata/inner
 
       - name: octovpncfg validate fixtures
         run: |

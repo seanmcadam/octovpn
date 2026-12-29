@@ -126,6 +126,41 @@ func checkEndpoints(base string, endpoints []Endpoint) Issues {
 				out = append(out, issue(msgcode.InvalidRouteTable, path+".route_table", "invalid route table "+ep.RouteTable.String()))
 			}
 		}
+		out = append(out, checkGenerator(path, ep)...)
+	}
+	return out
+}
+
+func checkGenerator(path string, ep Endpoint) Issues {
+	var out Issues
+	hasKeys := ep.PacketSize != nil || ep.RatePPS != nil || ep.Family != "" || ep.Count != nil
+	if ep.Type != "generator" {
+		if hasKeys {
+			out = append(out, issue(msgcode.InvalidGeneratorConfig, path, "generator keys are allowed only on generator endpoints"))
+		}
+		return out
+	}
+	family := ep.Family
+	if family == "" {
+		family = "both"
+	}
+	if family != "ipv4" && family != "ipv6" && family != "both" {
+		out = append(out, issue(msgcode.InvalidGeneratorConfig, path+".family", "family must be ipv4, ipv6, or both"))
+	}
+	if ep.RatePPS != nil && *ep.RatePPS < 1 {
+		out = append(out, issue(msgcode.InvalidGeneratorConfig, path+".rate_pps", "rate_pps must be at least 1"))
+	}
+	if ep.Count != nil && *ep.Count < 0 {
+		out = append(out, issue(msgcode.InvalidGeneratorConfig, path+".count", "count must be at least 0"))
+	}
+	if ep.PacketSize != nil {
+		min := 60
+		if family == "ipv4" {
+			min = 40
+		}
+		if *ep.PacketSize < min || *ep.PacketSize > 1500 {
+			out = append(out, issue(msgcode.InvalidGeneratorConfig, path+".packet_size", fmt.Sprintf("packet_size %d is outside %d..1500", *ep.PacketSize, min)))
+		}
 	}
 	return out
 }

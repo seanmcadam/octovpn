@@ -81,6 +81,20 @@ func defaultEndpoint(ep *Endpoint) {
 		rt := RouteTable{name: DefaultRouteTable, set: true}
 		ep.RouteTable = &rt
 	}
+	if ep.Type == "generator" {
+		if ep.PacketSize == nil {
+			ep.PacketSize = intPtr(128)
+		}
+		if ep.RatePPS == nil {
+			ep.RatePPS = intPtr(100)
+		}
+		if ep.Family == "" {
+			ep.Family = "both"
+		}
+		if ep.Count == nil {
+			ep.Count = intPtr(0)
+		}
+	}
 }
 
 func defaultScheduler(in *Scheduler) *Scheduler {
@@ -348,6 +362,18 @@ func cloneEndpoints(in []Endpoint) []Endpoint {
 				rt.number = &n
 			}
 			out[i].RouteTable = &rt
+		}
+		if ep.PacketSize != nil {
+			v := *ep.PacketSize
+			out[i].PacketSize = &v
+		}
+		if ep.RatePPS != nil {
+			v := *ep.RatePPS
+			out[i].RatePPS = &v
+		}
+		if ep.Count != nil {
+			v := *ep.Count
+			out[i].Count = &v
 		}
 	}
 	return out

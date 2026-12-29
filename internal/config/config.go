@@ -53,6 +53,10 @@ type Endpoint struct {
 	Precreated bool        `json:"precreated"`
 	Listen     string      `json:"listen,omitempty"`
 	RouteTable *RouteTable `json:"route_table,omitempty"`
+	PacketSize *int        `json:"packet_size,omitempty"`
+	RatePPS    *int        `json:"rate_pps,omitempty"`
+	Family     string      `json:"family,omitempty"`
+	Count      *int        `json:"count,omitempty"`
 }
 
 // Scheduler is the N+m redundancy block. A per-site block replaces the

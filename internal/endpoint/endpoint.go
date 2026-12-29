@@ -25,7 +25,9 @@ const (
 	DefaultMTU = 1500
 	// DefaultPacketSize is the generator inner-packet size when unset.
 	DefaultPacketSize = 128
-	queueSize         = 1024
+	// DefaultRatePPS is the generator send rate when unset.
+	DefaultRatePPS = 100
+	queueSize      = 1024
 )
 
 var (
@@ -51,7 +53,9 @@ type Endpoint interface {
 
 // Options configure one endpoint. Family empty means the generator
 // alternates ipv4 and ipv6. Count 0 means the generator runs until Close.
-// Interval 0 emits without waiting. Clock nil uses the process clock.
+// Interval 0 and RatePPS 0 emit without waiting. RatePPS > 0 sets the
+// emit interval to 1s/RatePPS when Interval is 0. Clock nil uses the
+// process clock.
 type Options struct {
 	Registry   *metrics.Registry
 	Logger     *log.Logger
@@ -59,8 +63,10 @@ type Options struct {
 	MTU        int
 	Family     family.Family
 	PacketSize int
+	RatePPS    int
 	Interval   time.Duration
 	Count      int
+	Addresses  []string
 }
 
 type base struct {
@@ -190,7 +196,11 @@ func OpenConfig(cfg *config.Config, opt Options) ([]Endpoint, error) {
 	open := func(ep config.Endpoint) error {
 		switch ep.Type {
 		case "loop", "sink", "generator":
-			e, err := Open(ep.Name, ep.Type, opt)
+			eopt := opt
+			if ep.Type == "generator" {
+				eopt = generatorOptions(ep, opt)
+			}
+			e, err := Open(ep.Name, ep.Type, eopt)
 			if err != nil {
 				return err
 			}

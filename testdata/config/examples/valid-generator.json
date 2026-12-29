@@ -1,0 +1,26 @@
+{
+  "endpoints": [
+    {
+      "name": "gen0",
+      "type": "generator",
+      "packet_size": 128,
+      "rate_pps": 100,
+      "family": "both",
+      "count": 0,
+      "addresses": [
+        "192.0.2.1/32",
+        "192.0.2.2/32",
+        "2001:db8::1/128",
+        "2001:db8::2/128"
+      ]
+    },
+    {
+      "name": "loop0",
+      "type": "loop"
+    },
+    {
+      "name": "sink0",
+      "type": "sink"
+    }
+  ]
+}

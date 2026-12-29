@@ -37,7 +37,7 @@ func Decode(dst *Frame, b []byte) error {
 		return malformed("wire version is not 1")
 	}
 	if dst.AuthExt != 0 {
-		return malformed("nonzero auth/ext dropped")
+		return unsupportedAuth("nonzero auth/ext with no negotiated scheme")
 	}
 	if dst.Flags.ReservedNonzero() {
 		dst.addReserved("header_flags")

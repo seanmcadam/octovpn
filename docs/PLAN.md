@@ -1593,4 +1593,4 @@ encoding, are listed in
   they land.
 - M7 is complete. The next tag is `v0.8.0`. Next implementation work is
   M8 (version handshake). The current vendored protocol pin is
-  `v1.0.0-draft.6`.
+  `v1.0.0-draft.7`.

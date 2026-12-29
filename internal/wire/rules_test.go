@@ -147,7 +147,7 @@ func TestReceiverRules(t *testing.T) {
 				binary.BigEndian.PutUint16(b[30:32], 1)
 				return b
 			},
-			code: msgcode.MalformedFrameDropped,
+			code: msgcode.UnsupportedAuthExtScheme,
 		},
 		{
 			name: "unknown type",
@@ -415,13 +415,22 @@ func TestMetricsNames(t *testing.T) {
 		if field := s.Labels["field"]; field != "" {
 			key += "{field=" + field + "}"
 		}
+		if typ := s.Labels["type"]; typ != "" {
+			key += "{type=" + typ + "}"
+		}
 		got[key] = s.Value
 	}
 	if got[MetricDecodeErrors+"{reason=OVPN-W3001}"] != 1 {
 		t.Fatalf("W3001 count %v", got[MetricDecodeErrors+"{reason=OVPN-W3001}"])
 	}
+	if got[MetricDecodeErrorsDeprecated+"{reason=OVPN-W3001}"] != 1 {
+		t.Fatalf("deprecated W3001 count %v", got[MetricDecodeErrorsDeprecated+"{reason=OVPN-W3001}"])
+	}
 	if got[MetricDecodeErrors+"{reason=OVPN-W3002}"] != 1 {
 		t.Fatalf("W3002 count %v", got[MetricDecodeErrors+"{reason=OVPN-W3002}"])
+	}
+	if got[MetricUnknownType+"{type=99}"] != 1 {
+		t.Fatalf("unknown type 99 count %v", got[MetricUnknownType+"{type=99}"])
 	}
 	if got[MetricReservedNonzero+"{field=header_flags}"] != 1 {
 		t.Fatalf("header_flags count %v", got[MetricReservedNonzero+"{field=header_flags}"])

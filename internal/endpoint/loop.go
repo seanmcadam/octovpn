@@ -7,8 +7,8 @@ import (
 	"sync"
 )
 
-// Loop bounces far-side packets back with swapped addresses and a reply
-// marker on generator packets.
+// Loop bounces far-side packets back with swapped addresses. The IPv4
+// header checksum is recomputed. Every other byte is left unchanged.
 type Loop struct {
 	*base
 	mu    sync.Mutex

@@ -1,0 +1,9 @@
+{
+  "endpoints": [
+    {
+      "name": "gen0",
+      "type": "generator",
+      "rate_pps": 0
+    }
+  ]
+}

@@ -1,0 +1,78 @@
+{
+  "protocol": "v1.0.0-draft.7",
+  "vectors": [
+    {
+      "name": "generator-ipv4",
+      "protocol": "v1.0.0-draft.7",
+      "description": "IPv4 generator packet of 128 bytes: protocol 253, TTL 64, source 192.0.2.1, destination 192.0.2.2, OVG1 sequence 1, send timestamp 1000000, zero padding.",
+      "file": "generator-ipv4.hex",
+      "hex": "450000800000000040fdf57dc0000201c00002024f564731000000000000000100000000000f424000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+      "expect": {
+        "decode": {
+          "family": "ipv4",
+          "packet_size": 128,
+          "version": 4,
+          "header_length": 20,
+          "protocol": 253,
+          "ttl": 64,
+          "source": "192.0.2.1",
+          "destination": "192.0.2.2",
+          "checksum": 62845,
+          "magic": "OVG1",
+          "sequence": 1,
+          "timestamp_us": 1000000,
+          "padding_zero": true
+        }
+      }
+    },
+    {
+      "name": "generator-ipv6",
+      "protocol": "v1.0.0-draft.7",
+      "description": "IPv6 generator packet of 128 bytes: next header 253, hop limit 64, source 2001:db8::1, destination 2001:db8::2, OVG1 sequence 1, send timestamp 1000000, zero padding.",
+      "file": "generator-ipv6.hex",
+      "hex": "600000000058fd4020010db800000000000000000000000120010db80000000000000000000000024f564731000000000000000100000000000f42400000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+      "expect": {
+        "decode": {
+          "family": "ipv6",
+          "packet_size": 128,
+          "version": 6,
+          "header_length": 40,
+          "protocol": 253,
+          "ttl": 64,
+          "source": "2001:db8::1",
+          "destination": "2001:db8::2",
+          "magic": "OVG1",
+          "sequence": 1,
+          "timestamp_us": 1000000,
+          "padding_zero": true
+        }
+      }
+    },
+    {
+      "name": "loop-bounce-ipv4",
+      "protocol": "v1.0.0-draft.7",
+      "description": "Loop bounce of generator-ipv4. Source and destination swapped, IPv4 header checksum recomputed, payload unchanged.",
+      "file": "loop-bounce-ipv4-in.hex",
+      "hex": "450000800000000040fdf57dc0000201c00002024f564731000000000000000100000000000f424000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+      "expect": {
+        "bounce": {
+          "file": "loop-bounce-ipv4-out.hex",
+          "hex": "450000800000000040fdf57dc0000202c00002014f564731000000000000000100000000000f424000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+        }
+      }
+    },
+    {
+      "name": "loop-bounce-ipv6",
+      "protocol": "v1.0.0-draft.7",
+      "description": "Loop bounce of generator-ipv6. Source and destination swapped, remaining bytes unchanged.",
+      "file": "loop-bounce-ipv6-in.hex",
+      "hex": "600000000058fd4020010db800000000000000000000000120010db80000000000000000000000024f564731000000000000000100000000000f42400000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+      "expect": {
+        "bounce": {
+          "file": "loop-bounce-ipv6-out.hex",
+          "hex": "600000000058fd4020010db800000000000000000000000220010db80000000000000000000000014f564731000000000000000100000000000f42400000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+        }
+      }
+    }
+  ]
+}

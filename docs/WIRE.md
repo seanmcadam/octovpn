@@ -6,7 +6,7 @@ goroutines. Decode writes into a caller-owned `Frame` and points payload
 and extension slices at the input buffer.
 
 The vendored vectors and `manifest.json` live in `testdata/wire/` and match
-protocol tag `v1.0.0-draft.6`.
+protocol tag `v1.0.0-draft.7`.
 
 ## Shapes
 
@@ -52,22 +52,26 @@ bytes. The maximum frame is 65535 bytes. A sender MUST NOT emit a larger
 frame.
 
 Decode failures are `*wire.Error` values that carry a catalog code:
-`OVPN-W3001` malformed, `OVPN-W3002` unknown type, `OVPN-E3004` unknown
-critical TLV. Reserved header Flag bits 3–15 and reserved payload bytes
-are ignored and recorded on `Frame.Reserved` so the caller can count
-them. Hello with Version other than 1 is still decoded so the handshake
-can report `OVPN-E7003`.
+`OVPN-W3001` malformed, `OVPN-W3002` unknown type, `OVPN-W3005`
+unsupported Auth / ext scheme, `OVPN-E3004` unknown critical TLV. Types
+7 and 8 are unknown types until a later revision defines them. Reserved
+header Flag bits 3–15 and reserved payload bytes are ignored and
+recorded on `Frame.Reserved` so the caller can count them. Hello with
+Version other than 1 is still decoded so the handshake can report
+`OVPN-E7003`. HelloAck accept with Agreed features 0 is valid.
 
 ## Metrics
 
 `RegisterMetrics` and `RecordDecode` use the protocol registry names:
 
-- `octovpn_wire_decode_errors_total{reason}` with `reason` set to the
-  catalog code
+- `wire_decode_errors_total{reason}` with `reason` set to the catalog code
+- `octovpn_wire_decode_errors_total{reason}` deprecated in
+  `v1.0.0-draft.7`, still emitted with the same labels
+- `wire_unknown_type_total{type}` with `type` set to the numeric frame type
 - `wire_reserved_nonzero_total{field}`
 
-Unknown types increment the decode-error counter with reason
-`OVPN-W3002`. The registry has no separate unknown-type series.
+Unknown types increment the decode-error counters with reason
+`OVPN-W3002` and `wire_unknown_type_total{type}`.
 
 ## Tests
 

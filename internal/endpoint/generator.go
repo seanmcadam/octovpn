@@ -8,6 +8,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/seanmcadam/octovpn/internal/config"
 	"github.com/seanmcadam/octovpn/internal/testkit/family"
 )
 
@@ -20,6 +21,7 @@ type Generator struct {
 	size     int
 	interval time.Duration
 	count    int
+	addrs    Addrs
 	nextSeq  uint64
 	nextFam  family.Family
 	expect   uint64
@@ -59,8 +61,19 @@ func NewGenerator(name string, opt Options) (*Generator, error) {
 	if opt.Interval < 0 {
 		return nil, fmt.Errorf("endpoint: negative interval")
 	}
+	if opt.RatePPS < 0 {
+		return nil, fmt.Errorf("endpoint: negative rate_pps")
+	}
 	if opt.Count < 0 {
 		return nil, fmt.Errorf("endpoint: negative count")
+	}
+	interval := opt.Interval
+	if interval == 0 && opt.RatePPS > 0 {
+		interval = time.Second / time.Duration(opt.RatePPS)
+	}
+	addrs, err := ParseAddrs(opt.Addresses)
+	if err != nil {
+		return nil, err
 	}
 	start := family.IPv4
 	if fam == family.IPv6 {
@@ -70,14 +83,40 @@ func NewGenerator(name string, opt Options) (*Generator, error) {
 		base:     b,
 		family:   fam,
 		size:     size,
-		interval: opt.Interval,
+		interval: interval,
 		count:    opt.Count,
+		addrs:    addrs,
 		nextSeq:  1,
 		nextFam:  start,
 		expect:   1,
 		sent:     map[uint64]sentPkt{},
 		seen:     map[uint64]struct{}{},
 	}, nil
+}
+
+func generatorOptions(ep config.Endpoint, opt Options) Options {
+	if ep.PacketSize != nil {
+		opt.PacketSize = *ep.PacketSize
+	} else if opt.PacketSize <= 0 {
+		opt.PacketSize = DefaultPacketSize
+	}
+	if ep.RatePPS != nil {
+		opt.RatePPS = *ep.RatePPS
+	} else if opt.RatePPS <= 0 && opt.Interval == 0 {
+		opt.RatePPS = DefaultRatePPS
+	}
+	if ep.Family != "" && ep.Family != "both" {
+		opt.Family = family.Family(ep.Family)
+	} else if ep.Family == "both" {
+		opt.Family = ""
+	}
+	if ep.Count != nil {
+		opt.Count = int(*ep.Count)
+	}
+	if len(ep.Addresses) > 0 {
+		opt.Addresses = append([]string(nil), ep.Addresses...)
+	}
+	return opt
 }
 
 // ReadPacket emits the next generator packet.
@@ -123,7 +162,7 @@ func (g *Generator) ReadPacket(ctx context.Context) ([]byte, error) {
 	fam := g.nextFam
 	size := g.size
 	ts := uint64(clock.Now().UnixMicro())
-	pkt, err := BuildPacket(fam, seq, ts, size, false)
+	pkt, err := BuildPacketAddrs(fam, seq, ts, size, g.addrs)
 	if err != nil {
 		return nil, err
 	}
@@ -141,7 +180,8 @@ func (g *Generator) ReadPacket(ctx context.Context) ([]byte, error) {
 	return pkt, nil
 }
 
-// WritePacket checks a reply for sequence, order, duplicates, and RTT.
+// WritePacket checks a reply for sequence, swapped addresses, order,
+// duplicates, and RTT.
 func (g *Generator) WritePacket(ctx context.Context, pkt []byte) error {
 	if err := ctx.Err(); err != nil {
 		return err
@@ -151,8 +191,8 @@ func (g *Generator) WritePacket(ctx context.Context, pkt []byte) error {
 		return err
 	}
 	g.stats.noteWrite(fam, len(pkt))
-	parsedFam, seq, ts, reply, ok := ParsePacket(pkt)
-	if !ok || !reply {
+	parsedFam, seq, ts, ok := ParsePacket(pkt)
+	if !ok || !IsLoopReply(pkt, g.addrs) {
 		g.stats.discard()
 		return fmt.Errorf("endpoint: packet is not a generator reply")
 	}
