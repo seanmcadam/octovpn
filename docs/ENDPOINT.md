@@ -2,7 +2,7 @@
 
 `internal/endpoint` is the M6 L4 layer: loop, sink, and generator. The
 same types run in the daemon from config and in `octovpn-peer`. The
-package opens no sockets. UDP and TCP belong to M7.
+package opens no sockets. UDP belongs to M7. TCP belongs to M17.
 
 ## Shapes
 

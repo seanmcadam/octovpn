@@ -1,0 +1,444 @@
+// SPDX-License-Identifier: GPL-2.0-only
+
+// Package path is the L1 path: one read goroutine and one write
+// goroutine per path (decision E). The site loop owns the scheduler.
+// Handshake, ping, and MTU probe land in later milestones. M7 carries
+// decoded frames as soon as the underlay delivers them.
+package path
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"net"
+	"sync"
+
+	"github.com/seanmcadam/octovpn/internal/config"
+	"github.com/seanmcadam/octovpn/internal/log"
+	"github.com/seanmcadam/octovpn/internal/metrics"
+	"github.com/seanmcadam/octovpn/internal/testkit"
+	"github.com/seanmcadam/octovpn/internal/underlay"
+	"github.com/seanmcadam/octovpn/internal/wire"
+)
+
+const (
+	defaultMaxMTU = 1500
+	sendQueue     = 256
+	recvQueue     = 256
+	poolSize      = 65535
+)
+
+var (
+	// ErrClosed is returned by Send after Close.
+	ErrClosed = errors.New("path: closed")
+	// ErrMsgTooBig is returned when a frame exceeds the send PathMTU.
+	ErrMsgTooBig = underlay.ErrMsgTooBig
+	// ErrSaturated is returned when the send queue is full.
+	ErrSaturated = errors.New("path: send queue full")
+)
+
+// Transport is the L0 socket the path reads and writes.
+type Transport = underlay.Transport
+
+// ID is the Path ID written into frames.
+type ID uint16
+
+// Options configure one path. Transport, when set, is used as-is so
+// tests can run over a mem pair. Otherwise Open opens a UDP socket
+// from Role, Listen, and Remote.
+type Options struct {
+	Name      string
+	ID        ID
+	Role      string
+	Listen    string
+	Remote    string
+	Underlay  string
+	MaxMTU    int
+	Session   uint32
+	Family    string
+	Registry  *metrics.Registry
+	Logger    *log.Logger
+	Transport Transport
+}
+
+// Path is one underlay connection with framing at the socket boundary.
+type Path struct {
+	id      ID
+	name    string
+	session uint32
+	family  string
+	linkMTU int
+	txMTU   int
+	tr      Transport
+	reg     *metrics.Registry
+	logger  *log.Logger
+	stats   *stats
+	pool    *bufPool
+
+	sendCh chan *wire.Frame
+	recvCh chan *wire.Frame
+	closed chan struct{}
+	wg     sync.WaitGroup
+	once   sync.Once
+}
+
+// Open starts a path. UDP is opened from Role when Transport is nil.
+func Open(opt Options) (*Path, error) {
+	if opt.Name == "" {
+		return nil, fmt.Errorf("path: empty name")
+	}
+	if opt.Session == 0 {
+		opt.Session = 1
+	}
+	if opt.MaxMTU <= 0 {
+		opt.MaxMTU = defaultMaxMTU
+	}
+	if opt.ID == 0 {
+		opt.ID = 1
+	}
+	tr := opt.Transport
+	family := opt.Family
+	if tr == nil {
+		u, err := underlay.OpenPath(config.Path{
+			Name:     opt.Name,
+			Role:     opt.Role,
+			Underlay: opt.Underlay,
+			Listen:   opt.Listen,
+			Remote:   opt.Remote,
+		}, underlay.Options{Path: opt.Name, Registry: opt.Registry, Logger: opt.Logger})
+		if err != nil {
+			return nil, err
+		}
+		tr = u
+		family = u.Family()
+	}
+	if family == "" {
+		family = familyOf(tr)
+	}
+	if family == "" {
+		family = "ipv4"
+	}
+	if err := wire.RegisterMetrics(opt.Registry); err != nil {
+		_ = tr.Close()
+		return nil, err
+	}
+	st, err := registerStats(opt.Registry, opt.Name, family)
+	if err != nil {
+		_ = tr.Close()
+		return nil, err
+	}
+	pool, err := newBufPool(opt.Registry, poolSize)
+	if err != nil {
+		_ = tr.Close()
+		return nil, err
+	}
+	link := tr.LinkMTU()
+	txMTU := pathMTU(opt.MaxMTU, link, family)
+	st.setMTU(link, txMTU)
+
+	p := &Path{
+		id:      opt.ID,
+		name:    opt.Name,
+		session: opt.Session,
+		family:  family,
+		linkMTU: link,
+		txMTU:   txMTU,
+		tr:      tr,
+		reg:     opt.Registry,
+		logger:  opt.Logger,
+		stats:   st,
+		pool:    pool,
+		sendCh:  make(chan *wire.Frame, sendQueue),
+		recvCh:  make(chan *wire.Frame, recvQueue),
+		closed:  make(chan struct{}),
+	}
+	p.wg.Add(2)
+	go p.readLoop()
+	go p.writeLoop()
+	return p, nil
+}
+
+// OpenConfig opens a path from a config path and MTU block.
+func OpenConfig(p config.Path, mtu *config.MTU, opt Options) (*Path, error) {
+	opt.Name = p.Name
+	opt.Role = p.Role
+	opt.Listen = p.Listen
+	opt.Remote = p.Remote
+	opt.Underlay = p.Underlay
+	if mtu != nil && mtu.Max != nil {
+		opt.MaxMTU = *mtu.Max
+	}
+	return Open(opt)
+}
+
+func pathMTU(max, link int, family string) int {
+	n := link - underlay.Overhead(family)
+	if max > 0 && max < n {
+		n = max
+	}
+	if n < 0 {
+		return 0
+	}
+	return n
+}
+
+func familyOf(tr Transport) string {
+	if tr == nil || tr.LocalAddr() == nil {
+		return ""
+	}
+	host, _, err := net.SplitHostPort(tr.LocalAddr().String())
+	if err != nil {
+		host = tr.LocalAddr().String()
+	}
+	ip := net.ParseIP(host)
+	if ip == nil {
+		return ""
+	}
+	if ip.To4() != nil {
+		return "ipv4"
+	}
+	return "ipv6"
+}
+
+// ID returns the path identifier.
+func (p *Path) ID() ID { return p.id }
+
+// Name returns the config path name.
+func (p *Path) Name() string { return p.name }
+
+// Family is ipv4 or ipv6.
+func (p *Path) Family() string { return p.family }
+
+// Session is the nonzero sender session written into frames.
+func (p *Path) Session() uint32 { return p.session }
+
+// LinkMTU is the local interface MTU.
+func (p *Path) LinkMTU() int { return p.linkMTU }
+
+// TxMTU is the initial send PathMTU: min(config max, link MTU minus IP/UDP overhead).
+func (p *Path) TxMTU() int { return p.txMTU }
+
+// LocalAddr is the underlay local address.
+func (p *Path) LocalAddr() net.Addr { return p.tr.LocalAddr() }
+
+// RemoteAddr is the underlay peer address, or nil before a server accepts.
+func (p *Path) RemoteAddr() net.Addr { return p.tr.RemoteAddr() }
+
+// Recv returns decoded frames. The site loop, or a test fake site, owns
+// the receive side.
+func (p *Path) Recv() <-chan *wire.Frame { return p.recvCh }
+
+// Send queues one frame for the write goroutine.
+func (p *Path) Send(ctx context.Context, f *wire.Frame) error {
+	if p.isClosed() {
+		return ErrClosed
+	}
+	if f == nil {
+		return fmt.Errorf("path: nil frame")
+	}
+	clone := cloneFrame(f)
+	if clone.Session == 0 {
+		clone.Session = p.session
+	}
+	if clone.PathID == 0 {
+		clone.PathID = uint16(p.id)
+	}
+	if clone.Version == 0 {
+		clone.Version = wire.Version1
+	}
+	buf := p.pool.Get()
+	n, err := wire.Encode(buf, clone)
+	p.pool.Put(buf)
+	if err != nil {
+		return err
+	}
+	if n > p.txMTU {
+		p.noteTooBig()
+		return ErrMsgTooBig
+	}
+	select {
+	case <-ctx.Done():
+		return ctx.Err()
+	case <-p.closed:
+		return ErrClosed
+	case p.sendCh <- clone:
+		return nil
+	default:
+		return ErrSaturated
+	}
+}
+
+// Close stops the goroutines, closes the underlay, and closes Recv.
+func (p *Path) Close() error {
+	var err error
+	p.once.Do(func() {
+		close(p.closed)
+		err = p.tr.Close()
+		p.wg.Wait()
+		close(p.recvCh)
+	})
+	return err
+}
+
+func (p *Path) writeLoop() {
+	defer p.wg.Done()
+	if p.logger != nil {
+		defer p.logger.Recover()
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go func() {
+		select {
+		case <-p.closed:
+			cancel()
+		case <-ctx.Done():
+		}
+	}()
+	for {
+		select {
+		case <-p.closed:
+			return
+		case f := <-p.sendCh:
+			if f == nil {
+				return
+			}
+			if err := p.writeFrame(ctx, f); err != nil {
+				if p.isClosed() {
+					return
+				}
+			}
+		}
+	}
+}
+
+func (p *Path) writeFrame(ctx context.Context, f *wire.Frame) error {
+	buf := p.pool.Get()
+	defer p.pool.Put(buf)
+	n, err := wire.Encode(buf, f)
+	if err != nil {
+		return err
+	}
+	if n > p.txMTU {
+		p.noteTooBig()
+		return ErrMsgTooBig
+	}
+	if err := p.tr.Send(ctx, buf[:n]); err != nil {
+		if isTooBig(err) {
+			return ErrMsgTooBig
+		}
+		return err
+	}
+	p.stats.noteTx(n)
+	return nil
+}
+
+func (p *Path) readLoop() {
+	defer p.wg.Done()
+	if p.logger != nil {
+		defer p.logger.Recover()
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go func() {
+		select {
+		case <-p.closed:
+			cancel()
+		case <-ctx.Done():
+		}
+	}()
+	for {
+		if p.isClosed() {
+			return
+		}
+		raw, err := p.tr.Recv(ctx)
+		if err != nil {
+			if p.isClosed() || errors.Is(err, context.Canceled) {
+				return
+			}
+			continue
+		}
+		frame, ok := p.decode(raw)
+		if !ok {
+			continue
+		}
+		p.stats.noteRx(len(raw))
+		select {
+		case <-p.closed:
+			return
+		case p.recvCh <- frame:
+		}
+	}
+}
+
+func (p *Path) decode(raw []byte) (*wire.Frame, bool) {
+	var decoded wire.Frame
+	err := wire.Decode(&decoded, raw)
+	_ = wire.RecordDecode(p.reg, &decoded, err)
+	if err != nil {
+		return nil, false
+	}
+	return cloneDecoded(&decoded), true
+}
+
+func (p *Path) noteTooBig() {
+	if p.reg == nil {
+		return
+	}
+	c, err := p.reg.Counter(underlay.MetricMsgTooBig, metrics.Labels{"path": p.name, "family": p.family})
+	if err != nil {
+		return
+	}
+	c.Inc()
+}
+
+func (p *Path) isClosed() bool {
+	select {
+	case <-p.closed:
+		return true
+	default:
+		return false
+	}
+}
+
+func isTooBig(err error) bool {
+	return errors.Is(err, underlay.ErrMsgTooBig) || errors.Is(err, testkit.ErrMsgTooBig)
+}
+
+func cloneFrame(f *wire.Frame) *wire.Frame {
+	out := *f
+	out.Payload = cloneBytes(f.Payload)
+	out.Data = cloneBytes(f.Data)
+	out.Ext = cloneBytes(f.Ext)
+	if f.Type == wire.TypeData && out.Payload == nil {
+		out.Payload = cloneBytes(f.Data)
+		out.Data = out.Payload
+	}
+	return &out
+}
+
+func cloneDecoded(f *wire.Frame) *wire.Frame {
+	out := *f
+	rawExt := cloneBytes(f.Ext)
+	rawPay := cloneBytes(f.Payload)
+	out.Ext = rawExt
+	out.Payload = rawPay
+	out.Data = rawPay
+	out.Extensions = append([]wire.TLV(nil), f.Extensions...)
+	out.Reserved = append([]wire.Reserved(nil), f.Reserved...)
+	if f.MTUProbe.Padding != nil {
+		out.MTUProbe.Padding = cloneBytes(f.MTUProbe.Padding)
+	}
+	if f.Fragment.Bytes != nil {
+		out.Fragment.Bytes = rawPay
+	}
+	return &out
+}
+
+func cloneBytes(b []byte) []byte {
+	if b == nil {
+		return nil
+	}
+	out := make([]byte, len(b))
+	copy(out, b)
+	return out
+}

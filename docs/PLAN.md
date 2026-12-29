@@ -1097,6 +1097,7 @@ keep their numbers.
   `path_tx_mtu_bytes`, `underlay_msg_too_big_total`,
   `buffer_pool_gets_total`, `buffer_pool_allocs_total`,
   `buffer_pool_inuse_bytes`.
+- Status: in review.
 
 ### M8 Version handshake
 
@@ -1590,6 +1591,6 @@ encoding, are listed in
   octovpn-protocol in parallel. Until those documents exist, Go work uses
   the decisions in this plan and switches to the protocol documents when
   they land.
-- M6 is complete. The next tag is `v0.7.0`. Next implementation work is
-  M7 (UDP underlay and single path). The current vendored protocol pin
-  is `v1.0.0-draft.6`.
+- M6 is complete. The next tag is `v0.7.0`. M7 (UDP underlay and single
+  path) is in review. The current vendored protocol pin is
+  `v1.0.0-draft.6`.

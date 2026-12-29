@@ -7,6 +7,35 @@ tag, and a fresh Unreleased section stays at the top.
 
 ## Unreleased
 
+- M7 UDP underlay and single path: `internal/underlay` opens real UDP
+  sockets. Role `server` binds `listen` and accepts the first peer only.
+  Role `client` dials `remote` only. Each datagram is one frame. Don't
+  Fragment is set so an oversize send fails locally with `ErrMsgTooBig`.
+  Link MTU is read from the local interface. `internal/path` runs one
+  read goroutine and one write goroutine per path, encodes and decodes
+  with `internal/wire`, drops decode failures by catalog code, and uses
+  a `sync.Pool` for scratch buffers. Initial send PathMTU is
+  `min(config max, link MTU minus IP/UDP overhead)`. M7 carries decoded
+  frames without a Hello gate; that drop lands in M8. Tests cover a mem
+  pair, UDP loopback, a fake site, oversize send, decode errors, clean
+  shutdown, and generator-to-loop traffic over `127.0.0.1` and `::1`,
+  with counters asserted from registry JSON. Metrics:
+  `underlay_tx_bytes_total{path,family}`,
+  `underlay_rx_bytes_total{path,family}`,
+  `underlay_tx_datagrams_total{path,family}`,
+  `underlay_rx_datagrams_total{path,family}`,
+  `underlay_dial_errors_total{family}`,
+  `underlay_msg_too_big_total{path,family}`,
+  `path_tx_frames_total{path,family}`,
+  `path_rx_frames_total{path,family}`,
+  `path_tx_bytes_total{path,family}`,
+  `path_rx_bytes_total{path,family}`,
+  `path_link_mtu_bytes{path,family}`,
+  `path_tx_mtu_bytes{path,family}`,
+  `buffer_pool_gets_total`, `buffer_pool_puts_total`,
+  `buffer_pool_allocs_total`, `buffer_pool_inuse_bytes`. The package API
+  is in `docs/PATH.md`. M7 is in review.
+
 ## v0.7.0 (M6) — 2026-12-29
 
 M6 is complete. This tag records the loop, sink, and generator endpoints.
