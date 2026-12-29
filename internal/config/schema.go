@@ -106,6 +106,9 @@ func schemaIssue(ve *jsonschema.ValidationError) Issue {
 	if pathRoleIssue(path, reason, kind) {
 		return issue(msgcode.InvalidPathRole, path, reason)
 	}
+	if generatorIssue(path, reason) {
+		return issue(msgcode.InvalidGeneratorConfig, path, reason)
+	}
 	if path == "api.history" || strings.HasPrefix(path, "api.history.") {
 		if kind == "not" || strings.Contains(reason, "'not' failed") {
 			return issue(msgcode.HistoryWindowAndMemoryCap, "api.history", "history window and memory cap both set")
@@ -234,6 +237,15 @@ func siteIDIssue(path, reason string) bool {
 		return true
 	}
 	return strings.HasPrefix(path, "sites[") && strings.Contains(reason, "missing property 'id'")
+}
+
+func generatorIssue(path, reason string) bool {
+	for _, key := range []string{"packet_size", "rate_pps", "family", "count"} {
+		if strings.Contains(path, "."+key) || strings.Contains(reason, "'"+key+"'") {
+			return true
+		}
+	}
+	return strings.Contains(reason, "must be 'generator'")
 }
 
 func pathRoleIssue(path, reason, kind string) bool {

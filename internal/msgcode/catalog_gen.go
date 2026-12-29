@@ -56,6 +56,8 @@ const (
 	ReservedConfigKey           Code = "OVPN-E2007"
 	InvalidPathRole             Code = "OVPN-E2008"
 	InvalidRouteTable           Code = "OVPN-E2009"
+	UnsupportedAuthExtScheme    Code = "OVPN-W3005"
+	InvalidGeneratorConfig      Code = "OVPN-E2010"
 )
 
 var generated = []Entry{
@@ -608,5 +610,27 @@ var generated = []Entry{
 		IntroducedIn: "v1.0.0-draft.5",
 		DeprecatedIn: "",
 		Description:  "A route_table value is invalid, or a TAP endpoint set route_table. TAP adds no IP routes.",
+	},
+	{
+		Code:         UnsupportedAuthExtScheme,
+		Name:         "unsupported-auth-ext-scheme",
+		Severity:     "warning",
+		Subsystem:    "wire",
+		Message:      "unsupported auth/ext scheme",
+		Context:      []string{"path", "scheme"},
+		IntroducedIn: "v1.0.0-draft.7",
+		DeprecatedIn: "",
+		Description:  "Unsupported auth/ext scheme. A nonzero Auth / ext value with no negotiated scheme is dropped and counted.",
+	},
+	{
+		Code:         InvalidGeneratorConfig,
+		Name:         "invalid-generator-config",
+		Severity:     "error",
+		Subsystem:    "config",
+		Message:      "invalid generator config",
+		Context:      []string{"endpoint", "key"},
+		IntroducedIn: "v1.0.0-draft.7",
+		DeprecatedIn: "",
+		Description:  "A generator key is out of range, names an unknown family, or is set on a non-generator endpoint.",
 	},
 }

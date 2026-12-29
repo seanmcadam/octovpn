@@ -9,18 +9,21 @@ package opens no sockets. UDP belongs to M7. TCP belongs to M17.
 - `Endpoint`: `ReadPacket`, `WritePacket`, `MTU`, `SetMTU`, `Name`, `Close`.
 - Inner packets are IPv4 or IPv6. The family label comes from the version
   nibble.
-- Generator payload after the IP header: magic `OVG1`, `u64` sequence,
-  `u64` send timestamp in microseconds, and a flags byte whose bit 0 is
-  the reply marker.
+- Generator payload after the IP header: a 20-byte header with magic
+  `OVG1`, `u64` sequence starting at 1, and `u64` send timestamp in
+  microseconds, then zero padding to `packet_size`.
 - Loop swaps source and destination, recomputes the IPv4 header checksum,
-  and sets the reply marker on generator packets.
+  and leaves every other byte unchanged. A generator matches a reply by
+  sequence plus the swapped addresses.
 - Sink discards every written packet. `ReadPacket` waits until `Close`.
 
-Pinned protocol tag `v1.0.0-draft.6` allows endpoint `type` `loop`,
-`sink`, and `generator` with `name`. Generator `packet_size`, `interval`,
-and payload family keys are not in that schema. Tests and `octovpn-peer`
-choose those values as Go options and CLI flags. A daemon generator uses
-packet size 128, interval 0, and alternates ipv4 and ipv6 packets.
+Pinned protocol tag `v1.0.0-draft.7` allows generator keys `packet_size`
+(default 128), `rate_pps` (default 100), `family` (`ipv4`, `ipv6`, or
+`both`), and `count` (default 0, unlimited). Those keys are rejected on
+non-generator endpoints with `OVPN-E2010`. Inner protocol / Next Header
+is 253 and TTL / hop limit is 64. Default addresses are `192.0.2.1` /
+`192.0.2.2` and `2001:db8::1` / `2001:db8::2`. `family: both` alternates
+IPv4 then IPv6 on one shared sequence.
 
 ## API
 
@@ -31,8 +34,8 @@ func NewLoop(name string, opt Options) (*Loop, error)
 func NewSink(name string, opt Options) (*Sink, error)
 func NewGenerator(name string, opt Options) (*Generator, error)
 
-func BuildPacket(fam family.Family, seq, ts uint64, size int, reply bool) ([]byte, error)
-func ParsePacket(pkt []byte) (fam string, seq, ts uint64, reply bool, ok bool)
+func BuildPacket(fam family.Family, seq, ts uint64, size int) ([]byte, error)
+func ParsePacket(pkt []byte) (fam string, seq, ts uint64, ok bool)
 func Bounce(pkt []byte) ([]byte, error)
 func FamilyOf(pkt []byte) string
 ```
@@ -62,4 +65,5 @@ pretty JSON registry snapshot.
 - `gen_out_of_order_total{endpoint}`
 - `gen_rtt_seconds{endpoint}`
 
-Tests assert these series from registry JSON.
+Tests assert these series from registry JSON. Inner conformance vectors
+live in `testdata/inner/`.

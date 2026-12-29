@@ -20,7 +20,7 @@ func TestLoopModeWritesSnapshot(t *testing.T) {
 	family.Dual(t, func(t *testing.T, fam family.Family) {
 		dir := t.TempDir()
 		metricsPath := filepath.Join(dir, "metrics.json")
-		pkt, err := endpoint.BuildPacket(fam, 1, 1000, endpoint.DefaultPacketSize, false)
+		pkt, err := endpoint.BuildPacket(fam, 1, 1000, endpoint.DefaultPacketSize)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -37,9 +37,9 @@ func TestLoopModeWritesSnapshot(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		_, seq, _, reply, ok := endpoint.ParsePacket(bounced)
-		if !ok || !reply || seq != 1 {
-			t.Fatalf("bounce seq=%d reply=%v ok=%v", seq, reply, ok)
+		_, seq, _, ok := endpoint.ParsePacket(bounced)
+		if !ok || seq != 1 || !endpoint.IsLoopReply(bounced, endpoint.DefaultAddrs()) {
+			t.Fatalf("bounce seq=%d ok=%v", seq, ok)
 		}
 
 		raw, err := os.ReadFile(metricsPath)

@@ -32,7 +32,7 @@ func TestLoopBounceOrder(t *testing.T) {
 		const n = 10000
 		ctx := context.Background()
 		for i := 1; i <= n; i++ {
-			pkt, err := BuildPacket(fam, uint64(i), uint64(i)*1000, DefaultPacketSize, false)
+			pkt, err := BuildPacket(fam, uint64(i), uint64(i)*1000, DefaultPacketSize)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -43,9 +43,9 @@ func TestLoopBounceOrder(t *testing.T) {
 			if err != nil {
 				t.Fatalf("read %d: %v", i, err)
 			}
-			_, seq, _, reply, ok := ParsePacket(got)
-			if !ok || !reply || seq != uint64(i) {
-				t.Fatalf("packet %d: seq=%d reply=%v ok=%v", i, seq, reply, ok)
+			_, seq, _, ok := ParsePacket(got)
+			if !ok || seq != uint64(i) || !IsLoopReply(got, DefaultAddrs()) {
+				t.Fatalf("packet %d: seq=%d ok=%v", i, seq, ok)
 			}
 		}
 
@@ -72,7 +72,7 @@ func TestSinkDiscards(t *testing.T) {
 		}
 		defer sink.Close()
 
-		pkt, err := BuildPacket(fam, 1, 1, DefaultPacketSize, false)
+		pkt, err := BuildPacket(fam, 1, 1, DefaultPacketSize)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -112,9 +112,9 @@ func TestGeneratorStandalone(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			gotFam, seq, _, reply, ok := ParsePacket(pkt)
-			if !ok || reply || seq != uint64(i+1) || gotFam != string(fam) {
-				t.Fatalf("emit %d: fam=%s seq=%d reply=%v ok=%v", i, gotFam, seq, reply, ok)
+			gotFam, seq, _, ok := ParsePacket(pkt)
+			if !ok || seq != uint64(i+1) || gotFam != string(fam) {
+				t.Fatalf("emit %d: fam=%s seq=%d ok=%v", i, gotFam, seq, ok)
 			}
 			if len(pkt) != DefaultPacketSize {
 				t.Fatalf("size %d", len(pkt))
@@ -206,7 +206,7 @@ func TestLoopMTUDrop(t *testing.T) {
 		if err := loop.SetMTU(64); err != nil {
 			t.Fatal(err)
 		}
-		pkt, err := BuildPacket(fam, 1, 1, DefaultPacketSize, false)
+		pkt, err := BuildPacket(fam, 1, 1, DefaultPacketSize)
 		if err != nil {
 			t.Fatal(err)
 		}

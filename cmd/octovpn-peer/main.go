@@ -30,9 +30,10 @@ Usage:
 Flags:
   --mode MODE          loop, sink, or generator (required)
   --name NAME          endpoint name (default: the mode)
-  --family ipv4|ipv6   generator packet family (default: alternate both)
+  --family ipv4|ipv6|both  generator packet family (default both)
   --packet-size N      generator packet size (default 128)
-  --interval DURATION  generator emit interval (default 0)
+  --rate-pps N         generator packets per second (default 100)
+  --interval DURATION  generator emit interval; overrides --rate-pps when set
   --count N            generator packet count, 0 means until stop
   --metrics FILE       write the pretty JSON snapshot to FILE ("-" is stdout)
   --stdio              exchange 2-byte length-prefixed packets on stdin/stdout
@@ -62,8 +63,9 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	fs.SetOutput(stderr)
 	mode := fs.String("mode", "", "loop, sink, or generator")
 	name := fs.String("name", "", "endpoint name")
-	fam := fs.String("family", "", "ipv4 or ipv6")
+	fam := fs.String("family", "both", "ipv4, ipv6, or both")
 	size := fs.Int("packet-size", endpoint.DefaultPacketSize, "generator packet size")
+	rate := fs.Int("rate-pps", endpoint.DefaultRatePPS, "generator packets per second")
 	interval := fs.Duration("interval", 0, "generator emit interval")
 	count := fs.Int("count", 0, "generator packet count")
 	metricsPath := fs.String("metrics", "", "write snapshot JSON to FILE")
@@ -79,8 +81,12 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	if *name == "" {
 		*name = *mode
 	}
-	if *fam != "" && *fam != "ipv4" && *fam != "ipv6" {
-		fmt.Fprintf(stderr, "octovpn-peer: family %q is not ipv4 or ipv6\n", *fam)
+	if *fam != "ipv4" && *fam != "ipv6" && *fam != "both" {
+		fmt.Fprintf(stderr, "octovpn-peer: family %q is not ipv4, ipv6, or both\n", *fam)
+		return 2
+	}
+	if *rate < 1 {
+		fmt.Fprintf(stderr, "octovpn-peer: rate-pps %d is below 1\n", *rate)
 		return 2
 	}
 
@@ -103,11 +109,16 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	}
 	c.logger = lg
 
+	optFam := family.Family(*fam)
+	if *fam == "both" {
+		optFam = ""
+	}
 	opt := endpoint.Options{
 		Registry:   c.reg,
 		Logger:     c.logger,
-		Family:     family.Family(*fam),
+		Family:     optFam,
 		PacketSize: *size,
+		RatePPS:    *rate,
 		Interval:   *interval,
 		Count:      *count,
 	}

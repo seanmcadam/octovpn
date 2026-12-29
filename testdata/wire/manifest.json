@@ -1,5 +1,5 @@
 {
-  "protocol": "v1.0.0-draft.6",
+  "protocol": "v1.0.0-draft.7",
   "wire_version": 1,
   "vectors": [
     {
@@ -899,6 +899,45 @@
             "generator_sequence": 1,
             "send_timestamp_us": 1000000
           }
+        }
+      }
+    },
+    {
+      "name": "auth-ext-nonzero",
+      "protocol": "v1.0.0-draft.7",
+      "description": "Ping with Auth / ext 1 and no negotiated scheme. Drop and count as OVPN-W3005.",
+      "file": "auth-ext-nonzero.hex",
+      "hex": "0102000000010020000000000000000000000000000f4240a1b2c3d4000800010000000100000000",
+      "expect": {
+        "reject": {
+          "error_code": "OVPN-W3005",
+          "reason": "unsupported auth/ext scheme"
+        }
+      }
+    },
+    {
+      "name": "reserved-type-7",
+      "protocol": "v1.0.0-draft.7",
+      "description": "Well-formed frame with reserved Type 7. Treat as unknown type; drop and count; do not close the path.",
+      "file": "reserved-type-7.hex",
+      "hex": "0107000000010020000000000000000000000000000f4240a1b2c3d400000000",
+      "expect": {
+        "reject": {
+          "error_code": "OVPN-W3002",
+          "reason": "unknown frame type"
+        }
+      }
+    },
+    {
+      "name": "reserved-type-8",
+      "protocol": "v1.0.0-draft.7",
+      "description": "Well-formed frame with reserved Type 8. Treat as unknown type; drop and count; do not close the path.",
+      "file": "reserved-type-8.hex",
+      "hex": "0108000000010020000000000000000000000000000f4240a1b2c3d400000000",
+      "expect": {
+        "reject": {
+          "error_code": "OVPN-W3002",
+          "reason": "unknown frame type"
         }
       }
     }

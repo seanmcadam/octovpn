@@ -60,7 +60,9 @@ func (p *Path) Close() error
 - `path_rx_bytes_total{path,family}`
 - `path_link_mtu_bytes{path,family}`
 - `path_tx_mtu_bytes{path,family}`
-- `octovpn_wire_decode_errors_total{reason}`
+- `wire_decode_errors_total{reason}`
+- `octovpn_wire_decode_errors_total{reason}` (deprecated, still emitted)
+- `wire_unknown_type_total{type}`
 - `wire_reserved_nonzero_total{field}`
 - `buffer_pool_gets_total`
 - `buffer_pool_puts_total`

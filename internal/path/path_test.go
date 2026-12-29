@@ -43,7 +43,7 @@ func TestPathOverMemPair(t *testing.T) {
 		}
 		defer b.Close()
 
-		pkt, err := endpoint.BuildPacket(fam, 1, 1, endpoint.DefaultPacketSize, false)
+		pkt, err := endpoint.BuildPacket(fam, 1, 1, endpoint.DefaultPacketSize)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -79,7 +79,7 @@ func TestPathUDPLoopbackAndFakeSite(t *testing.T) {
 		site := make(chan *wire.Frame, 4)
 		go fakeSite(server, site)
 
-		pkt, err := endpoint.BuildPacket(fam, 7, 11, endpoint.DefaultPacketSize, false)
+		pkt, err := endpoint.BuildPacket(fam, 7, 11, endpoint.DefaultPacketSize)
 		if err != nil {
 			t.Fatal(err)
 		}

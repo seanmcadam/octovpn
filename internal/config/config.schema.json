@@ -296,7 +296,7 @@
           ]
         },
         "addresses": {
-          "description": "Local interface addresses as IPv4 or IPv6 prefixes. Used by tun and tap.",
+          "description": "Local interface addresses as IPv4 or IPv6 prefixes. Used by tun and tap. A generator MAY list source and destination addresses; see docs/ENDPOINTS.md.",
           "type": "array",
           "items": {
             "$ref": "#/$defs/ipPrefix"
@@ -317,8 +317,38 @@
           "description": "Listen address for a proxy endpoint. Proxy protocol and remaining proxy keys are added in milestone M22.",
           "$ref": "#/$defs/listenAddress"
         },
+        "packet_size": {
+          "description": "Generator inner packet size in bytes, including the IP header. Default 128. Minimum is the IP header plus the 20-byte generator header. Maximum is the endpoint MTU. Allowed only on generator endpoints.",
+          "type": "integer",
+          "minimum": 40,
+          "maximum": 1500,
+          "default": 128
+        },
+        "rate_pps": {
+          "description": "Generator send rate in packets per second. Default 100. MUST be at least 1. Allowed only on generator endpoints.",
+          "type": "integer",
+          "minimum": 1,
+          "default": 100
+        },
+        "family": {
+          "description": "Generator inner packet family: ipv4, ipv6, or both. Default both, alternating IPv4 then IPv6. Allowed only on generator endpoints.",
+          "type": "string",
+          "enum": [
+            "ipv4",
+            "ipv6",
+            "both"
+          ],
+          "default": "both"
+        },
+        "count": {
+          "description": "Total generator packets to send. 0 means unlimited. Default 0. Allowed only on generator endpoints.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 18446744073709551615,
+          "default": 0
+        },
         "route_table": {
-          "description": "Linux routing table name or number used when a TUN installs site prefix routes. Default main. TAP endpoints MUST NOT set this key. TAP MAC route keys are added in milestone M22.",
+          "description": "Linux routing table name or number used when a TUN installs site prefix routes. Default main. Only a tun endpoint MAY set this key.",
           "oneOf": [
             {
               "type": "integer",
@@ -397,6 +427,42 @@
             "properties": {
               "type": {
                 "const": "tun"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          }
+        },
+        {
+          "if": {
+            "anyOf": [
+              {
+                "required": [
+                  "packet_size"
+                ]
+              },
+              {
+                "required": [
+                  "rate_pps"
+                ]
+              },
+              {
+                "required": [
+                  "family"
+                ]
+              },
+              {
+                "required": [
+                  "count"
+                ]
+              }
+            ]
+          },
+          "then": {
+            "properties": {
+              "type": {
+                "const": "generator"
               }
             },
             "required": [

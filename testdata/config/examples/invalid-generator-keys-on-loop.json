@@ -1,0 +1,10 @@
+{
+  "endpoints": [
+    {
+      "name": "loop0",
+      "type": "loop",
+      "packet_size": 128,
+      "rate_pps": 100
+    }
+  ]
+}

@@ -7,6 +7,23 @@ tag, and a fresh Unreleased section stays at the top.
 
 ## Unreleased
 
+- Re-pin the vendored message catalog, config schema, config fixtures,
+  invalid-fixture catalog codes, wire vectors, and inner packet vectors
+  to octovpn-protocol tag `v1.0.0-draft.7` (tag object
+  `7b1140c1eb1f2a17005365c500c5cff058459d99`, commit
+  `5b68ed13bd8dc1c30c471e9d7b833d32f4911ddd`). Catalog codes
+  `OVPN-W3005` and `OVPN-E2010` are appended. A loop swaps inner source
+  and destination, recomputes the IPv4 header checksum, and leaves every
+  other byte unchanged. A generator writes a 20-byte `OVG1` header with
+  sequence and send timestamp and zero padding. Config keys
+  `packet_size`, `rate_pps`, `family`, and `count` are accepted on
+  generator endpoints and rejected with `OVPN-E2010` otherwise. Nonzero
+  Auth / ext with no scheme is `OVPN-W3005`. Types 7 and 8 are unknown
+  types (`OVPN-W3002`) and increment `wire_unknown_type_total{type}`.
+  Decode errors increment `wire_decode_errors_total{reason}` and the
+  deprecated `octovpn_wire_decode_errors_total{reason}`.
+  `wire_reserved_nonzero_total` is unchanged.
+
 ## v0.8.0 (M7) — 2026-12-29
 
 M7 is complete. This tag records the UDP underlay and single-path framing.
