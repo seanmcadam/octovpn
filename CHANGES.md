@@ -7,6 +7,10 @@ tag, and a fresh Unreleased section stays at the top.
 
 ## Unreleased
 
+## v0.8.0 (M7) — 2026-12-29
+
+M7 is complete. This tag records the UDP underlay and single-path framing.
+
 - M7 UDP underlay and single path: `internal/underlay` opens real UDP
   sockets. Role `server` binds `listen` and accepts the first peer only.
   Role `client` dials `remote` only. Each datagram is one frame. Don't
@@ -34,7 +38,8 @@ tag, and a fresh Unreleased section stays at the top.
   `path_tx_mtu_bytes{path,family}`,
   `buffer_pool_gets_total`, `buffer_pool_puts_total`,
   `buffer_pool_allocs_total`, `buffer_pool_inuse_bytes`. The package API
-  is in `docs/PATH.md`. M7 is in review.
+  is in `docs/PATH.md`.
+- Record M7 as complete. The next tag is `v0.8.0`.
 
 ## v0.7.0 (M6) — 2026-12-29
 
