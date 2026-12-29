@@ -10,7 +10,9 @@ tag, and a fresh Unreleased section stays at the top.
 - Add `docs/PLAN.md`, the Go implementation development plan for the
   rebuild (goals, decisions, layers, module layout, run modes, privileges,
   logging, milestones, tests, and release rules).
-- Replace the README: it now describes the rebuild, links `docs/PLAN.md`
-  and [octovpn-protocol](https://github.com/seanmcadam/octovpn-protocol),
-  and states that the old `vpn*` branches are reference-only.
+- Replace the README: it now describes the rebuild, links `docs/PLAN.md`,
+  [octovpn-protocol](https://github.com/seanmcadam/octovpn-protocol), and
+  [`art/`](art/), and states that the old `vpn*` branches are
+  reference-only.
+- Add logo art in `art/`: wordmark logo, logo without text, and round favicon.
 - Start this accumulating `CHANGES.md`.

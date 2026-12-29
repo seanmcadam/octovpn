@@ -16,4 +16,6 @@ to a protocol tag.
 The old `vpn*` branches (`vpn3`, `vpn4`, `vpn8`, `vpn9`, `vpndev`) are
 reference material only. They are not the implementation.
 
+Logo art is in [`art/`](art/).
+
 Release notes accumulate in [`CHANGES.md`](CHANGES.md).
