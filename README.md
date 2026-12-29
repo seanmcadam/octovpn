@@ -5,8 +5,8 @@ Go daemon that routes network traffic over multiple simultaneous paths.
 This repository is a from-scratch rebuild. Development happens on the `dev`
 branch. The Go implementation plan is in [`docs/PLAN.md`](docs/PLAN.md).
 
-M2 is complete. The next tag is `v0.3.0`. Next implementation work is M3
-(Linux privilege preflight).
+M3 is complete. The next tag is `v0.4.0`. Next implementation work is M4
+(wire codec from the octovpn-protocol spec).
 
 The language-neutral wire protocol, versioning rules, registries, and
 conformance vectors live in
@@ -40,8 +40,6 @@ without `CAP_NET_ADMIN` when the device already exists and is accessible:
 ```bash
 sudo ip tuntap add dev octo0 mode tun user "$USER"
 ```
-
-Install notes are in [`docs/INSTALL.md`](docs/INSTALL.md).
 
 Install notes for the sample systemd unit are in [`docs/INSTALL.md`](docs/INSTALL.md).
 The generated message catalog is [`docs/messages.md`](docs/messages.md).
