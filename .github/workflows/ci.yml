@@ -58,6 +58,9 @@ jobs:
             ./octovpncfg validate "$f"
           done
 
+      - name: libcap for preflight setcap check
+        run: sudo apt-get update && sudo apt-get install -y libcap2-bin
+
       - name: go test -race
         run: go test -race ./...
 

@@ -21,6 +21,28 @@ Validate a config with `octovpn check-config -config FILE` or
 `octovpncfg validate FILE`. `octovpncfg init` writes a minimal valid
 document.
 
+## Privileges
+
+octovpn runs without root using Linux capabilities. TUN or TAP endpoints
+need `CAP_NET_ADMIN`. A listener port below 1024 also needs
+`CAP_NET_BIND_SERVICE`. Grant only the capabilities the config requires:
+
+```bash
+sudo setcap 'cap_net_admin+ep' /usr/local/bin/octovpn
+```
+
+The sample systemd unit uses `AmbientCapabilities=CAP_NET_ADMIN`,
+`CapabilityBoundingSet=CAP_NET_ADMIN`, and `NoNewPrivileges=yes`.
+`octovpn check-privileges -config FILE` runs the startup check without
+starting the daemon. A pre-created TUN (`precreated: true`) can start
+without `CAP_NET_ADMIN` when the device already exists and is accessible:
+
+```bash
+sudo ip tuntap add dev octo0 mode tun user "$USER"
+```
+
+Install notes are in [`docs/INSTALL.md`](docs/INSTALL.md).
+
 Install notes for the sample systemd unit are in [`docs/INSTALL.md`](docs/INSTALL.md).
 The generated message catalog is [`docs/messages.md`](docs/messages.md).
 

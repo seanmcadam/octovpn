@@ -1,0 +1,11 @@
+{
+  "endpoints": [
+    {
+      "name": "octo0",
+      "type": "tun",
+      "addresses": [
+        "10.77.0.1/24"
+      ]
+    }
+  ]
+}

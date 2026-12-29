@@ -19,6 +19,7 @@ import (
 	"github.com/seanmcadam/octovpn/internal/metrics"
 	"github.com/seanmcadam/octovpn/internal/msgcode"
 	"github.com/seanmcadam/octovpn/internal/notify"
+	"github.com/seanmcadam/octovpn/internal/priv"
 	"github.com/seanmcadam/octovpn/internal/version"
 )
 
@@ -28,6 +29,7 @@ Usage:
   octovpn run [-config FILE] [-log-level LEVEL]
   octovpn connect [--peer ADDR] [-config FILE] [-log-level LEVEL]
   octovpn check-config -config FILE
+  octovpn check-privileges -config FILE
   octovpn debug-dump [-config FILE] [-out FILE] [-log-level LEVEL]
   octovpn version [--json]
   octovpn help [COMMAND]
@@ -91,6 +93,8 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return c.cmdConnect(args[1:])
 	case "check-config":
 		return c.cmdCheckConfig(args[1:])
+	case "check-privileges":
+		return c.cmdCheckPrivileges(args[1:])
 	case "debug-dump":
 		return c.cmdDebugDump(args[1:])
 	default:
@@ -298,6 +302,9 @@ func (c *cli) cmdRun(args []string) int {
 		fmt.Fprintf(c.stderr, "octovpn: %v\n", err)
 		return 2
 	}
+	if code := c.runPreflight(); code != 0 {
+		return code
+	}
 
 	sig := make(chan os.Signal, 2)
 	signal.Notify(sig, syscall.SIGHUP, syscall.SIGTERM, syscall.SIGINT)
@@ -363,6 +370,9 @@ func (c *cli) cmdConnect(args []string) int {
 		fmt.Fprintf(c.stderr, "octovpn: %v\n", err)
 		return 2
 	}
+	if code := c.runPreflight(); code != 0 {
+		return code
+	}
 	reason := "connect is a stub until the path engine lands"
 	if *peer != "" {
 		reason = reason + "; peer=" + *peer
@@ -370,6 +380,138 @@ func (c *cli) cmdConnect(args []string) int {
 	c.logger.Error(msgcode.StartupAborted, "core", reason, "")
 	fmt.Fprintf(c.stderr, "octovpn: %s %s\n", msgcode.StartupAborted, msgcode.Format(msgcode.StartupAborted, map[string]string{"reason": reason}))
 	return 1
+}
+
+func (c *cli) runPreflight() int {
+	res, err := priv.Check(c.cfg, priv.Options{})
+	if recErr := priv.Record(c.reg, res); recErr != nil {
+		c.logger.Error(msgcode.StartupFailed, "priv", recErr.Error(), "")
+		return 1
+	}
+	if len(res.OptionalMissing) > 0 {
+		c.logger.Warning(msgcode.MissingCapabilities, "priv", joinCapNames(res.OptionalMissing), "optional capabilities missing", "missing", joinCapNames(res.OptionalMissing))
+	}
+	if err != nil {
+		return c.reportPreflightFailure(res, err)
+	}
+	if len(res.Degraded) > 0 {
+		for _, name := range res.Degraded {
+			c.logger.Warning(msgcode.PrecreatedTunDegraded, "priv", "pre-created tun without capabilities", "pre-created tun without capabilities", "endpoint", name)
+		}
+		if !log.InSystemd() {
+			fmt.Fprintf(c.stderr, "octovpn: %s pre-created tun without capabilities; starting in degraded mode\n", msgcode.PrecreatedTunDegraded)
+			for _, hint := range res.CreateHints {
+				fmt.Fprintf(c.stderr, "  create with: %s\n", hint)
+			}
+			fmt.Fprintf(c.stderr, "  MTU or address changes need CAP_NET_ADMIN and will warn instead of failing\n")
+		}
+	}
+	c.logger.Info(msgcode.DaemonReady, "priv", "preflight", "capability preflight passed",
+		"required", joinCapNames(res.Required),
+		"effective", joinCapNames(effectiveCaps(res)),
+		"missing", joinCapNames(res.Missing),
+	)
+	return 0
+}
+
+func (c *cli) reportPreflightFailure(res priv.Result, err error) int {
+	missing := joinCapNames(res.Missing)
+	endpoint := ""
+	if len(res.Reasons) > 0 {
+		endpoint = res.Reasons[0].Reason
+	}
+	c.logger.Error(msgcode.MissingCapabilities, "priv", missing, "missing capabilities",
+		"missing", missing,
+		"endpoint", endpoint,
+		"fix", setcapFix(res),
+		"systemd", systemdFix(res),
+	)
+	c.logger.Error(msgcode.CapabilityPreflightAborted, "priv", "capability preflight failed", "")
+	if !log.InSystemd() {
+		fmt.Fprintf(c.stderr, "octovpn: %s\n", err.Error())
+	} else {
+		fmt.Fprintf(c.stderr, "  fix: %s\n", systemdFix(res))
+	}
+	return 1
+}
+
+func (c *cli) cmdCheckPrivileges(args []string) int {
+	fs := flag.NewFlagSet("check-privileges", flag.ContinueOnError)
+	fs.SetOutput(c.stderr)
+	configPath := fs.String("config", "", "config file")
+	levelFlag := fs.String("log-level", "", "syslog log level (overrides config)")
+	if err := fs.Parse(args); err != nil {
+		return 2
+	}
+	if *configPath == "" {
+		fmt.Fprintln(c.stderr, "octovpn: check-privileges requires -config FILE")
+		return 2
+	}
+	if err := c.loadConfig(*configPath); err != nil {
+		fmt.Fprintf(c.stderr, "octovpn: %v\n", err)
+		return 1
+	}
+	if err := c.setupLog(*levelFlag); err != nil {
+		fmt.Fprintf(c.stderr, "octovpn: %v\n", err)
+		return 2
+	}
+	res, err := priv.Check(c.cfg, priv.Options{})
+	if recErr := priv.Record(c.reg, res); recErr != nil {
+		fmt.Fprintf(c.stderr, "octovpn: %v\n", recErr)
+		return 1
+	}
+	if err != nil {
+		return c.reportPreflightFailure(res, err)
+	}
+	fmt.Fprintf(c.stdout, "preflight ok\n")
+	fmt.Fprintf(c.stdout, "required: %s\n", joinCapNames(res.Required))
+	fmt.Fprintf(c.stdout, "effective: %s\n", joinCapNames(effectiveCaps(res)))
+	if len(res.Degraded) > 0 {
+		fmt.Fprintf(c.stdout, "degraded: %s\n", strings.Join(res.Degraded, ","))
+	}
+	return 0
+}
+
+func joinCapNames(caps []priv.Cap) string {
+	if len(caps) == 0 {
+		return "(none)"
+	}
+	names := make([]string, len(caps))
+	for i, cap := range caps {
+		names[i] = cap.Name()
+	}
+	return strings.Join(names, ",")
+}
+
+func effectiveCaps(res priv.Result) []priv.Cap {
+	var out []priv.Cap
+	for _, cap := range []priv.Cap{priv.CapNetAdmin, priv.CapNetBindService, priv.CapNetRaw} {
+		if res.Caps.Has(cap) {
+			out = append(out, cap)
+		}
+	}
+	return out
+}
+
+func setcapFix(res priv.Result) string {
+	needed := res.Required
+	if len(needed) == 0 {
+		needed = res.Missing
+	}
+	return fmt.Sprintf("sudo setcap '%s+ep' %s", joinCapNames(needed), res.Exe)
+}
+
+func systemdFix(res priv.Result) string {
+	needed := res.Required
+	if len(needed) == 0 {
+		needed = res.Missing
+	}
+	names := make([]string, len(needed))
+	for i, cap := range needed {
+		names[i] = cap.SystemdName()
+	}
+	joined := strings.Join(names, " ")
+	return fmt.Sprintf("AmbientCapabilities=%s CapabilityBoundingSet=%s NoNewPrivileges=yes", joined, joined)
 }
 
 func (c *cli) cmdCheckConfig(args []string) int {
@@ -391,11 +533,20 @@ func (c *cli) cmdCheckConfig(args []string) int {
 }
 
 type dumpFile struct {
-	Version string          `json:"version"`
-	Commit  string          `json:"commit"`
-	Config  json.RawMessage `json:"config,omitempty"`
-	Metrics json.RawMessage `json:"metrics"`
-	Logs    []log.Record    `json:"logs"`
+	Version   string          `json:"version"`
+	Commit    string          `json:"commit"`
+	Config    json.RawMessage `json:"config,omitempty"`
+	Metrics   json.RawMessage `json:"metrics"`
+	Logs      []log.Record    `json:"logs"`
+	Preflight dumpPreflight   `json:"preflight"`
+}
+
+type dumpPreflight struct {
+	OK        bool     `json:"ok"`
+	Required  []string `json:"required"`
+	Effective []string `json:"effective"`
+	Missing   []string `json:"missing"`
+	Degraded  []string `json:"degraded,omitempty"`
 }
 
 func (c *cli) cmdDebugDump(args []string) int {
@@ -415,6 +566,8 @@ func (c *cli) cmdDebugDump(args []string) int {
 		fmt.Fprintf(c.stderr, "octovpn: %v\n", err)
 		return 2
 	}
+	res, _ := priv.Check(c.cfg, priv.Options{})
+	_ = priv.Record(c.reg, res)
 
 	snap := c.reg.Snapshot()
 	snap.Version = version.String()
@@ -429,6 +582,13 @@ func (c *cli) cmdDebugDump(args []string) int {
 		Commit:  version.Commit,
 		Metrics: json.RawMessage(metricsBuf.b),
 		Logs:    c.logger.Ring().Snapshot(),
+		Preflight: dumpPreflight{
+			OK:        res.OK,
+			Required:  capNameList(res.Required),
+			Effective: capNameList(effectiveCaps(res)),
+			Missing:   capNameList(res.Missing),
+			Degraded:  res.Degraded,
+		},
 	}
 	if *configPath != "" && c.cfg != nil {
 		redacted := redactConfig(c.cfg)
@@ -457,6 +617,14 @@ func (c *cli) cmdDebugDump(args []string) int {
 		return 1
 	}
 	return 0
+}
+
+func capNameList(caps []priv.Cap) []string {
+	out := make([]string, len(caps))
+	for i, cap := range caps {
+		out[i] = cap.Name()
+	}
+	return out
 }
 
 func redactConfig(cfg *config.Config) *config.Config {
