@@ -6,8 +6,9 @@ func boolPtr(v bool) *bool    { return &v }
 func intPtr(v int) *int       { return &v }
 func int64Ptr(v int64) *int64 { return &v }
 
-// Normative adaptive scheduler defaults. The matching config keys are
-// reserved in this Draft and MUST be rejected (OVPN-E2007).
+// Reserved adaptive keys. Thresholds in protocol section 8.8 are fixed
+// spec constants. These names stay rejected (OVPN-E2007). The values
+// below are unused leftovers kept for the reserved-key tests.
 const (
 	DefaultDemoteLossRatio  = 0.05
 	DefaultRecoverLossRatio = 0.02

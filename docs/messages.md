@@ -1,6 +1,6 @@
 # Message catalog
 
-Generated from `internal/msgcode/messages.json`, vendored from [octovpn-protocol](https://github.com/seanmcadam/octovpn-protocol) tag `v1.0.0-draft.18`. Do not edit by hand; run `go generate ./internal/msgcode`.
+Generated from `internal/msgcode/messages.json`, vendored from [octovpn-protocol](https://github.com/seanmcadam/octovpn-protocol) tag `v1.0.0-draft.19`. Do not edit by hand; run `go generate ./internal/msgcode`.
 
 Codes are append-only. A code never changes number or meaning and is never reused.
 
@@ -64,6 +64,7 @@ Codes are append-only. A code never changes number or meaning and is never reuse
 | `OVPN-E2013` | `faux-script-order` | error | config | faux script order | path, index | v1.0.0-draft.11 |
 | `OVPN-W9004` | `fauxtun-invalid-frame` | warning | endpoint | fauxtun invalid frame | endpoint, reason | v1.0.0-draft.11 |
 | `OVPN-W9005` | `fauxtap-invalid-frame` | warning | endpoint | fauxtap invalid frame | endpoint, reason | v1.0.0-draft.11 |
+| `OVPN-W5006` | `site-state-change` | warning | sched | site state change | site, from, to | v1.0.0-draft.19 |
 
 ## `OVPN-N1001`
 
@@ -296,4 +297,8 @@ fauxtun dropped an invalid injected frame. The drop is counted and is not fatal.
 ## `OVPN-W9005`
 
 fauxtap dropped an invalid injected frame. The drop is counted and is not fatal.
+
+## `OVPN-W5006`
+
+Site state changed. Context from and to are OK, DEGRADED, or DOWN.
 

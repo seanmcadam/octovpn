@@ -1202,17 +1202,18 @@ keep their numbers.
 - Metrics: `sched_wasted_copies_total`, `sched_failovers_total`.
 - Status: complete. The next tag is `v0.15.0`.
 
-### M14 Loss adaptation
+### M14 Path quality
 
-- Scope: demote a path above a loss threshold to Degraded; raise m while
-  end-to-end loss is above target; lower it after a hold time (Q8 A).
-- Tests: fake clock scenarios for raise, hold, lower; thresholds fixed
-  here.
-- Accept: `go test -race ./internal/sched -run Adapt`; redundancy level
-  and change counters checked in metrics. Docs and `CHANGES.md` updated
-  before tagging.
-- Metrics: `sched_redundancy_changes_total{direction}`,
-  `path_demotions_total`.
+- Scope: sliding-window loss bands, adaptive ping rates, the 3 s
+  liveness rule, quality-aware ranking when `adaptive` is true, and
+  `site_state`. Adaptive raise and lower of `m` stays deferred.
+- Tests: fake clock window and liveness boundaries, quality vectors,
+  ranking with mixed bands, `site_state` transitions, `adaptive=false`,
+  and a 3-path UDP case that excludes then readmits a MAJOR_LOSS path.
+- Accept: `go test -race ./internal/path ./internal/sched ./internal/site`;
+  quality vectors pass; docs and `CHANGES.md` updated before tagging.
+- Metrics: `path_quality{path}`, `path_quality_changes_total{path,from,to}`,
+  `site_state{site}`.
 
 ### M15 Remote netns harness
 
@@ -1606,6 +1607,5 @@ encoding, are listed in
   octovpn-protocol in parallel. Until those documents exist, Go work uses
   the decisions in this plan and switches to the protocol documents when
   they land.
-- M13 is complete. The next tag is `v0.15.0`. Next implementation work
-  is M14 (loss adaptation), which ships as `v0.16.0`. The current
-  vendored protocol pin is `v1.0.0-draft.18`.
+- M14 is in progress on this branch. The next tag is `v0.16.0`. The
+  current vendored protocol pin is `v1.0.0-draft.19`.

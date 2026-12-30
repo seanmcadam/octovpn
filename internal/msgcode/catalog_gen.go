@@ -64,6 +64,7 @@ const (
 	FauxScriptOrder             Code = "OVPN-E2013"
 	FauxtunInvalidFrame         Code = "OVPN-W9004"
 	FauxtapInvalidFrame         Code = "OVPN-W9005"
+	SiteStateChange             Code = "OVPN-W5006"
 )
 
 var generated = []Entry{
@@ -704,5 +705,16 @@ var generated = []Entry{
 		IntroducedIn: "v1.0.0-draft.11",
 		DeprecatedIn: "",
 		Description:  "fauxtap dropped an invalid injected frame. The drop is counted and is not fatal.",
+	},
+	{
+		Code:         SiteStateChange,
+		Name:         "site-state-change",
+		Severity:     "warning",
+		Subsystem:    "sched",
+		Message:      "site state change",
+		Context:      []string{"site", "from", "to"},
+		IntroducedIn: "v1.0.0-draft.19",
+		DeprecatedIn: "",
+		Description:  "Site state changed. Context from and to are OK, DEGRADED, or DOWN.",
 	},
 }

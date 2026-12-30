@@ -16,6 +16,7 @@ const (
 	EventLoss
 	EventSaturated
 	EventRTT
+	EventQuality
 )
 
 func (k PathEventKind) String() string {
@@ -30,6 +31,8 @@ func (k PathEventKind) String() string {
 		return "saturated"
 	case EventRTT:
 		return "rtt"
+	case EventQuality:
+		return "quality"
 	default:
 		return "unknown"
 	}
@@ -43,6 +46,8 @@ type PathStats struct {
 	HaveRTT     bool
 	RTTVar      time.Duration
 	LossRatio   float64
+	Quality     int
+	Completed   int
 	InFlight    int
 	InFlightCap int
 	TxFrames    uint64

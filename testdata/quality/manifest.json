@@ -1,0 +1,2266 @@
+{
+  "protocol": "v1.0.0-draft.19",
+  "vectors": [
+    {
+      "name": "boundary-0.002",
+      "protocol": "v1.0.0-draft.19",
+      "kind": "band",
+      "description": "L = 0.002 is UP. The next loss above that boundary is MINOR_LOSS.",
+      "completed": 1000,
+      "lost": 2,
+      "expect": {
+        "band": "UP",
+        "loss_ratio": 0.002
+      }
+    },
+    {
+      "name": "boundary-0.002-above",
+      "protocol": "v1.0.0-draft.19",
+      "kind": "band",
+      "completed": 1000,
+      "lost": 3,
+      "expect": {
+        "band": "MINOR_LOSS",
+        "loss_ratio": 0.003
+      }
+    },
+    {
+      "name": "boundary-0.007",
+      "protocol": "v1.0.0-draft.19",
+      "kind": "band",
+      "description": "L = 0.007 is DEGRADED. Just below that boundary is MINOR_LOSS.",
+      "completed": 1000,
+      "lost": 7,
+      "expect": {
+        "band": "DEGRADED",
+        "loss_ratio": 0.007
+      }
+    },
+    {
+      "name": "boundary-0.007-below",
+      "protocol": "v1.0.0-draft.19",
+      "kind": "band",
+      "completed": 1000,
+      "lost": 6,
+      "expect": {
+        "band": "MINOR_LOSS",
+        "loss_ratio": 0.006
+      }
+    },
+    {
+      "name": "boundary-0.020",
+      "protocol": "v1.0.0-draft.19",
+      "kind": "band",
+      "description": "L = 0.020 is MAJOR_LOSS. Just below that boundary is DEGRADED and usable.",
+      "completed": 1000,
+      "lost": 20,
+      "expect": {
+        "band": "MAJOR_LOSS",
+        "loss_ratio": 0.02
+      }
+    },
+    {
+      "name": "boundary-0.020-below",
+      "protocol": "v1.0.0-draft.19",
+      "kind": "band",
+      "completed": 1000,
+      "lost": 19,
+      "expect": {
+        "band": "DEGRADED",
+        "loss_ratio": 0.019
+      }
+    },
+    {
+      "name": "boundary-0.050",
+      "protocol": "v1.0.0-draft.19",
+      "kind": "band",
+      "description": "L = 0.050 is DOWN. Just below that boundary is MAJOR_LOSS.",
+      "completed": 1000,
+      "lost": 50,
+      "expect": {
+        "band": "DOWN",
+        "loss_ratio": 0.05
+      }
+    },
+    {
+      "name": "boundary-0.050-below",
+      "protocol": "v1.0.0-draft.19",
+      "kind": "band",
+      "completed": 1000,
+      "lost": 49,
+      "expect": {
+        "band": "MAJOR_LOSS",
+        "loss_ratio": 0.049
+      }
+    },
+    {
+      "name": "unsampled-zero-pings",
+      "protocol": "v1.0.0-draft.19",
+      "kind": "band",
+      "completed": 0,
+      "lost": 0,
+      "expect": {
+        "band": "UP"
+      }
+    },
+    {
+      "name": "lifecycle-not-up",
+      "protocol": "v1.0.0-draft.19",
+      "kind": "band",
+      "lifecycle": "Hello",
+      "completed": 1000,
+      "lost": 0,
+      "expect": {
+        "band": "DOWN"
+      }
+    },
+    {
+      "name": "window-last-1000",
+      "protocol": "v1.0.0-draft.19",
+      "kind": "band",
+      "description": "Only the last 1000 completed pings count. An earlier loss slides out of the window.",
+      "samples": [
+        1,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "expect": {
+        "band": "UP",
+        "loss_ratio": 0.0
+      }
+    },
+    {
+      "name": "rank-mixed-bands",
+      "protocol": "v1.0.0-draft.19",
+      "kind": "rank",
+      "adaptive": true,
+      "description": "Usable band ranks before SRTT. MAJOR_LOSS is not eligible. An unsampled UP path ranks after sampled UP paths and before a worse band.",
+      "paths": [
+        {
+          "id": 1,
+          "lifecycle": "Up",
+          "completed": 1000,
+          "lost": 10,
+          "srtt_ms": 5
+        },
+        {
+          "id": 2,
+          "lifecycle": "Up",
+          "completed": 1000,
+          "lost": 0,
+          "srtt_ms": 40
+        },
+        {
+          "id": 3,
+          "lifecycle": "Up",
+          "completed": 1000,
+          "lost": 30,
+          "srtt_ms": 1
+        },
+        {
+          "id": 4,
+          "lifecycle": "Up",
+          "completed": 0,
+          "lost": 0,
+          "srtt_ms": null
+        }
+      ],
+      "expect": {
+        "order": [
+          2,
+          4,
+          1
+        ]
+      }
+    },
+    {
+      "name": "site-state-transitions",
+      "protocol": "v1.0.0-draft.19",
+      "kind": "site",
+      "adaptive": true,
+      "want": 2,
+      "paths": [
+        {
+          "id": 1,
+          "lifecycle": "Up",
+          "completed": 1000,
+          "lost": 0
+        },
+        {
+          "id": 2,
+          "lifecycle": "Up",
+          "completed": 1000,
+          "lost": 30
+        }
+      ],
+      "expect": {
+        "site_state": "DEGRADED"
+      }
+    },
+    {
+      "name": "site-state-down",
+      "protocol": "v1.0.0-draft.19",
+      "kind": "site",
+      "adaptive": true,
+      "want": 1,
+      "paths": [
+        {
+          "id": 1,
+          "lifecycle": "Up",
+          "completed": 1000,
+          "lost": 50
+        }
+      ],
+      "expect": {
+        "site_state": "DOWN"
+      }
+    },
+    {
+      "name": "site-state-ok",
+      "protocol": "v1.0.0-draft.19",
+      "kind": "site",
+      "adaptive": true,
+      "want": 2,
+      "paths": [
+        {
+          "id": 1,
+          "lifecycle": "Up",
+          "completed": 1000,
+          "lost": 0
+        },
+        {
+          "id": 2,
+          "lifecycle": "Probing",
+          "completed": 1000,
+          "lost": 2
+        }
+      ],
+      "expect": {
+        "site_state": "OK"
+      }
+    },
+    {
+      "name": "liveness-10ps-silence",
+      "protocol": "v1.0.0-draft.19",
+      "kind": "liveness",
+      "rate": "usable",
+      "description": "At 10/s, 3 s of total silence takes the path lifecycle Down.",
+      "now_ms": 6000,
+      "pings": [
+        {
+          "sent_ms": 0
+        },
+        {
+          "sent_ms": 100
+        },
+        {
+          "sent_ms": 200
+        },
+        {
+          "sent_ms": 300
+        },
+        {
+          "sent_ms": 400
+        },
+        {
+          "sent_ms": 500
+        },
+        {
+          "sent_ms": 600
+        },
+        {
+          "sent_ms": 700
+        },
+        {
+          "sent_ms": 800
+        },
+        {
+          "sent_ms": 900
+        },
+        {
+          "sent_ms": 1000
+        },
+        {
+          "sent_ms": 1100
+        },
+        {
+          "sent_ms": 1200
+        },
+        {
+          "sent_ms": 1300
+        },
+        {
+          "sent_ms": 1400
+        },
+        {
+          "sent_ms": 1500
+        },
+        {
+          "sent_ms": 1600
+        },
+        {
+          "sent_ms": 1700
+        },
+        {
+          "sent_ms": 1800
+        },
+        {
+          "sent_ms": 1900
+        },
+        {
+          "sent_ms": 2000
+        },
+        {
+          "sent_ms": 2100
+        },
+        {
+          "sent_ms": 2200
+        },
+        {
+          "sent_ms": 2300
+        },
+        {
+          "sent_ms": 2400
+        },
+        {
+          "sent_ms": 2500
+        },
+        {
+          "sent_ms": 2600
+        },
+        {
+          "sent_ms": 2700
+        },
+        {
+          "sent_ms": 2800
+        },
+        {
+          "sent_ms": 2900
+        },
+        {
+          "sent_ms": 3000
+        },
+        {
+          "sent_ms": 3100
+        },
+        {
+          "sent_ms": 3200
+        },
+        {
+          "sent_ms": 3300
+        },
+        {
+          "sent_ms": 3400
+        },
+        {
+          "sent_ms": 3500
+        },
+        {
+          "sent_ms": 3600
+        },
+        {
+          "sent_ms": 3700
+        },
+        {
+          "sent_ms": 3800
+        },
+        {
+          "sent_ms": 3900
+        },
+        {
+          "sent_ms": 4000
+        },
+        {
+          "sent_ms": 4100
+        },
+        {
+          "sent_ms": 4200
+        },
+        {
+          "sent_ms": 4300
+        },
+        {
+          "sent_ms": 4400
+        },
+        {
+          "sent_ms": 4500
+        },
+        {
+          "sent_ms": 4600
+        },
+        {
+          "sent_ms": 4700
+        },
+        {
+          "sent_ms": 4800
+        },
+        {
+          "sent_ms": 4900
+        },
+        {
+          "sent_ms": 5000
+        },
+        {
+          "sent_ms": 5100
+        },
+        {
+          "sent_ms": 5200
+        },
+        {
+          "sent_ms": 5300
+        },
+        {
+          "sent_ms": 5400
+        },
+        {
+          "sent_ms": 5500
+        },
+        {
+          "sent_ms": 5600
+        },
+        {
+          "sent_ms": 5700
+        },
+        {
+          "sent_ms": 5800
+        },
+        {
+          "sent_ms": 5900
+        },
+        {
+          "sent_ms": 6000
+        }
+      ],
+      "expect": {
+        "lifecycle": "Down"
+      }
+    },
+    {
+      "name": "liveness-10ps-one-pong",
+      "protocol": "v1.0.0-draft.19",
+      "kind": "liveness",
+      "rate": "usable",
+      "description": "At 10/s, one Pong answered inside the window keeps the path Up.",
+      "now_ms": 6000,
+      "pings": [
+        {
+          "sent_ms": 0
+        },
+        {
+          "sent_ms": 100
+        },
+        {
+          "sent_ms": 200
+        },
+        {
+          "sent_ms": 300
+        },
+        {
+          "sent_ms": 400
+        },
+        {
+          "sent_ms": 500
+        },
+        {
+          "sent_ms": 600
+        },
+        {
+          "sent_ms": 700
+        },
+        {
+          "sent_ms": 800
+        },
+        {
+          "sent_ms": 900
+        },
+        {
+          "sent_ms": 1000
+        },
+        {
+          "sent_ms": 1100
+        },
+        {
+          "sent_ms": 1200
+        },
+        {
+          "sent_ms": 1300
+        },
+        {
+          "sent_ms": 1400
+        },
+        {
+          "sent_ms": 1500
+        },
+        {
+          "sent_ms": 1600
+        },
+        {
+          "sent_ms": 1700
+        },
+        {
+          "sent_ms": 1800
+        },
+        {
+          "sent_ms": 1900
+        },
+        {
+          "sent_ms": 2000
+        },
+        {
+          "sent_ms": 2100
+        },
+        {
+          "sent_ms": 2200
+        },
+        {
+          "sent_ms": 2300
+        },
+        {
+          "sent_ms": 2400
+        },
+        {
+          "sent_ms": 2500
+        },
+        {
+          "sent_ms": 2600
+        },
+        {
+          "sent_ms": 2700
+        },
+        {
+          "sent_ms": 2800
+        },
+        {
+          "sent_ms": 2900
+        },
+        {
+          "sent_ms": 3000
+        },
+        {
+          "sent_ms": 3100
+        },
+        {
+          "sent_ms": 3200
+        },
+        {
+          "sent_ms": 3300
+        },
+        {
+          "sent_ms": 3400
+        },
+        {
+          "sent_ms": 3500
+        },
+        {
+          "sent_ms": 3600
+        },
+        {
+          "sent_ms": 3700
+        },
+        {
+          "sent_ms": 3800
+        },
+        {
+          "sent_ms": 3900
+        },
+        {
+          "sent_ms": 4000,
+          "pong_ms": 4500
+        },
+        {
+          "sent_ms": 4100
+        },
+        {
+          "sent_ms": 4200
+        },
+        {
+          "sent_ms": 4300
+        },
+        {
+          "sent_ms": 4400
+        },
+        {
+          "sent_ms": 4500
+        },
+        {
+          "sent_ms": 4600
+        },
+        {
+          "sent_ms": 4700
+        },
+        {
+          "sent_ms": 4800
+        },
+        {
+          "sent_ms": 4900
+        },
+        {
+          "sent_ms": 5000
+        },
+        {
+          "sent_ms": 5100
+        },
+        {
+          "sent_ms": 5200
+        },
+        {
+          "sent_ms": 5300
+        },
+        {
+          "sent_ms": 5400
+        },
+        {
+          "sent_ms": 5500
+        },
+        {
+          "sent_ms": 5600
+        },
+        {
+          "sent_ms": 5700
+        },
+        {
+          "sent_ms": 5800
+        },
+        {
+          "sent_ms": 5900
+        },
+        {
+          "sent_ms": 6000
+        }
+      ],
+      "expect": {
+        "lifecycle": "Up"
+      }
+    },
+    {
+      "name": "liveness-20ps-silence",
+      "protocol": "v1.0.0-draft.19",
+      "kind": "liveness",
+      "rate": "major",
+      "description": "At 20/s, 3 s of total silence takes the path lifecycle Down.",
+      "now_ms": 6000,
+      "pings": [
+        {
+          "sent_ms": 0
+        },
+        {
+          "sent_ms": 50
+        },
+        {
+          "sent_ms": 100
+        },
+        {
+          "sent_ms": 150
+        },
+        {
+          "sent_ms": 200
+        },
+        {
+          "sent_ms": 250
+        },
+        {
+          "sent_ms": 300
+        },
+        {
+          "sent_ms": 350
+        },
+        {
+          "sent_ms": 400
+        },
+        {
+          "sent_ms": 450
+        },
+        {
+          "sent_ms": 500
+        },
+        {
+          "sent_ms": 550
+        },
+        {
+          "sent_ms": 600
+        },
+        {
+          "sent_ms": 650
+        },
+        {
+          "sent_ms": 700
+        },
+        {
+          "sent_ms": 750
+        },
+        {
+          "sent_ms": 800
+        },
+        {
+          "sent_ms": 850
+        },
+        {
+          "sent_ms": 900
+        },
+        {
+          "sent_ms": 950
+        },
+        {
+          "sent_ms": 1000
+        },
+        {
+          "sent_ms": 1050
+        },
+        {
+          "sent_ms": 1100
+        },
+        {
+          "sent_ms": 1150
+        },
+        {
+          "sent_ms": 1200
+        },
+        {
+          "sent_ms": 1250
+        },
+        {
+          "sent_ms": 1300
+        },
+        {
+          "sent_ms": 1350
+        },
+        {
+          "sent_ms": 1400
+        },
+        {
+          "sent_ms": 1450
+        },
+        {
+          "sent_ms": 1500
+        },
+        {
+          "sent_ms": 1550
+        },
+        {
+          "sent_ms": 1600
+        },
+        {
+          "sent_ms": 1650
+        },
+        {
+          "sent_ms": 1700
+        },
+        {
+          "sent_ms": 1750
+        },
+        {
+          "sent_ms": 1800
+        },
+        {
+          "sent_ms": 1850
+        },
+        {
+          "sent_ms": 1900
+        },
+        {
+          "sent_ms": 1950
+        },
+        {
+          "sent_ms": 2000
+        },
+        {
+          "sent_ms": 2050
+        },
+        {
+          "sent_ms": 2100
+        },
+        {
+          "sent_ms": 2150
+        },
+        {
+          "sent_ms": 2200
+        },
+        {
+          "sent_ms": 2250
+        },
+        {
+          "sent_ms": 2300
+        },
+        {
+          "sent_ms": 2350
+        },
+        {
+          "sent_ms": 2400
+        },
+        {
+          "sent_ms": 2450
+        },
+        {
+          "sent_ms": 2500
+        },
+        {
+          "sent_ms": 2550
+        },
+        {
+          "sent_ms": 2600
+        },
+        {
+          "sent_ms": 2650
+        },
+        {
+          "sent_ms": 2700
+        },
+        {
+          "sent_ms": 2750
+        },
+        {
+          "sent_ms": 2800
+        },
+        {
+          "sent_ms": 2850
+        },
+        {
+          "sent_ms": 2900
+        },
+        {
+          "sent_ms": 2950
+        },
+        {
+          "sent_ms": 3000
+        },
+        {
+          "sent_ms": 3050
+        },
+        {
+          "sent_ms": 3100
+        },
+        {
+          "sent_ms": 3150
+        },
+        {
+          "sent_ms": 3200
+        },
+        {
+          "sent_ms": 3250
+        },
+        {
+          "sent_ms": 3300
+        },
+        {
+          "sent_ms": 3350
+        },
+        {
+          "sent_ms": 3400
+        },
+        {
+          "sent_ms": 3450
+        },
+        {
+          "sent_ms": 3500
+        },
+        {
+          "sent_ms": 3550
+        },
+        {
+          "sent_ms": 3600
+        },
+        {
+          "sent_ms": 3650
+        },
+        {
+          "sent_ms": 3700
+        },
+        {
+          "sent_ms": 3750
+        },
+        {
+          "sent_ms": 3800
+        },
+        {
+          "sent_ms": 3850
+        },
+        {
+          "sent_ms": 3900
+        },
+        {
+          "sent_ms": 3950
+        },
+        {
+          "sent_ms": 4000
+        },
+        {
+          "sent_ms": 4050
+        },
+        {
+          "sent_ms": 4100
+        },
+        {
+          "sent_ms": 4150
+        },
+        {
+          "sent_ms": 4200
+        },
+        {
+          "sent_ms": 4250
+        },
+        {
+          "sent_ms": 4300
+        },
+        {
+          "sent_ms": 4350
+        },
+        {
+          "sent_ms": 4400
+        },
+        {
+          "sent_ms": 4450
+        },
+        {
+          "sent_ms": 4500
+        },
+        {
+          "sent_ms": 4550
+        },
+        {
+          "sent_ms": 4600
+        },
+        {
+          "sent_ms": 4650
+        },
+        {
+          "sent_ms": 4700
+        },
+        {
+          "sent_ms": 4750
+        },
+        {
+          "sent_ms": 4800
+        },
+        {
+          "sent_ms": 4850
+        },
+        {
+          "sent_ms": 4900
+        },
+        {
+          "sent_ms": 4950
+        },
+        {
+          "sent_ms": 5000
+        },
+        {
+          "sent_ms": 5050
+        },
+        {
+          "sent_ms": 5100
+        },
+        {
+          "sent_ms": 5150
+        },
+        {
+          "sent_ms": 5200
+        },
+        {
+          "sent_ms": 5250
+        },
+        {
+          "sent_ms": 5300
+        },
+        {
+          "sent_ms": 5350
+        },
+        {
+          "sent_ms": 5400
+        },
+        {
+          "sent_ms": 5450
+        },
+        {
+          "sent_ms": 5500
+        },
+        {
+          "sent_ms": 5550
+        },
+        {
+          "sent_ms": 5600
+        },
+        {
+          "sent_ms": 5650
+        },
+        {
+          "sent_ms": 5700
+        },
+        {
+          "sent_ms": 5750
+        },
+        {
+          "sent_ms": 5800
+        },
+        {
+          "sent_ms": 5850
+        },
+        {
+          "sent_ms": 5900
+        },
+        {
+          "sent_ms": 5950
+        },
+        {
+          "sent_ms": 6000
+        }
+      ],
+      "expect": {
+        "lifecycle": "Down"
+      }
+    },
+    {
+      "name": "liveness-quality-down-three-lost",
+      "protocol": "v1.0.0-draft.19",
+      "kind": "liveness",
+      "rate": "down",
+      "description": "At the quality DOWN rate, 3 consecutive lost Pings take the path Down.",
+      "now_ms": 13000,
+      "pings": [
+        {
+          "sent_ms": 0
+        },
+        {
+          "sent_ms": 5000
+        },
+        {
+          "sent_ms": 10000
+        }
+      ],
+      "expect": {
+        "lifecycle": "Down"
+      }
+    },
+    {
+      "name": "liveness-quality-down-two-lost",
+      "protocol": "v1.0.0-draft.19",
+      "kind": "liveness",
+      "rate": "down",
+      "now_ms": 8000,
+      "pings": [
+        {
+          "sent_ms": 0
+        },
+        {
+          "sent_ms": 5000
+        }
+      ],
+      "expect": {
+        "lifecycle": "Up"
+      }
+    },
+    {
+      "name": "liveness-exactly-3s",
+      "protocol": "v1.0.0-draft.19",
+      "kind": "liveness",
+      "rate": "usable",
+      "description": "A Pong at exactly 3 s is on time. A Ping with no Pong at exactly 3 s is lost.",
+      "now_ms": 6000,
+      "pings": [
+        {
+          "sent_ms": 0
+        },
+        {
+          "sent_ms": 100
+        },
+        {
+          "sent_ms": 200
+        },
+        {
+          "sent_ms": 300
+        },
+        {
+          "sent_ms": 400
+        },
+        {
+          "sent_ms": 500
+        },
+        {
+          "sent_ms": 600
+        },
+        {
+          "sent_ms": 700
+        },
+        {
+          "sent_ms": 800
+        },
+        {
+          "sent_ms": 900
+        },
+        {
+          "sent_ms": 1000
+        },
+        {
+          "sent_ms": 1100
+        },
+        {
+          "sent_ms": 1200
+        },
+        {
+          "sent_ms": 1300
+        },
+        {
+          "sent_ms": 1400
+        },
+        {
+          "sent_ms": 1500
+        },
+        {
+          "sent_ms": 1600
+        },
+        {
+          "sent_ms": 1700
+        },
+        {
+          "sent_ms": 1800
+        },
+        {
+          "sent_ms": 1900
+        },
+        {
+          "sent_ms": 2000
+        },
+        {
+          "sent_ms": 2100
+        },
+        {
+          "sent_ms": 2200
+        },
+        {
+          "sent_ms": 2300
+        },
+        {
+          "sent_ms": 2400
+        },
+        {
+          "sent_ms": 2500
+        },
+        {
+          "sent_ms": 2600
+        },
+        {
+          "sent_ms": 2700
+        },
+        {
+          "sent_ms": 2800
+        },
+        {
+          "sent_ms": 2900
+        },
+        {
+          "sent_ms": 3000,
+          "pong_ms": 6000
+        },
+        {
+          "sent_ms": 3100
+        },
+        {
+          "sent_ms": 3200
+        },
+        {
+          "sent_ms": 3300
+        },
+        {
+          "sent_ms": 3400
+        },
+        {
+          "sent_ms": 3500
+        },
+        {
+          "sent_ms": 3600
+        },
+        {
+          "sent_ms": 3700
+        },
+        {
+          "sent_ms": 3800
+        },
+        {
+          "sent_ms": 3900
+        },
+        {
+          "sent_ms": 4000
+        },
+        {
+          "sent_ms": 4100
+        },
+        {
+          "sent_ms": 4200
+        },
+        {
+          "sent_ms": 4300
+        },
+        {
+          "sent_ms": 4400
+        },
+        {
+          "sent_ms": 4500
+        },
+        {
+          "sent_ms": 4600
+        },
+        {
+          "sent_ms": 4700
+        },
+        {
+          "sent_ms": 4800
+        },
+        {
+          "sent_ms": 4900
+        },
+        {
+          "sent_ms": 5000
+        },
+        {
+          "sent_ms": 5100
+        },
+        {
+          "sent_ms": 5200
+        },
+        {
+          "sent_ms": 5300
+        },
+        {
+          "sent_ms": 5400
+        },
+        {
+          "sent_ms": 5500
+        },
+        {
+          "sent_ms": 5600
+        },
+        {
+          "sent_ms": 5700
+        },
+        {
+          "sent_ms": 5800
+        },
+        {
+          "sent_ms": 5900
+        },
+        {
+          "sent_ms": 6000
+        }
+      ],
+      "expect": {
+        "lifecycle": "Up"
+      }
+    },
+    {
+      "name": "liveness-fewer-than-3",
+      "protocol": "v1.0.0-draft.19",
+      "kind": "liveness",
+      "rate": "usable",
+      "description": "Fewer than 3 Pings in the elapsed window does not take the path Down.",
+      "now_ms": 6000,
+      "pings": [
+        {
+          "sent_ms": 0
+        },
+        {
+          "sent_ms": 3000
+        }
+      ],
+      "expect": {
+        "lifecycle": "Up"
+      }
+    }
+  ]
+}

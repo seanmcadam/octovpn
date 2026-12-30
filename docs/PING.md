@@ -1,22 +1,52 @@
-# Ping, stats, and limiter
+# Ping, stats, and path quality
 
-`internal/path` runs M9 liveness after a path reaches Up.
+`internal/path` runs liveness after a path reaches Up. Quality bands
+follow protocol sections 8.3 and 8.8.
 
 ## Shapes
 
-- `PathStats`: state, SRTT, HaveRTT, RTTVar, loss ratio, in-flight, cap,
-  frames, bits/s.
+- `PathStats`: state, SRTT, HaveRTT, RTTVar, window loss ratio, quality
+  band, completed-ping count, in-flight, cap, frames, bits/s.
 - `PathEvent`: Up, Down, Loss, Saturated, RTT.
 - `Limiter`: one shared cap for pings and data.
 
-## Defaults
+## Quality
 
-Ping interval 1 s, Pong timeout 3 s, Down after 3 lost pings. In-flight
-cap 32, minimum 3. SRTT uses RFC 6298. Loss is an EWMA of hit/miss.
-Bandwidth is a 1 s rate from byte counters.
+Loss is `lost/completed` over the last 1000 completed pings. In-flight
+pings stay out of the window until a Pong or the Pong timeout. A Pong
+at exactly 3 s is on time. Until 1000 pings complete, classify on the
+pings completed so far. Zero completed pings are unsampled and UP.
 
-A full limiter returns `ErrSaturated` and emits Saturated. Down still
-waits for 3 lost pings. Closing lasts only long enough to enter Down.
-After ping Down the path reconnects with the M8 backoff.
+| Band | `path_quality` | Loss ratio | Usable |
+| --- | --- | --- | --- |
+| UP | 0 | `L <= 0.002` | yes |
+| MINOR_LOSS | 1 | `0.002 < L < 0.007` | yes |
+| DEGRADED | 2 | `0.007 <= L < 0.020` | yes |
+| MAJOR_LOSS | 3 | `0.020 <= L < 0.050` | no |
+| DOWN | 4 | `L >= 0.050` | no |
+
+Quality applies only while lifecycle is Up or Probing. A path that is
+not Up reports quality DOWN. Band transitions apply immediately.
+`path_loss_ratio` is the window ratio.
+
+## Ping rate and liveness
+
+While Up, the ping rate is 10/s in a usable band, 20/s in MAJOR_LOSS,
+and 1 every 5 s in quality DOWN. Unsampled paths use the usable rate.
+
+A path goes lifecycle Down when every Ping in the fully timed-out last
+3 s is lost, at least 3 such Pings were sent, and no Pong arrived in
+the last 3 s. At the quality DOWN rate, 3 consecutive lost Pings take
+the path Down.
+
+Pong timeout default is 3 s. In-flight cap default is 64, minimum 3.
+The cap is 64 so a 20/s MAJOR_LOSS path can keep 3 s of Pings in
+flight. SRTT uses RFC 6298. Bandwidth is a 1 s rate from byte counters.
+
+A full limiter returns `ErrSaturated` and emits Saturated. Closing
+lasts only long enough to enter Down. After ping Down the path
+reconnects with the M8 backoff.
 
 `Stats()` and `Events()` are the parent surface. The HTTP API is later.
+
+Quality vectors live in `testdata/quality/`.

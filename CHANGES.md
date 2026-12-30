@@ -7,6 +7,25 @@ tag, and a fresh Unreleased section stays at the top.
 
 ## Unreleased
 
+- Classify path loss from a sliding window of the last 1000 completed
+  pings. Bands are UP, MINOR_LOSS, DEGRADED, MAJOR_LOSS, and DOWN.
+  `path_loss_ratio` is the window ratio. Quality is DOWN while the path
+  is not Up.
+- Ping at 10/s while usable, 20/s in MAJOR_LOSS, and 1 every 5 s in
+  quality DOWN. Lifecycle Down follows the draft.19 3 s silence rule.
+- When `scheduler.adaptive` is true, select only usable bands and rank
+  by band, then SRTT, then path id. When `adaptive` is false, keep
+  draft.18 selection and still report bands.
+- Export `path_quality{path}`, `path_quality_changes_total{path,from,to}`,
+  and `site_state{site}`. Log `OVPN-W5006` on every site-state change.
+- Raise the default in-flight cap from 32 to 64 so a 20/s path can keep
+  3 s of Pings in flight.
+- Re-pin the message catalog, config schema, metrics registry, and
+  wire, inner, scheduler, dedup, quality, and faux vectors to
+  octovpn-protocol tag `v1.0.0-draft.19` (tag object
+  `a48a641aa962725c08714f1e71a1d4ed4a6dbc2f`, commit
+  `f35a00aacb0223c36d8df24d3adda7e60fc25be9`).
+
 ## v0.15.0 (M13) — 2026-12-30
 
 M13 is complete. This tag records multipath send, per-site Session and

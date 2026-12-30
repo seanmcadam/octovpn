@@ -21,8 +21,9 @@ a new Session.
 
 ## Send
 
-The site observes path state and RTT, then sends on the scheduler's
-current `1+m_extra` selection in rank order. Flags bit 2 is set on every
+The site observes path state, RTT, and quality, then sends on the
+scheduler's current `1+m_extra` selection in rank order. When
+`adaptive` is true, MAJOR_LOSS and quality DOWN paths are not eligible. Flags bit 2 is set on every
 copy when the packet is sent on more than one path, and clear when it is
 sent on one path. If a selected path returns `ErrSaturated` or
 `ErrNotReady`, that copy is skipped and counted. The remaining copies
@@ -54,6 +55,9 @@ that value is `OVPN-E2011`.
 - `sched_selected_paths{site}`
 - `sched_failovers_total{site}`
 - `sched_wasted_copies_total{site}`
+- `site_state{site}`
+- `path_quality{path}`
+- `path_quality_changes_total{path,from,to}`
 
 Drop reasons are `no_path`, `send`, `endpoint`, `not_data`, `saturated`,
 and `not_ready`.

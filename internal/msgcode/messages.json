@@ -1,7 +1,7 @@
 {
   "registry": "messages",
   "append_only": true,
-  "protocol": "v1.0.0-draft.18",
+  "protocol": "v1.0.0-draft.19",
   "notes": "Shared append-only warning, error, notice, and crit catalog for octovpn and octorsvpn. Scheme: OVPN- plus severity letter (E, W, N) plus four digits; the first digit is the subsystem (1 core and startup, 2 config, 3 wire, 4 path and underlay, 5 site/scheduler/MTU/fragmentation, 6 privileges, 7 handshake and version, 8 API and web, 9 endpoint and TUN). A code never changes number or meaning and is never reused. Wire codes in registry/error-codes.json keep their assigned codes and meanings; this catalog is the full operational set. Mapping: every code in registry/error-codes.json MUST appear here with the same code and name. HelloAck and Close carry the four-digit catalog number. Catalog numbers are unique across W and E severities.",
   "error_codes_mapping": {
     "source": "registry/error-codes.json",
@@ -832,6 +832,21 @@
       "introduced_in": "v1.0.0-draft.11",
       "deprecated_in": "",
       "description": "fauxtap dropped an invalid injected frame. The drop is counted and is not fatal."
+    },
+    {
+      "code": "OVPN-W5006",
+      "name": "site-state-change",
+      "severity": "warning",
+      "subsystem": "sched",
+      "message": "site state change",
+      "context": [
+        "site",
+        "from",
+        "to"
+      ],
+      "introduced_in": "v1.0.0-draft.19",
+      "deprecated_in": "",
+      "description": "Site state changed. Context from and to are OK, DEGRADED, or DOWN."
     }
   ]
 }
