@@ -26,7 +26,7 @@ tag, and a fresh Unreleased section stays at the top.
   `site_drops_total{site,reason}`.
 - Loopback accept covers IPv4 and IPv6 underlay with IPv4 and IPv6 inner
   packets, daemon-to-daemon and daemon-to-peer.
-- Raise `coverage-baseline.json` to the CI measurement of 77.4%.
+- Raise `coverage-baseline.json` to the CI measurement of 77.5%.
 - Report total test coverage on every CI run, comment the numbers on
   pull requests, and fail a pull request when coverage falls more than
   0.2 percentage points below the committed baseline or rises by more
