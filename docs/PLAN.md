@@ -106,7 +106,7 @@ registry items is in octovpn-protocol.
 | Dual stack | Testing runs on IPv4 and IPv6 at every step: underlay, inner traffic, API and web listeners, config, MTU, and ICMP (added 2026-12-29) |
 | Linux privileges | Run without root using file or ambient capabilities; startup preflight exits non-zero with fix instructions when caps are missing (added 2026-12-29) |
 | Run modes | systemd daemon (`Type=notify`) and foreground CLI, one shared code path (added 2026-12-29) |
-| Version | Annotated `v*` tags in SemVer format. M12 is complete; the next tag is `v0.13.0`. Untagged builds fall back to `v0.0.1-dev`. ldflags from `git describe`. Hello/HelloAck is the first exchange on each path |
+| Version | Annotated `v*` tags in SemVer format. Fauxtun is complete; the next tag is `v0.14.0`. Untagged builds fall back to `v0.0.1-dev`. ldflags from `git describe`. Hello/HelloAck is the first exchange on each path |
 | B note | QUIC is a post-1.0 optional underlay (P1) |
 | Logging | `log/slog` with syslog levels set in config, context and source location on every record, stacks at ERR and above (added 2026-12-29) |
 | Branching | Development on `dev`; numbered PR branches; standard merges after Sean's Merge (added 2026-12-29) |
@@ -150,7 +150,7 @@ which the path would read instead of probing.
 | Spec ownership | Normative wire spec, protocol versioning, registries, compatibility table, and conformance vectors live in [octovpn-protocol](https://github.com/seanmcadam/octovpn-protocol), consumed by octovpn as a git submodule pinned to a protocol tag, and by the Rust implementation octorsvpn |
 | Compatibility | Hello carries wire version, protocol release, implementation id, software version, and feature bits; compatibility uses the wire version plus the maintained table of compatible releases; the higher end decides with its backward-looking table and sends the verdict in HelloAck; the lower end accepts it |
 | Branching | All development on `dev`; PR branches `<NNNN>-<slug>` targeting `dev`; standard merges only, after Sean says Merge; old `vpn*` branches kept until M10 (first end-to-end loopback run), then tagged `archive/<branch>` and deleted after Sean confirms |
-| Version numbering | Annotated `vX.Y.Z` tags, no GitHub Releases unless asked; while X=0, Y is the main-track milestone number and Z the iteration; Y+1 and Z=0 when a milestone completes; M12 is complete and the next tag is `v0.13.0`; main track ends at M22, then `v1.0.0`; X and O track work ships as Z bumps in the current Y |
+| Version numbering | Annotated `vX.Y.Z` tags, no GitHub Releases unless asked; while X=0, Y is the main-track milestone number and Z the iteration; Y+1 and Z=0 when a milestone completes; Fauxtun is complete and the next tag is `v0.14.0`; main track ends at M22, then `v1.0.0`; X and O track work ships as Z bumps in the current Y |
 | Release documentation | Every tag update MUST include the matching documentation updates. Each tag's changes are recorded in an accumulating root `CHANGES.md`, newest first, with an Unreleased section at the top that is moved into a tag section at release. Applies to octovpn and octovpn-protocol |
 | Web UI content | Home page graphs network bandwidth, interface bandwidth, latency, loss; drill-down per local interface, per remote site, per network interface (path) |
 
@@ -832,16 +832,17 @@ follows M22.
 | M10 | Loopback end to end: generator to path to loop and back to sink | M2, M6, M9, M8 | v0.10.x |
 | M11 | Dedup window (4096, 64-bit IDs) | M4 | v0.11.x |
 | M12 | Scheduler N / N+1 / N+m | M9 | v0.12.x |
-| M13 | Multi-path in process with redundancy and dedup | M10, M11, M12 | v0.13.x |
-| M14 | Loss adaptation: demotion and redundancy raise | M13 | v0.14.x |
-| M15 | Remote netns harness with netem | M10 | v0.15.x |
-| M16 | Per-path MTU discovery in each direction, validation against config max, re-probe | M9 | v0.16.x |
-| M17 | TCP underlay and fallback | M7, M15 | v0.17.x |
-| M18 | Site and route table, multiple sites | M13 | v0.18.x |
-| M19 | Site MTU = smallest send payload MTU, interface MTU updates with rate limits | M13, M16 | v0.19.x |
-| M20 | Per-path fragmentation and reassembly, joined with dedup | M4, M11, M19 | v0.20.x |
-| M21 | TUN endpoint, TUN MTU from site MTU, ICMP too-big, capability check and pre-created TUN | M15, M18, M19, M3 | v0.21.x |
-| M22 | TAP and userspace proxy endpoints | M21 | v0.22.x |
+| Faux | Fauxtun device stand-in | M12 | v0.14.0 |
+| M13 | Multi-path in process with redundancy and dedup | M10, M11, M12, Faux | v0.15.x |
+| M14 | Loss adaptation: demotion and redundancy raise | M13 | v0.16.x |
+| M15 | Remote netns harness with netem | M10 | v0.17.x |
+| M16 | Per-path MTU discovery in each direction, validation against config max, re-probe | M9 | v0.18.x |
+| M17 | TCP underlay and fallback | M7, M15 | v0.19.x |
+| M18 | Site and route table, multiple sites | M13 | v0.20.x |
+| M19 | Site MTU = smallest send payload MTU, interface MTU updates with rate limits | M13, M16 | v0.21.x |
+| M20 | Per-path fragmentation and reassembly, joined with dedup | M4, M11, M19 | v0.22.x |
+| M21 | TUN endpoint, TUN MTU from site MTU, ICMP too-big, capability check and pre-created TUN | M15, M18, M19, M3 | v0.23.x |
+| M22 | TAP and userspace proxy endpoints | M21 | v0.24.x |
 | P1 | QUIC underlay (post-1.0) | M17 | after v1.0.0 |
 | X1 | Protector hook at the underlay boundary | M7 | v0.7.x or later |
 | X2 | Auth plug-in | X1 | v0.7.x or later |
@@ -1181,6 +1182,12 @@ keep their numbers.
 - Metrics: `sched_shortfall_total`, `sched_reselect_total`,
   `sched_selected_paths`. Unlabeled until M13.
 - Status: complete. The next tag is `v0.13.0`.
+
+### Fauxtun
+
+- Scope: unprivileged `fauxtun` device, config-directory script paths,
+  and the draft.17 protocol pin.
+- Status: complete. The next tag is `v0.14.0`.
 
 ### M13 Multi-path in process
 
@@ -1547,7 +1554,8 @@ traffic as the spec requires.
   asks.
 - While X=0, Y is the main-track milestone number being worked on and Z
   the iteration within it. When a milestone completes, Y becomes Y+1 and
-  Z resets to 0. M12 is complete. The next tag is `v0.13.0`.
+  Z resets to 0. Fauxtun is complete. The next tag is `v0.14.0`.
+  M13 ships as `v0.15.0`, and later main-track milestones shift by one.
 - X and O track work does not get its own Y; it ships as Z bumps within
   the current main-track Y.
 - The main track ends at M22. When M22 is complete, the version goes to
@@ -1597,6 +1605,6 @@ encoding, are listed in
   octovpn-protocol in parallel. Until those documents exist, Go work uses
   the decisions in this plan and switches to the protocol documents when
   they land.
-- M12 is complete. The next tag is `v0.13.0`. Next implementation work is
-  M13 (multi-path in process with redundancy and dedup). The current
-  vendored protocol pin is `v1.0.0-draft.15`.
+- Fauxtun is complete. The next tag is `v0.14.0`. Next implementation work
+  is M13 (multi-path in process with redundancy and dedup). The current
+  vendored protocol pin is `v1.0.0-draft.17`.

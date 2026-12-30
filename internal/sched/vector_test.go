@@ -67,7 +67,7 @@ func TestSchedVectors(t *testing.T) {
 	if err := json.Unmarshal(raw, &man); err != nil {
 		t.Fatal(err)
 	}
-	if man.Protocol != "v1.0.0-draft.15" {
+	if man.Protocol != "v1.0.0-draft.17" {
 		t.Fatalf("sched manifest protocol %q", man.Protocol)
 	}
 	if len(man.Vectors) == 0 {

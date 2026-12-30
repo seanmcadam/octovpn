@@ -920,17 +920,17 @@
           ]
         },
         "inject": {
-          "description": "JSON-lines script of frames to inject.",
+          "description": "JSON-lines script of frames to inject. A relative path resolves against the directory that contains the config file. An absolute path is used as written. The process working directory is never consulted. A missing file is a startup config error (OVPN-E2001).",
           "type": "string",
           "minLength": 1
         },
         "capture": {
-          "description": "JSON-lines file that receives every frame the site writes.",
+          "description": "JSON-lines file that receives every frame the site writes. A relative path resolves against the directory that contains the config file. An absolute path is used as written. The process working directory is never consulted.",
           "type": "string",
           "minLength": 1
         },
         "expect": {
-          "description": "Optional JSON-lines file of expected captured frames.",
+          "description": "Optional JSON-lines file of expected captured frames. A relative path resolves against the directory that contains the config file. An absolute path is used as written. The process working directory is never consulted.",
           "type": "string",
           "minLength": 1
         },

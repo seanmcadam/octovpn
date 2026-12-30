@@ -1,7 +1,7 @@
 # Path scheduler
 
 `internal/sched` is the M12 scheduler from protocol tag
-`v1.0.0-draft.15`, section 8.7. It is family-independent. M13 wires it
+`v1.0.0-draft.17`, section 8.7. It is family-independent. M13 wires it
 into the site loop. Until then the site loop does not call it.
 
 ## Redundancy

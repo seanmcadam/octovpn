@@ -6,7 +6,7 @@
       "type": "tun",
       "device": {
         "type": "fauxtun",
-        "inject": "vectors/faux/fauxtun-ipv4-roundtrip.jsonl",
+        "inject": "../../vectors/faux/fauxtun-ipv4-roundtrip.jsonl",
         "capture": "capture.jsonl",
         "mtu": 1500
       }

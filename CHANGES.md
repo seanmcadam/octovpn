@@ -7,18 +7,29 @@ tag, and a fresh Unreleased section stays at the top.
 
 ## Unreleased
 
+## v0.14.0 (fauxtun) — 2026-12-30
+
+Fauxtun is complete. This tag records the faux TUN stand-in and the
+re-pin to octovpn-protocol `v1.0.0-draft.17`.
+
 - Add `fauxtun` in `internal/endpoint`. A `tun` endpoint whose device
   type is `fauxtun` injects JSON-lines frames, captures site writes, and
   checks an optional expect file. Invalid inject frames are dropped,
   counted in `fauxtun_invalid_total{reason}`, and logged as
   `OVPN-W9004`. A decrease in inject `t_us` is `OVPN-E2013`. A missing
   inject file is `OVPN-E2001`. Relative faux paths resolve against the
-  config file directory. `ApplyDefaults` fills faux `mtu` 1500.
-  Faux vectors are vendored from octovpn-protocol tag
-  `v1.0.0-draft.16` (tag object
-  `54c947e03cdef9248d5670141327d485b643df95`, commit
-  `edd876cd5e51f474b0c40530fb5babb371ec64e2`). The rest of the protocol
-  pin stays `v1.0.0-draft.15`.
+  config file directory. The process working directory is not consulted.
+  `ApplyDefaults` fills faux `mtu` 1500.
+- Re-pin the message catalog, config schema, config fixtures,
+  compatibility table, and wire, inner, scheduler, and faux vectors to
+  octovpn-protocol tag `v1.0.0-draft.17` (tag object
+  `b51083bd1e400a9103c4d666246dedf5d7d7a445`, commit
+  `ef66c81077e555e63a820550df7683eb473dbd86`). Draft.16 and draft.17
+  are included in this pin. Draft.17 makes config-directory resolution
+  of faux script paths normative and rewrites `valid-fauxtun.json` and
+  `valid-fauxtap.json` to fixture-directory-relative paths.
+- Record fauxtun completion. The next tag is `v0.14.0`. Next
+  implementation work is M13, which ships as `v0.15.0`.
 
 ## v0.13.0 (M12) — 2026-12-30
 
