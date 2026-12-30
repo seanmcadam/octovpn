@@ -38,14 +38,14 @@ func TestPingRTTAndLossFakeClock(t *testing.T) {
 	for time.Now().Before(deadline) {
 		if metricAtLeast(reg, MetricPingsSent, metrics.Labels{"path": "a", "family": "ipv4"}, 1) &&
 			metricAtLeast(reg, MetricPingsSent, metrics.Labels{"path": "b", "family": "ipv4"}, 1) &&
-			a.live.haveRTT && b.live.haveRTT {
+			pathHasRTT(a) && pathHasRTT(b) {
 			break
 		}
 		_ = clock.BlockUntil(1)
 		clock.Advance(10 * time.Millisecond)
 		time.Sleep(time.Millisecond)
 	}
-	if !a.live.haveRTT {
+	if !pathHasRTT(a) {
 		t.Fatal("expected RTT sample after pong")
 	}
 	waitMetricAtLeast(t, reg, MetricPingsSent, metrics.Labels{"path": "a", "family": "ipv4"}, 1)
@@ -217,6 +217,12 @@ func openMemHandshake(t *testing.T, pair *mempath.Pair, reg *metrics.Registry, c
 		t.Fatal(err)
 	}
 	return a, b
+}
+
+func pathHasRTT(p *Path) bool {
+	p.live.mu.Lock()
+	defer p.live.mu.Unlock()
+	return p.live.haveRTT
 }
 
 func metricAtLeast(reg *metrics.Registry, name string, labels metrics.Labels, want float64) bool {
