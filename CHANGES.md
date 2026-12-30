@@ -9,7 +9,8 @@ tag, and a fresh Unreleased section stays at the top.
 
 - Report total test coverage on every CI run, comment the numbers on
   pull requests, and fail a pull request when coverage falls below the
-  committed baseline or rises without raising that baseline.
+  committed baseline or rises by more than 0.1 percentage point without
+  raising that baseline.
 
 ## v0.10.0 (M9) — 2026-12-29
 

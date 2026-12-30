@@ -173,23 +173,35 @@ jobs:
           if step_summary:
               with open(step_summary, "a", encoding="utf-8") as fh:
                   fh.write(summary)
-          print(summary, end="")
+          print(summary, end="", flush=True)
 
           if event != "pull_request":
               raise SystemExit(0)
 
+          # The same command currently lands on 75.1% or 75.2% for this
+          # tree, so a 0.1 rise is treated as noise for the ratchet.
+          noise = 0.1
           failures = []
           if baseline is None:
-              if pr_baseline != measured:
+              if pr_baseline is None:
                   failures.append(
                       "base branch has no coverage-baseline.json; "
+                      f"set coverage-baseline.json total_percent to {measured:.1f}"
+                  )
+              elif measured < pr_baseline:
+                  failures.append(
+                      f"coverage {measured:.1f}% is below baseline {pr_baseline:.1f}%"
+                  )
+              elif measured > round1(pr_baseline + noise) and pr_baseline != measured:
+                  failures.append(
+                      f"coverage rose to {measured:.1f}%; "
                       f"set coverage-baseline.json total_percent to {measured:.1f}"
                   )
           elif measured < baseline:
               failures.append(
                   f"coverage {measured:.1f}% is below baseline {baseline:.1f}%"
               )
-          elif measured > baseline and pr_baseline != measured:
+          elif measured > round1(baseline + noise) and pr_baseline != measured:
               failures.append(
                   f"coverage rose to {measured:.1f}%; "
                   f"set coverage-baseline.json total_percent to {measured:.1f}"

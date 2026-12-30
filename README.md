@@ -60,6 +60,7 @@ Logo art is in [`art/`](art/).
 CI records total statement coverage on every run and comments the
 numbers on each pull request. A pull request fails when coverage falls
 below `coverage-baseline.json` on the base branch, and when coverage
-rises the pull request must raise that baseline to the new value.
+rises by more than 0.1 percentage point the pull request must raise
+that baseline to the new value.
 
 Release notes accumulate in [`CHANGES.md`](CHANGES.md).
