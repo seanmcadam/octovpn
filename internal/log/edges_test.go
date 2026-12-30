@@ -4,6 +4,7 @@ package log
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"io"
 	"log/slog"
@@ -137,11 +138,11 @@ func TestHandleWriteErrorAndDisabledSlog(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if quiet.Slog().Enabled(nil, slog.LevelInfo) {
+	if quiet.Slog().Enabled(context.TODO(), slog.LevelInfo) {
 		t.Fatal("INFO enabled at ERR")
 	}
 	quiet.SetSubsystems(map[string]Level{"path": LevelDebug})
-	if !quiet.Slog().Enabled(nil, slog.LevelDebug) {
+	if !quiet.Slog().Enabled(context.TODO(), slog.LevelDebug) {
 		t.Fatal("subsystem override should enable debug in Enabled()")
 	}
 }
