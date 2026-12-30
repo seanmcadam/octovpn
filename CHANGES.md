@@ -17,6 +17,7 @@ tag, and a fresh Unreleased section stays at the top.
   the rate fields under the same lock `Stats()` uses.
 - Cover handshake, write, and ping branches that previously depended on
   timing, so repeated CI coverage runs stay stable.
+- Raise the coverage baseline to the CI measurement of 86.6%.
 
 ## v0.11.0 (M10) — 2026-12-30
 
