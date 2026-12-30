@@ -14,6 +14,9 @@ tag, and a fresh Unreleased section stays at the top.
 - Add a required CI job that runs the netns suite with `sudo`. A local
   run skips when root, `ip`, or `tc` is missing. CI fails if those are
   missing.
+- Count quality-DOWN consecutive ping losses in send order. A Pong for a
+  later Ping no longer hides an earlier loss and then treats separated
+  timeouts as a 3-loss streak.
 - Re-pin the protocol files to octovpn-protocol tag `v1.0.0-draft.20`
   (tag object `8ce3d0f8ee047e527315809128617e46a3643094`, commit
   `e26358879fd79a75aee358dc839dd61745158c29`).

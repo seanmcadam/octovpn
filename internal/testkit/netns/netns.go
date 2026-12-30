@@ -213,7 +213,11 @@ func (p *Pair) Close() error {
 
 // Exists reports whether a namespace is still present.
 func Exists(name string) bool {
-	out, err := execRunner{}.Output("ip", "netns", "list")
+	return exists(execRunner{}, name)
+}
+
+func exists(run Runner, name string) bool {
+	out, err := run.Output("ip", "netns", "list")
 	if err != nil {
 		return false
 	}

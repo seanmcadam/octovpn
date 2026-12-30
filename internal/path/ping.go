@@ -442,9 +442,29 @@ func (l *liveness) shouldDownLocked(now time.Time) bool {
 		recs = append(recs, rec)
 	}
 	if rate == "down" {
-		return l.consec >= l.lostLimit
+		// Count losses in send order. A Pong for a later Ping can arrive
+		// before an earlier Ping times out, so a detection-order streak
+		// treats separated losses as consecutive.
+		return l.trailingLostLocked() >= l.lostLimit
 	}
 	return LifecycleDown(recs, now.Sub(origin), l.timeout, rate)
+}
+
+// trailingLostLocked returns how many completed Pings at the end of send
+// order were lost. In-flight Pings are skipped because they are not lost yet.
+func (l *liveness) trailingLostLocked() int {
+	n := 0
+	for i := len(l.hist) - 1; i >= 0; i-- {
+		h := l.hist[i]
+		if !h.done {
+			continue
+		}
+		if !h.lost {
+			break
+		}
+		n++
+	}
+	return n
 }
 
 func (l *liveness) markPongLocked(sent, now time.Time) {

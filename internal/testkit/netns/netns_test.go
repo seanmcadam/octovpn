@@ -28,6 +28,16 @@ func (f *fakeRunner) Output(name string, args ...string) (string, error) {
 	return "", f.Run(name, args...)
 }
 
+type listRunner struct {
+	out string
+	err error
+}
+
+func (l listRunner) Run(string, ...string) error { return l.err }
+func (l listRunner) Output(string, ...string) (string, error) {
+	return l.out, l.err
+}
+
 func TestCheckSkipLogic(t *testing.T) {
 	lookOK := func(string) (string, error) { return "/bin/x", nil }
 	lookMissing := func(name string) (string, error) { return "", fmt.Errorf("missing %s", name) }
@@ -143,6 +153,92 @@ func TestRequiredAndListenIPv4(t *testing.T) {
 	}
 	_ = Exists("definitely-missing-ns")
 	_ = Check()
+}
+
+func TestCheckMissingCommands(t *testing.T) {
+	lookIP := func(name string) (string, error) {
+		if name == "tc" {
+			return "", errors.New("missing tc")
+		}
+		return "/bin/ip", nil
+	}
+	if err := check(0, lookIP); err == nil || !strings.Contains(err.Error(), "tc") {
+		t.Fatalf("missing tc: %v", err)
+	}
+	lookTC := func(name string) (string, error) {
+		if name == "ip" {
+			return "", errors.New("missing ip")
+		}
+		return "/bin/tc", nil
+	}
+	if err := check(0, lookTC); err == nil || !strings.Contains(err.Error(), "ip") {
+		t.Fatalf("missing ip: %v", err)
+	}
+}
+
+func TestRunnerErrorsAndNetemFailures(t *testing.T) {
+	var runner execRunner
+	if err := runner.Run("octovpn-missing-netns-cmd"); err == nil {
+		t.Fatal("missing command succeeded")
+	}
+	if _, err := runner.Output("octovpn-missing-netns-cmd"); err == nil {
+		t.Fatal("missing command output succeeded")
+	}
+	if err := runner.Run("sh", "-c", "exit 0"); err != nil {
+		t.Fatal(err)
+	}
+	if out, err := runner.Output("sh", "-c", "printf ok"); err != nil || out != "ok" {
+		t.Fatalf("output %q %v", out, err)
+	}
+
+	fail := &fakeRunner{failAt: 2}
+	p := &Pair{ClientNS: "c", ServerNS: "s", ClientVeth: "vc", ServerVeth: "vs", run: fail}
+	if err := p.Delay(80); err == nil {
+		t.Fatal("delay succeeded on failing runner")
+	}
+	fail = &fakeRunner{failAt: 2}
+	p.run = fail
+	if err := p.Loss(10); err == nil {
+		t.Fatal("loss succeeded when add failed")
+	}
+	fail = &fakeRunner{failAt: 4}
+	p.run = fail
+	if err := p.LossBoth(3); err == nil {
+		t.Fatal("loss both succeeded when server add failed")
+	}
+	fail = &fakeRunner{failAt: 2}
+	p.run = fail
+	p.closed = false
+	if err := p.LossBoth(3); err == nil {
+		t.Fatal("loss both succeeded when client loss failed")
+	}
+	if _, err := Create("bogus"); err == nil {
+		t.Fatal("Create accepted an unknown mode")
+	}
+	if exists(listRunner{out: "ovpnc1 (id: 0)\n"}, "ovpnc1") != true {
+		t.Fatal("exists missed a listed namespace")
+	}
+	if exists(listRunner{out: "other\n"}, "ovpnc1") {
+		t.Fatal("exists matched a different namespace")
+	}
+	if exists(listRunner{err: errors.New("no ip")}, "ovpnc1") {
+		t.Fatal("exists succeeded when list failed")
+	}
+	fail = &fakeRunner{failAt: 1}
+	p.run = fail
+	if err := p.ClearNetem(); err == nil {
+		t.Fatal("clear succeeded on failing runner")
+	}
+	fail = &fakeRunner{failAt: 1}
+	p.run = fail
+	p.closed = false
+	if err := p.Close(); err == nil {
+		t.Fatal("close hid the delete error")
+	}
+	var none *Pair
+	if err := none.Close(); err != nil {
+		t.Fatal(err)
+	}
 }
 
 func TestLiveCreateCleanup(t *testing.T) {

@@ -305,7 +305,7 @@ jobs:
           sudo ip netns del ovpn-ci-probe
 
       - name: netns integration
-        run: sudo env PATH="$PATH" OCTOVPN_NETNS_REQUIRED=1 go test -tags integration ./test/integration -run Netns -count=1 -timeout 30m -v
+        run: sudo env PATH="$PATH" OCTOVPN_NETNS_REQUIRED=1 go test -tags integration ./test/integration -run Netns -count=3 -timeout 45m -v
 
       # Config address, prefix, and listener checks run as ipv4 and ipv6
       # subtests. testkit/family records Dual subtests and fails a run
