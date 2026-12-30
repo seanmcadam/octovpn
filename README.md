@@ -5,7 +5,7 @@ Go daemon that routes network traffic over multiple simultaneous paths.
 This repository is a from-scratch rebuild. Development happens on the `dev`
 branch. The Go implementation plan is in [`docs/PLAN.md`](docs/PLAN.md).
 
-M10 is complete. The next tag is `v0.11.0`. Next implementation work is M11
+M10 is complete. The next tag is `v0.11.1`. Next implementation work is M11
 (dedup window).
 The test kit API is in [`docs/TESTKIT.md`](docs/TESTKIT.md).
 The endpoint API is in [`docs/ENDPOINT.md`](docs/ENDPOINT.md).
