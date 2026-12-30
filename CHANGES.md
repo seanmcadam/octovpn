@@ -7,6 +7,9 @@ tag, and a fresh Unreleased section stays at the top.
 
 ## Unreleased
 
+- Make the impair shim read loss, duplicate, and MTU under its lock.
+  `SetLoss` could race `Send` on the path write loop.
+
 ## v0.12.0 (M11) — 2026-12-30
 
 M11 is complete. This tag records the dedup window.

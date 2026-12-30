@@ -5,6 +5,7 @@ package impair
 import (
 	"bytes"
 	"context"
+	"sync"
 	"testing"
 	"time"
 
@@ -190,6 +191,62 @@ func TestImpairMTUDrop(t *testing.T) {
 		if string(got) != "ok" {
 			t.Fatalf("got %q", got)
 		}
+	})
+}
+
+func TestSetLossConcurrentWithSend(t *testing.T) {
+	family.Dual(t, func(t *testing.T, fam family.Family) {
+		p, err := mempath.New(mempath.Options{Family: fam, Queue: 64})
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer p.Close()
+		a, err := Wrap(p.A, Config{Seed: 1, Family: string(fam), Dir: "ab"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer a.Close()
+
+		ctx, cancel := context.WithCancel(context.Background())
+		defer cancel()
+		recvDone := make(chan struct{})
+		go func() {
+			defer close(recvDone)
+			for {
+				if _, err := p.B.Recv(ctx); err != nil {
+					return
+				}
+			}
+		}()
+
+		var wg sync.WaitGroup
+		wg.Add(2)
+		go func() {
+			defer wg.Done()
+			pkt := []byte("race")
+			for i := 0; i < 2000; i++ {
+				if err := a.Send(context.Background(), pkt); err != nil {
+					t.Errorf("Send: %v", err)
+					return
+				}
+			}
+		}()
+		go func() {
+			defer wg.Done()
+			for i := 0; i < 2000; i++ {
+				loss := 0.0
+				if i%2 == 1 {
+					loss = 1
+				}
+				if err := SetLoss(a, loss); err != nil {
+					t.Errorf("SetLoss: %v", err)
+					return
+				}
+			}
+		}()
+		wg.Wait()
+		cancel()
+		<-recvDone
 	})
 }
 
