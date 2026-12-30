@@ -7,6 +7,10 @@ tag, and a fresh Unreleased section stays at the top.
 
 ## Unreleased
 
+- Report total test coverage on every CI run, comment the numbers on
+  pull requests, and fail a pull request when coverage falls below the
+  committed baseline or rises without raising that baseline.
+
 ## v0.10.0 (M9) — 2026-12-29
 
 M9 is complete. This tag records ping, stats, events, and the in-flight limiter.
