@@ -33,6 +33,9 @@ tag, and a fresh Unreleased section stays at the top.
   than 0.2 without raising that baseline. The 0.2-point tolerance is
   there because identical trees measured 75.1% and 75.2% on separate CI
   runs, from timing-dependent paths.
+- Fix the coverage raise check so a raised baseline only has to stay
+  within the 0.2-point tolerance of the measured total. An exact match
+  chased ±0.1 CI noise and failed later runs of the same tree.
 
 ## v0.10.0 (M9) — 2026-12-29
 

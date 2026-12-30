@@ -73,6 +73,9 @@ jobs:
       - name: go test -race
         run: go test -race -covermode=atomic -coverpkg=./... -coverprofile=coverage.out ./...
 
+      - name: coverage gate cases
+        run: python3 tools/coverage_gate_test.py
+
       - name: coverage
         env:
           EVENT_NAME: ${{ github.event_name }}
@@ -82,11 +85,12 @@ jobs:
           import json
           import os
           import subprocess
+          import sys
           from collections import defaultdict
           from pathlib import Path
 
-          def round1(value):
-              return float(f"{value:.1f}")
+          sys.path.insert(0, "tools")
+          from coverage_gate import check_gate, round1
 
           def load_baseline(text):
               data = json.loads(text)
@@ -200,26 +204,15 @@ jobs:
           if event != "pull_request":
               raise SystemExit(0)
 
-          failures = []
           if gate_baseline is None or gate_tolerance is None:
-              failures.append(
+              raise SystemExit(
                   "coverage-baseline.json must set total_percent and tolerance_pct"
               )
-          else:
-              floor = round1(gate_baseline - gate_tolerance)
-              ceil = round1(gate_baseline + gate_tolerance)
-              if measured < floor:
-                  failures.append(
-                      f"coverage {measured:.1f}% is below baseline {gate_baseline:.1f}% "
-                      f"minus tolerance {gate_tolerance:.1f}"
-                  )
-              elif measured > ceil and pr_baseline != measured:
-                  failures.append(
-                      f"coverage rose to {measured:.1f}%; "
-                      f"set coverage-baseline.json total_percent to {measured:.1f}"
-                  )
-          if failures:
-              raise SystemExit("\n".join(failures))
+          ok, _noise, message = check_gate(
+              measured, gate_baseline, gate_tolerance, pr_baseline
+          )
+          if not ok:
+              raise SystemExit(message)
           PY
 
       - name: upload coverage
