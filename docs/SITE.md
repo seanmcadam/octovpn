@@ -23,7 +23,8 @@ a new Session.
 
 The site observes path state, RTT, and quality, then sends on the
 scheduler's current `1+m_extra` selection in rank order. When
-`adaptive` is true, MAJOR_LOSS and quality DOWN paths are not eligible. Flags bit 2 is set on every
+`adaptive` is true, MAJOR_LOSS and quality DOWN paths are not eligible.
+Flags bit 2 is set on every
 copy when the packet is sent on more than one path, and clear when it is
 sent on one path. If a selected path returns `ErrSaturated` or
 `ErrNotReady`, that copy is skipped and counted. The remaining copies
@@ -64,6 +65,11 @@ and `not_ready`.
 
 `sched_failovers_total{site}` increments when the rank-0 selected path
 changes after the first selection.
+
+`site_state{site}` is OK=0, DEGRADED=1, or DOWN=2. When `adaptive` is
+true the count is quality-usable paths. When `adaptive` is false the
+count is lifecycle-Up paths. Each transition logs `OVPN-W5006` with
+`site`, `from`, and `to`.
 
 ## Daemon and peer
 

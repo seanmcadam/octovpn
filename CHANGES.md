@@ -7,6 +7,12 @@ tag, and a fresh Unreleased section stays at the top.
 
 ## Unreleased
 
+## v0.16.0 (M14) — 2026-12-30
+
+M14 is complete. This tag records path quality bands, adaptive ping
+rates, the draft.19 liveness rule, quality-aware selection, and the
+re-pin to octovpn-protocol `v1.0.0-draft.19`.
+
 - Classify path loss from a sliding window of the last 1000 completed
   pings. Bands are UP, MINOR_LOSS, DEGRADED, MAJOR_LOSS, and DOWN.
   `path_loss_ratio` is the window ratio. Quality is DOWN while the path
@@ -27,6 +33,9 @@ tag, and a fresh Unreleased section stays at the top.
   octovpn-protocol tag `v1.0.0-draft.19` (tag object
   `a48a641aa962725c08714f1e71a1d4ed4a6dbc2f`, commit
   `f35a00aacb0223c36d8df24d3adda7e60fc25be9`).
+- Raise the coverage baseline to 88.8%.
+- Record M14 completion. The next tag is `v0.16.0`. Next implementation
+  work is M15, which ships as `v0.17.0`.
 
 ## v0.15.0 (M13) — 2026-12-30
 

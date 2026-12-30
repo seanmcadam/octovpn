@@ -7,7 +7,7 @@ follow protocol sections 8.3 and 8.8.
 
 - `PathStats`: state, SRTT, HaveRTT, RTTVar, window loss ratio, quality
   band, completed-ping count, in-flight, cap, frames, bits/s.
-- `PathEvent`: Up, Down, Loss, Saturated, RTT.
+- `PathEvent`: Up, Down, Loss, Saturated, RTT, Quality.
 - `Limiter`: one shared cap for pings and data.
 
 ## Quality
@@ -27,7 +27,8 @@ pings completed so far. Zero completed pings are unsampled and UP.
 
 Quality applies only while lifecycle is Up or Probing. A path that is
 not Up reports quality DOWN. Band transitions apply immediately.
-`path_loss_ratio` is the window ratio.
+`path_loss_ratio` is the window ratio. Transitions increment
+`path_quality_changes_total{path,from,to}`.
 
 ## Ping rate and liveness
 

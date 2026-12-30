@@ -46,7 +46,7 @@ func TestStatsHaveRTTAfterPong(t *testing.T) {
 		reg := metrics.New()
 		left, err := Open(Options{
 			Name: "left", ID: 1, Family: string(fam), Registry: reg, Transport: pair.A, Session: 1,
-			SiteID: 1, NodeID: [16]byte{1}, SoftwareVersion: "v0.15.0-test",
+			SiteID: 1, NodeID: [16]byte{1}, SoftwareVersion: "v0.16.0-test",
 			PingInterval: 20 * time.Millisecond, PongTimeout: 200 * time.Millisecond,
 		})
 		if err != nil {
@@ -55,7 +55,7 @@ func TestStatsHaveRTTAfterPong(t *testing.T) {
 		defer left.Close()
 		right, err := Open(Options{
 			Name: "right", ID: 1, Family: string(fam), Registry: metrics.New(), Transport: pair.B, Session: 2,
-			SiteID: 2, NodeID: [16]byte{2}, SoftwareVersion: "v0.15.0-test",
+			SiteID: 2, NodeID: [16]byte{2}, SoftwareVersion: "v0.16.0-test",
 			PingInterval: 20 * time.Millisecond, PongTimeout: 200 * time.Millisecond,
 		})
 		if err != nil {

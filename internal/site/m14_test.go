@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"context"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -25,8 +26,8 @@ func TestSiteStateTransitionsAndLog(t *testing.T) {
 		if SiteState(2, 2) != SiteOK || SiteState(1, 2) != SiteDegraded || SiteState(0, 2) != SiteDown {
 			t.Fatal("site state mapping")
 		}
-		var buf bytes.Buffer
-		lg, err := log.New(log.Options{Level: log.LevelWarning, Format: log.FormatText, Output: &buf, Version: "v0.16.0-test", Registry: metrics.New(), RingSize: 8})
+		buf := &syncBuffer{}
+		lg, err := log.New(log.Options{Level: log.LevelWarning, Format: log.FormatText, Output: buf, Version: "v0.16.0-test", Registry: metrics.New(), RingSize: 8})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -106,8 +107,8 @@ func TestAdaptiveFalseSiteState(t *testing.T) {
 		serverCfg.Sites[0].Scheduler.Adaptive = &adaptive
 		clientCfg.Sites[0].Scheduler.Adaptive = &adaptive
 		clientCfg.Sites[0].Endpoints[0].Count = nil
-		var buf bytes.Buffer
-		lg, err := log.New(log.Options{Level: log.LevelWarning, Format: log.FormatText, Output: &buf, Version: "v0.16.0-test", Registry: metrics.New(), RingSize: 32})
+		buf := &syncBuffer{}
+		lg, err := log.New(log.Options{Level: log.LevelWarning, Format: log.FormatText, Output: buf, Version: "v0.16.0-test", Registry: metrics.New(), RingSize: 32})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -215,6 +216,23 @@ func TestMajorLossExcludedThenReadmitted(t *testing.T) {
 		waitSelected(t, ctx, client, 3)
 		_ = sched.MetricSelected
 	})
+}
+
+type syncBuffer struct {
+	mu  sync.Mutex
+	buf bytes.Buffer
+}
+
+func (b *syncBuffer) Write(p []byte) (int, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.buf.Write(p)
+}
+
+func (b *syncBuffer) String() string {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.buf.String()
 }
 
 func waitSelected(t *testing.T, ctx context.Context, h *held, want int) {
