@@ -7,6 +7,34 @@ tag, and a fresh Unreleased section stays at the top.
 
 ## Unreleased
 
+- Wire `internal/sched` and `internal/dedup` into the site loop. Each
+  configured remote site owns one random nonzero Session, one Packet ID
+  counter starting at 1, one scheduler, and one dedup window. Every path
+  of that site shares the Session. Every copy of an inner packet carries
+  the same Session and Packet ID.
+- Send on the scheduler selection in rank order. Set Flags bit 2 when a
+  packet goes out on more than one path. Skip a copy when the path
+  returns `ErrSaturated` or `ErrNotReady`, count
+  `site_drops_total{site,reason}`, and still send the other copies.
+- Receive on every path of the site. Deliver only the first complete
+  copy. Count later copies in `dedup_duplicates_total{site}` and
+  `sched_wasted_copies_total{site}`.
+- Label the five `dedup_*` counters, `sched_wasted_copies_total`,
+  `sched_shortfall_total`, `sched_reselect_total`,
+  `sched_selected_paths`, and `sched_failovers_total` with the config
+  site name. `sched_failovers_total` increments when the rank-0 selected
+  path changes after the first selection.
+- Add `HaveRTT` to `PathStats` and emit an RTT path event on each Pong
+  sample. A path with Session 0 now gets a random nonzero Session.
+- Vendor dedup conformance vectors from octovpn-protocol
+  `v1.0.0-draft.18` (commit
+  `52366a1a3f435741858c81710101779bae2de747`, tag object `e8db1f7d`)
+  and run them in `go test`. The rest of the protocol pin stays
+  `v1.0.0-draft.17` until the M13 release re-pin.
+- Slide the dedup window by machine words so a one-ID advance stays
+  cheap under the race detector and coverage instrumentation.
+- Raise the coverage baseline to the measurement of 88.5%.
+
 ## v0.14.0 (fauxtun) — 2026-12-30
 
 Fauxtun is complete. This tag records the faux TUN stand-in and the

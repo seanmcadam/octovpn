@@ -1,8 +1,8 @@
 # Path scheduler
 
-`internal/sched` is the M12 scheduler from protocol tag
-`v1.0.0-draft.17`, section 8.7. It is family-independent. M13 wires it
-into the site loop. Until then the site loop does not call it.
+`internal/sched` is the scheduler from protocol section 8.7. It is
+family-independent. The site loop owns one scheduler per remote site
+and sends copies on the current selection.
 
 ## Redundancy
 
@@ -56,11 +56,13 @@ every eligible path and increments `sched_shortfall_total`.
 
 ## Metrics
 
-The series are unlabeled until M13:
+Site wiring labels each series with the config site name:
 
-- `sched_shortfall_total`
-- `sched_reselect_total` — the selected set changed after the first selection
-- `sched_selected_paths` — gauge of the current selection size
+- `sched_shortfall_total{site}`
+- `sched_reselect_total{site}` — the selected set changed after the first selection
+- `sched_selected_paths{site}` — gauge of the current selection size
+- `sched_failovers_total{site}` — the rank-0 selected path changed after the first selection
+- `sched_wasted_copies_total{site}` — counted by the site receive path
 
 Selection vectors live in `testdata/sched/`.
 
@@ -70,6 +72,7 @@ Selection vectors live in `testdata/sched/`.
 package sched
 
 func New(m int, reg *metrics.Registry) (*Scheduler, error)
+func NewLabels(m int, reg *metrics.Registry, labels metrics.Labels) (*Scheduler, error)
 func (s *Scheduler) Observe(sample Sample) []uint32
 func (s *Scheduler) ObserveAll(samples []Sample) []uint32
 func (s *Scheduler) Selected() []uint32

@@ -15,6 +15,7 @@ const (
 	EventDown
 	EventLoss
 	EventSaturated
+	EventRTT
 )
 
 func (k PathEventKind) String() string {
@@ -27,6 +28,8 @@ func (k PathEventKind) String() string {
 		return "loss"
 	case EventSaturated:
 		return "saturated"
+	case EventRTT:
+		return "rtt"
 	default:
 		return "unknown"
 	}
@@ -37,6 +40,7 @@ type PathStats struct {
 	ID          ID
 	State       PathState
 	SRTT        time.Duration
+	HaveRTT     bool
 	RTTVar      time.Duration
 	LossRatio   float64
 	InFlight    int

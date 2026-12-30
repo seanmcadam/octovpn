@@ -98,7 +98,7 @@ func (p *Path) prepareLiveness(opt Options) error {
 	p.clock = clock
 	p.origin = clock.Now()
 	p.lim = newLimiter(cap)
-	p.events = make(chan PathEvent, 16)
+	p.events = make(chan PathEvent, 64)
 	live := &liveness{
 		p:         p,
 		pending:   make(map[uint32]pendingPing),
@@ -373,6 +373,7 @@ func (l *liveness) noteRTT(sample time.Duration) {
 	if l.rttG != nil {
 		l.rttG.Set(srtt.Seconds())
 	}
+	l.p.emit(EventRTT)
 }
 
 func (l *liveness) noteLoss(sample float64) {
@@ -480,6 +481,7 @@ func (p *Path) Stats() PathStats {
 	if p.live != nil {
 		p.live.mu.Lock()
 		st.SRTT = p.live.srtt
+		st.HaveRTT = p.live.haveRTT
 		st.RTTVar = p.live.rttvar
 		st.LossRatio = p.live.loss
 		st.TxBitsPerS = p.live.txBits

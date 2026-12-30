@@ -135,10 +135,10 @@ func TestPacketIDStartsAtOne(t *testing.T) {
 	})
 }
 
-func TestSchedulerStubPicksUpPath(t *testing.T) {
-	s := &Site{}
-	if s.pick() != nil {
-		t.Fatal("empty site picked a path")
+func TestEmptySiteHasNoSession(t *testing.T) {
+	var s *Site
+	if s.Session() != 0 {
+		t.Fatal("nil site session")
 	}
 }
 

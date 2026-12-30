@@ -1,11 +1,14 @@
 // SPDX-License-Identifier: GPL-2.0-only
 
-// Package site is the M10 L3 site loop. It joins local endpoints to
-// paths. The scheduler stub picks the first path that is Up.
+// Package site is the L3 site loop. It joins local endpoints to the
+// paths of one remote site, sends copies on the scheduler selection,
+// and dedups received Data frames.
 package site
 
 import (
 	"context"
+	"crypto/rand"
+	"encoding/binary"
 	"errors"
 	"fmt"
 	"sync"
@@ -13,11 +16,13 @@ import (
 	"time"
 
 	"github.com/seanmcadam/octovpn/internal/config"
+	"github.com/seanmcadam/octovpn/internal/dedup"
 	"github.com/seanmcadam/octovpn/internal/endpoint"
 	"github.com/seanmcadam/octovpn/internal/hello"
 	"github.com/seanmcadam/octovpn/internal/log"
 	"github.com/seanmcadam/octovpn/internal/metrics"
 	"github.com/seanmcadam/octovpn/internal/path"
+	"github.com/seanmcadam/octovpn/internal/sched"
 	"github.com/seanmcadam/octovpn/internal/wire"
 )
 
@@ -27,10 +32,12 @@ const (
 	// MetricDrops is site_drops_total{site,reason}.
 	MetricDrops = "site_drops_total"
 
-	reasonNoPath   = "no_path"
-	reasonSend     = "send"
-	reasonEndpoint = "endpoint"
-	reasonNotData  = "not_data"
+	reasonNoPath    = "no_path"
+	reasonSend      = "send"
+	reasonEndpoint  = "endpoint"
+	reasonNotData   = "not_data"
+	reasonSaturated = "saturated"
+	reasonNotReady  = "not_ready"
 )
 
 // Options configure the runtime opened from a config document.
@@ -40,6 +47,14 @@ type Options struct {
 	NodeID          [16]byte
 	SoftwareVersion string
 	Deny            []hello.Deny
+
+	PingInterval time.Duration
+	PongTimeout  time.Duration
+	LostLimit    int
+	InFlightCap  int
+
+	// WrapTransport, when set, wraps each path underlay after Open.
+	WrapTransport func(pathName string, tr path.Transport) (path.Transport, error)
 }
 
 // Runtime owns every configured path and endpoint.
@@ -59,9 +74,15 @@ type Runtime struct {
 type Site struct {
 	name     string
 	id       uint32
+	session  uint32
+	nextID   atomic.Uint64
 	paths    []*livePath
+	byID     map[uint32]*livePath
 	eps      []endpoint.Endpoint
+	sched    *sched.Scheduler
+	window   *dedup.Window
 	routed   *metrics.Counter
+	wasted   *metrics.Counter
 	drops    map[string]*metrics.Counter
 	reg      *metrics.Registry
 	logger   *log.Logger
@@ -69,8 +90,12 @@ type Site struct {
 }
 
 type livePath struct {
-	p      *path.Path
-	nextID atomic.Uint64
+	p *path.Path
+}
+
+type inbound struct {
+	lp    *livePath
+	frame *wire.Frame
 }
 
 // Open opens every configured path and endpoint. Handshake uses cfg.SiteID.
@@ -122,24 +147,48 @@ func Open(cfg *config.Config, opt Options) (*Runtime, error) {
 }
 
 func openSite(cfg *config.Config, sc config.Site, opt Options, pathID *path.ID) (*Site, error) {
+	session, err := randomSession()
+	if err != nil {
+		return nil, err
+	}
+	mExtra, err := siteScheduler(cfg, sc).MExtra()
+	if err != nil {
+		return nil, err
+	}
+	labels := metrics.Labels{"site": sc.Name}
 	s := &Site{
-		name:   sc.Name,
-		id:     sc.ID,
-		reg:    opt.Registry,
-		logger: opt.Logger,
-		drops:  map[string]*metrics.Counter{},
+		name:    sc.Name,
+		id:      sc.ID,
+		session: session,
+		byID:    map[uint32]*livePath{},
+		reg:     opt.Registry,
+		logger:  opt.Logger,
+		drops:   map[string]*metrics.Counter{},
 		endpoint: endpoint.Options{
 			Registry: opt.Registry,
 			Logger:   opt.Logger,
 		},
 	}
+	s.sched, err = sched.NewLabels(mExtra, opt.Registry, labels)
+	if err != nil {
+		return nil, err
+	}
+	s.window, err = dedup.NewWindowLabels(opt.Registry, labels)
+	if err != nil {
+		return nil, err
+	}
 	if opt.Registry != nil {
-		c, err := opt.Registry.Counter(MetricRouted, metrics.Labels{"site": sc.Name})
+		c, err := opt.Registry.Counter(MetricRouted, labels)
 		if err != nil {
 			return nil, err
 		}
 		s.routed = c
-		for _, reason := range []string{reasonNoPath, reasonSend, reasonEndpoint, reasonNotData} {
+		w, err := opt.Registry.Counter(sched.MetricWasted, labels)
+		if err != nil {
+			return nil, err
+		}
+		s.wasted = w
+		for _, reason := range []string{reasonNoPath, reasonSend, reasonEndpoint, reasonNotData, reasonSaturated, reasonNotReady} {
 			d, err := opt.Registry.Counter(MetricDrops, metrics.Labels{"site": sc.Name, "reason": reason})
 			if err != nil {
 				return nil, err
@@ -157,6 +206,17 @@ func openSite(cfg *config.Config, sc config.Site, opt Options, pathID *path.ID) 
 			SoftwareVersion: opt.SoftwareVersion,
 			Deny:            opt.Deny,
 			Reconnect:       true,
+			Session:         session,
+			PingInterval:    opt.PingInterval,
+			PongTimeout:     opt.PongTimeout,
+			LostLimit:       opt.LostLimit,
+			InFlightCap:     opt.InFlightCap,
+		}
+		if opt.WrapTransport != nil {
+			name := pc.Name
+			popt.WrapTransport = func(tr path.Transport) (path.Transport, error) {
+				return opt.WrapTransport(name, tr)
+			}
 		}
 		*pathID++
 		p, err := path.OpenConfig(pc, cfg.MTU, popt)
@@ -164,7 +224,9 @@ func openSite(cfg *config.Config, sc config.Site, opt Options, pathID *path.ID) 
 			_ = s.close()
 			return nil, err
 		}
-		s.paths = append(s.paths, &livePath{p: p})
+		lp := &livePath{p: p}
+		s.paths = append(s.paths, lp)
+		s.byID[uint32(p.ID())] = lp
 	}
 	eps, err := openEndpoints(sc.Endpoints, opt)
 	if err != nil {
@@ -173,6 +235,16 @@ func openSite(cfg *config.Config, sc config.Site, opt Options, pathID *path.ID) 
 	}
 	s.eps = eps
 	return s, nil
+}
+
+func siteScheduler(cfg *config.Config, sc config.Site) *config.Scheduler {
+	if sc.Scheduler != nil {
+		return sc.Scheduler
+	}
+	if cfg != nil {
+		return cfg.Scheduler
+	}
+	return nil
 }
 
 func openEndpoints(list []config.Endpoint, opt Options) ([]endpoint.Endpoint, error) {
@@ -254,6 +326,14 @@ func (r *Runtime) Paths() []*path.Path {
 	return out
 }
 
+// Session is the per-site sender Session chosen at Open.
+func (s *Site) Session() uint32 {
+	if s == nil {
+		return 0
+	}
+	return s.session
+}
+
 func (s *Site) close() error {
 	var first error
 	for _, lp := range s.paths {
@@ -272,34 +352,71 @@ func (s *Site) run(ctx context.Context) {
 		<-ctx.Done()
 		return
 	}
-	if !s.waitUp(ctx) {
+	if !s.waitSelected(ctx) {
 		return
 	}
-	var wg sync.WaitGroup
+
+	frames := make(chan inbound, 256)
+	pkts := make(chan []byte, 64)
+	events := make(chan path.PathEvent, 64)
+	var helpers sync.WaitGroup
 	for _, lp := range s.paths {
 		lp := lp
-		wg.Add(1)
+		helpers.Add(2)
 		go func() {
-			defer wg.Done()
-			s.recvLoop(ctx, lp)
+			defer helpers.Done()
+			s.pumpRecv(ctx, lp, frames)
+		}()
+		go func() {
+			defer helpers.Done()
+			s.pumpEvents(ctx, lp, events)
 		}()
 	}
 	for _, ep := range s.eps {
 		ep := ep
-		wg.Add(1)
+		helpers.Add(1)
 		go func() {
-			defer wg.Done()
-			s.sendLoop(ctx, ep)
+			defer helpers.Done()
+			s.pumpEndpoint(ctx, ep, pkts)
 		}()
 	}
-	wg.Wait()
+
+	defer helpers.Wait()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-events:
+			s.observeAll()
+		case in, ok := <-frames:
+			if !ok {
+				return
+			}
+			if in.frame == nil {
+				s.observeAll()
+				continue
+			}
+			if err := s.handleFrame(ctx, in.frame); err != nil {
+				if errors.Is(err, context.Canceled) || errors.Is(err, endpoint.ErrClosed) {
+					return
+				}
+				s.drop(reasonEndpoint)
+			}
+		case pkt, ok := <-pkts:
+			if !ok {
+				return
+			}
+			s.sendPacket(ctx, pkt)
+		}
+	}
 }
 
-func (s *Site) waitUp(ctx context.Context) bool {
+func (s *Site) waitSelected(ctx context.Context) bool {
 	tick := time.NewTicker(10 * time.Millisecond)
 	defer tick.Stop()
 	for {
-		if s.pick() != nil {
+		s.observeAll()
+		if len(s.sched.Selected()) > 0 {
 			return true
 		}
 		select {
@@ -310,94 +427,160 @@ func (s *Site) waitUp(ctx context.Context) bool {
 	}
 }
 
-// pick is the M10 scheduler stub: the first path that is Up.
-func (s *Site) pick() *livePath {
-	for _, lp := range s.paths {
-		if lp.p.State() == path.StateUp {
-			return lp
-		}
-	}
-	return nil
-}
-
-func (s *Site) sendLoop(ctx context.Context, ep endpoint.Endpoint) {
-	for {
-		pkt, err := ep.ReadPacket(ctx)
-		if err != nil {
-			return
-		}
-		lp := s.pick()
-		if lp == nil {
-			s.drop(reasonNoPath)
-			continue
-		}
-		if err := s.sendPacket(ctx, lp, pkt); err != nil {
-			if errors.Is(err, context.Canceled) || errors.Is(err, path.ErrClosed) {
-				return
-			}
-			s.drop(reasonSend)
-		}
-	}
-}
-
-func (s *Site) sendPacket(ctx context.Context, lp *livePath, pkt []byte) error {
-	id := lp.nextID.Add(1)
-	frame := &wire.Frame{
-		Header: wire.Header{
-			Version:  wire.Version1,
-			Type:     wire.TypeData,
-			PacketID: id,
-		},
-		Data:    pkt,
-		Payload: pkt,
-	}
-	for {
-		err := lp.p.Send(ctx, frame)
-		if err == nil {
-			if s.routed != nil {
-				s.routed.Inc()
-			}
-			return nil
-		}
-		if errors.Is(err, path.ErrSaturated) || errors.Is(err, path.ErrNotReady) {
-			select {
-			case <-ctx.Done():
-				return ctx.Err()
-			case <-time.After(time.Millisecond):
-				continue
-			}
-		}
-		return err
-	}
-}
-
-func (s *Site) recvLoop(ctx context.Context, lp *livePath) {
+func (s *Site) pumpRecv(ctx context.Context, lp *livePath, out chan<- inbound) {
 	for {
 		select {
 		case <-ctx.Done():
 			return
 		case frame, ok := <-lp.p.Recv():
 			if !ok {
+				select {
+				case <-ctx.Done():
+				case out <- inbound{lp: lp}:
+				}
 				return
 			}
-			if frame == nil {
-				continue
-			}
-			if frame.Type != wire.TypeData {
-				s.drop(reasonNotData)
-				continue
-			}
-			pkt := frame.Data
-			if len(pkt) == 0 {
-				pkt = frame.Payload
-			}
-			if err := s.deliver(ctx, pkt); err != nil {
-				if errors.Is(err, context.Canceled) || errors.Is(err, endpoint.ErrClosed) {
-					return
-				}
-				s.drop(reasonEndpoint)
+			select {
+			case <-ctx.Done():
+				return
+			case out <- inbound{lp: lp, frame: frame}:
 			}
 		}
+	}
+}
+
+func (s *Site) pumpEvents(ctx context.Context, lp *livePath, out chan<- path.PathEvent) {
+	ch := lp.p.Events()
+	if ch == nil {
+		return
+	}
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case ev, ok := <-ch:
+			if !ok {
+				return
+			}
+			select {
+			case <-ctx.Done():
+				return
+			case out <- ev:
+			}
+		}
+	}
+}
+
+func (s *Site) pumpEndpoint(ctx context.Context, ep endpoint.Endpoint, out chan<- []byte) {
+	for {
+		pkt, err := ep.ReadPacket(ctx)
+		if err != nil {
+			return
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case out <- pkt:
+		}
+	}
+}
+
+func (s *Site) observeAll() {
+	samples := make([]sched.Sample, 0, len(s.paths))
+	for _, lp := range s.paths {
+		samples = append(samples, sampleOf(lp))
+	}
+	s.sched.ObserveAll(samples)
+}
+
+func sampleOf(lp *livePath) sched.Sample {
+	st := lp.p.Stats()
+	state := int(st.State)
+	if lp.p.Closed() {
+		state = sched.StateDown
+	}
+	return sched.Sample{
+		ID:      uint32(lp.p.ID()),
+		State:   state,
+		SRTT:    st.SRTT,
+		HaveRTT: st.HaveRTT,
+		Family:  lp.p.Family(),
+	}
+}
+
+func (s *Site) sendPacket(ctx context.Context, pkt []byte) {
+	s.observeAll()
+	selected := s.sched.Selected()
+	if len(selected) == 0 {
+		s.drop(reasonNoPath)
+		return
+	}
+	id := s.nextID.Add(1)
+	var flags wire.Flags
+	if len(selected) > 1 {
+		flags = wire.FlagRedundantCopy
+	}
+	sent := 0
+	for _, pathID := range selected {
+		lp := s.byID[pathID]
+		if lp == nil || lp.p.Closed() {
+			s.drop(reasonSend)
+			continue
+		}
+		frame := &wire.Frame{
+			Header: wire.Header{
+				Version:  wire.Version1,
+				Type:     wire.TypeData,
+				Flags:    flags,
+				PathID:   uint16(lp.p.ID()),
+				PacketID: id,
+				Session:  s.session,
+			},
+			Data:    pkt,
+			Payload: pkt,
+		}
+		err := lp.p.Send(ctx, frame)
+		if err == nil {
+			sent++
+			continue
+		}
+		if errors.Is(err, context.Canceled) {
+			return
+		}
+		switch {
+		case errors.Is(err, path.ErrSaturated):
+			s.drop(reasonSaturated)
+		case errors.Is(err, path.ErrNotReady):
+			s.drop(reasonNotReady)
+		default:
+			s.drop(reasonSend)
+		}
+	}
+	if sent > 0 && s.routed != nil {
+		s.routed.Inc()
+	}
+}
+
+func (s *Site) handleFrame(ctx context.Context, frame *wire.Frame) error {
+	if frame.Type != wire.TypeData {
+		s.drop(reasonNotData)
+		return nil
+	}
+	verdict := s.window.Check(frame.Session, frame.PacketID)
+	switch verdict {
+	case dedup.New, dedup.VerdictSessionReset:
+		pkt := frame.Data
+		if len(pkt) == 0 {
+			pkt = frame.Payload
+		}
+		return s.deliver(ctx, pkt)
+	case dedup.VerdictDuplicate:
+		if s.wasted != nil {
+			s.wasted.Inc()
+		}
+		return nil
+	default:
+		return nil
 	}
 }
 
@@ -421,5 +604,18 @@ func (s *Site) deliver(ctx context.Context, pkt []byte) error {
 func (s *Site) drop(reason string) {
 	if c := s.drops[reason]; c != nil {
 		c.Inc()
+	}
+}
+
+func randomSession() (uint32, error) {
+	var b [4]byte
+	for {
+		if _, err := rand.Read(b[:]); err != nil {
+			return 0, fmt.Errorf("site: session: %w", err)
+		}
+		session := binary.BigEndian.Uint32(b[:])
+		if session != 0 {
+			return session, nil
+		}
 	}
 }
