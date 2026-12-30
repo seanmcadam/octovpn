@@ -272,6 +272,90 @@ func requireFamily(t *testing.T, fam family.Family) {
 	_ = c.Close()
 }
 
+func TestOpenNilAndAccessors(t *testing.T) {
+	rt, err := Open(nil, Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rt.Sites() != nil || rt.Paths() != nil {
+		t.Fatalf("nil config runtime = %#v %#v", rt.Sites(), rt.Paths())
+	}
+	if err := rt.Close(); err != nil {
+		t.Fatal(err)
+	}
+	var missing *Runtime
+	if missing.Sites() != nil || missing.Paths() != nil {
+		t.Fatal("nil runtime accessors")
+	}
+	if err := missing.Close(); err != nil {
+		t.Fatal(err)
+	}
+	missing.Run(context.Background())
+}
+
+func TestOpenLooseAndTopLevelEndpoints(t *testing.T) {
+	reg := metrics.New()
+	loose, err := Open(&config.Config{
+		SiteID:    100,
+		Endpoints: []config.Endpoint{{Name: "loop0", Type: "loop"}},
+	}, Options{Registry: reg})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := loose.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	listen := freeUDP(t, family.IPv4)
+	top := &config.Config{
+		SiteID:    100,
+		Endpoints: []config.Endpoint{{Name: "loop0", Type: "loop"}},
+		Sites: []config.Site{{
+			Name: "peer",
+			ID:   200,
+			Paths: []config.Path{{
+				Name: "wan", Role: "server", Underlay: "udp", Listen: listen,
+			}},
+		}},
+		Compat: &config.Compat{Deny: []config.CompatDeny{{Implementation: "other", SoftwareVersion: "v0"}}},
+	}
+	rt, err := Open(top, Options{Registry: metrics.New(), NodeID: [16]byte{1}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(rt.Sites()) != 1 || len(rt.Paths()) != 1 {
+		t.Fatalf("sites %d paths %d", len(rt.Sites()), len(rt.Paths()))
+	}
+	if err := rt.Close(); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestOpenRejectsBadPath(t *testing.T) {
+	_, err := Open(&config.Config{
+		SiteID: 100,
+		Sites: []config.Site{{
+			Name: "peer",
+			ID:   200,
+			Paths: []config.Path{{
+				Name: "wan", Role: "server", Underlay: "udp",
+			}},
+		}},
+	}, Options{})
+	if err == nil {
+		t.Fatal("expected open error")
+	}
+}
+
+func TestDeliverAndDropHelpers(t *testing.T) {
+	s := &Site{drops: map[string]*metrics.Counter{}}
+	if err := s.deliver(context.Background(), []byte{0x45}); err == nil {
+		t.Fatal("expected no endpoint error")
+	}
+	s.drop(reasonNoPath)
+	s.drop(reasonSend)
+}
+
 func TestSiteConfigLoads(t *testing.T) {
 	raw := []byte(`{
   "site_id": 100,

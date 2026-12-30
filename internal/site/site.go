@@ -242,6 +242,9 @@ func (r *Runtime) Sites() []*Site {
 
 // Paths returns every opened path.
 func (r *Runtime) Paths() []*path.Path {
+	if r == nil {
+		return nil
+	}
 	var out []*path.Path
 	for _, s := range r.sites {
 		for _, lp := range s.paths {

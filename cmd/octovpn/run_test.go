@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/seanmcadam/octovpn/internal/config"
 	"github.com/seanmcadam/octovpn/internal/metrics"
 	"github.com/seanmcadam/octovpn/internal/version"
 )
@@ -91,6 +92,94 @@ func TestCmdRunSnapshotReloadAndWatchdog(t *testing.T) {
 		t.Fatal("run did not exit")
 	}
 	assertSnapshot(t, metricsPath)
+}
+
+func TestCmdRunRejectsBadInput(t *testing.T) {
+	var stdout, stderr bytes.Buffer
+	c := &cli{stdout: &stdout, stderr: &stderr, reg: metrics.New(), sigCh: make(chan os.Signal, 16), ready: make(chan struct{})}
+	if err := metrics.RegisterProcess(c.reg, version.String(), version.Commit, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	if code := c.cmdRun([]string{"-nope"}); code != 2 {
+		t.Fatalf("flag exit %d", code)
+	}
+	if code := c.cmdRun([]string{"-config", filepath.Join(t.TempDir(), "missing.json")}); code != 1 {
+		t.Fatalf("missing config exit %d", code)
+	}
+	dir := t.TempDir()
+	path := filepath.Join(dir, "c.json")
+	if err := os.WriteFile(path, []byte("{\n  \"site_id\": 100\n}\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if code := c.cmdRun([]string{"-config", path, "-log-level", "NOPE"}); code != 2 {
+		t.Fatalf("level exit %d", code)
+	}
+}
+
+func TestReloadWithoutConfigAndHooks(t *testing.T) {
+	t.Setenv("JOURNAL_STREAM", "")
+	t.Setenv("INVOCATION_ID", "")
+	var stdout, stderr bytes.Buffer
+	c := &cli{stdout: &stdout, stderr: &stderr, reg: metrics.New(), level: 0}
+	if err := metrics.RegisterProcess(c.reg, version.String(), version.Commit, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	if err := c.loadConfig(""); err != nil {
+		t.Fatal(err)
+	}
+	if err := c.setupLog(""); err != nil {
+		t.Fatal(err)
+	}
+	c.reload()
+
+	dir := t.TempDir()
+	path := filepath.Join(dir, "c.json")
+	if err := os.WriteFile(path, []byte("{\n  \"site_id\": 100,\n  \"api\": {\n    \"allow\": [],\n    \"tls\": {\n      \"cert_file\": \"cert.pem\",\n      \"key_file\": \"key.pem\"\n    }\n  }\n}\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := c.loadConfig(path); err != nil {
+		t.Fatal(err)
+	}
+	c.hooks = configHooks(t)
+	if err := os.WriteFile(path, []byte("{\n  \"site_id\": 100,\n  \"api\": {\n    \"allow\": [\"192.0.2.0/24\"],\n    \"tls\": {\n      \"cert_file\": \"cert2.pem\",\n      \"key_file\": \"key2.pem\"\n    }\n  }\n}\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	c.reload()
+}
+
+func configHooks(t *testing.T) config.Hooks {
+	t.Helper()
+	return config.Hooks{
+		ReloadTLS: func(cert, key string) error {
+			if cert == "" || key == "" {
+				t.Fatalf("tls reload cert=%q key=%q", cert, key)
+			}
+			return nil
+		},
+		ReloadAllow: func(allow []string) error {
+			if len(allow) != 1 {
+				t.Fatalf("allow = %#v", allow)
+			}
+			return nil
+		},
+	}
+}
+
+func TestDebugDumpRedactsKey(t *testing.T) {
+	t.Setenv("JOURNAL_STREAM", "")
+	t.Setenv("INVOCATION_ID", "")
+	dir := t.TempDir()
+	path := filepath.Join(dir, "c.json")
+	if err := os.WriteFile(path, []byte("{\n  \"site_id\": 100,\n  \"api\": {\n    \"tls\": {\n      \"cert_file\": \"cert.pem\",\n      \"key_file\": \"secret.pem\"\n    }\n  }\n}\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	var stdout, stderr bytes.Buffer
+	if code := run([]string{"debug-dump", "-config", path}, &stdout, &stderr); code != 0 {
+		t.Fatalf("exit %d stderr %q", code, stderr.String())
+	}
+	if !bytes.Contains(stdout.Bytes(), []byte("redacted")) {
+		t.Fatalf("dump missing redaction:\n%s", stdout.String())
+	}
 }
 
 func waitFile(t *testing.T, path string) {
