@@ -215,7 +215,6 @@ func (h *handshake) loop() {
 
 func (h *handshake) onTimeout() {
 	h.mu.Lock()
-	h.earlyAck = nil
 	h.attempt++
 	attempt := h.attempt
 	retries := h.retries
@@ -476,6 +475,7 @@ func (h *handshake) finish(v hello.Verdict, peer hello.Identity) {
 func (h *handshake) fail(code msgcode.Code, reason string) {
 	h.mu.Lock()
 	already := h.st == StateDown
+	h.earlyAck = nil
 	h.mu.Unlock()
 	if already {
 		return

@@ -36,6 +36,9 @@ tag, and a fresh Unreleased section stays at the top.
 - Fix the coverage raise check so a raised baseline only has to stay
   within the 0.2-point tolerance of the measured total. An exact match
   chased ±0.1 CI noise and failed later runs of the same tree.
+- Keep a held early HelloAck for the whole handshake attempt. Hello
+  retries do not discard it. It is dropped when the peer Hello arrives
+  and the ack is replayed, when retries are exhausted, or on reconnect.
 
 ## v0.10.0 (M9) — 2026-12-29
 

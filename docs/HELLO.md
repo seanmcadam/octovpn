@@ -26,9 +26,11 @@ Hello timeout defaults to 1 s with 5 retries, then `OVPN-E7004` and
 Down. Connect backoff starts at 1 s and doubles to 30 s.
 
 A HelloAck received before the peer Hello is held. At most one is held;
-a later HelloAck replaces it. When the peer Hello arrives within the
-Hello timeout, the held HelloAck is processed. A Hello timeout discards
-the held HelloAck.
+a later HelloAck replaces it. The held HelloAck lives for the whole
+current handshake attempt. Hello retries do not discard it, because the
+nonce is fixed for that attempt. It is discarded when the peer Hello
+arrives and the held HelloAck is replayed, when retries are exhausted,
+or on reconnect.
 
 `path.Open` and `path.OpenConfig` run this handshake by default. Tests
 that need raw frames set `Options.Raw`.
