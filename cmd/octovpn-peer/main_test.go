@@ -7,11 +7,14 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"sync"
 	"testing"
+	"time"
 
 	"github.com/seanmcadam/octovpn/internal/endpoint"
 	"github.com/seanmcadam/octovpn/internal/metrics"
 	"github.com/seanmcadam/octovpn/internal/testkit/family"
+	"github.com/seanmcadam/octovpn/internal/version"
 )
 
 func TestMain(m *testing.M) { family.Main(m) }
@@ -68,6 +71,66 @@ func TestLoopModeWritesSnapshot(t *testing.T) {
 			t.Fatalf("endpoint_packets_written_total{family=%s} = %v, want 1", fam, written)
 		}
 	})
+}
+
+func TestWriteMetricsConcurrentReadersSeeValidJSON(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "metrics.json")
+	c := &cli{stdout: &bytes.Buffer{}, reg: metrics.New()}
+	if err := metrics.RegisterProcess(c.reg, version.String(), version.Commit, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	if err := c.writeMetrics(path); err != nil {
+		t.Fatal(err)
+	}
+	if err := c.writeMetrics("-"); err != nil {
+		t.Fatal(err)
+	}
+
+	errCh := make(chan error, 1)
+	done := make(chan struct{})
+	var wg sync.WaitGroup
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		defer close(done)
+		for i := 0; i < 100; i++ {
+			if err := c.writeMetrics(path); err != nil {
+				errCh <- err
+				return
+			}
+		}
+	}()
+
+	for {
+		raw, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(raw) == 0 {
+			t.Fatal("reader saw an empty metrics snapshot")
+		}
+		var snap struct {
+			Version string `json:"version"`
+			Series  []any  `json:"series"`
+		}
+		if err := json.Unmarshal(raw, &snap); err != nil {
+			t.Fatalf("reader saw invalid JSON %q: %v", raw, err)
+		}
+		select {
+		case err := <-errCh:
+			t.Fatal(err)
+		case <-done:
+			wg.Wait()
+			select {
+			case err := <-errCh:
+				t.Fatal(err)
+			default:
+			}
+			return
+		default:
+		}
+	}
 }
 
 func TestModeRequired(t *testing.T) {

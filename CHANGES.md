@@ -7,6 +7,11 @@ tag, and a fresh Unreleased section stays at the top.
 
 ## Unreleased
 
+- Write metrics snapshots, debug dumps, `octovpncfg set` output, generated
+  TLS certificates and keys, and `node.id` by creating a temp file in the
+  same directory, syncing it, and renaming it over the destination. A
+  reader never sees a truncated or empty file from an in-progress write.
+
 ## v0.11.1 — 2026-12-30
 
 This tag records the re-pin to octovpn-protocol `v1.0.0-draft.10`.

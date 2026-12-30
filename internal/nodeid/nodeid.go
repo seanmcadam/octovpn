@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+
+	"github.com/seanmcadam/octovpn/internal/atomicfile"
 )
 
 // randRead is crypto/rand.Read. Tests replace it to force a failed or
@@ -73,30 +75,8 @@ func generate() ([size]byte, error) {
 }
 
 func writeAtomic(path string, raw []byte) error {
-	dir := filepath.Dir(path)
-	tmp, err := os.CreateTemp(dir, ".node.id.")
-	if err != nil {
-		return fmt.Errorf("nodeid: temp: %w", err)
+	if err := atomicfile.Write(path, raw, 0o600); err != nil {
+		return fmt.Errorf("nodeid: %w", err)
 	}
-	tmpName := tmp.Name()
-	defer os.Remove(tmpName)
-	if err := tmp.Chmod(0o600); err != nil {
-		tmp.Close()
-		return fmt.Errorf("nodeid: chmod: %w", err)
-	}
-	if _, err := tmp.Write(raw); err != nil {
-		tmp.Close()
-		return fmt.Errorf("nodeid: write: %w", err)
-	}
-	if err := tmp.Sync(); err != nil {
-		tmp.Close()
-		return fmt.Errorf("nodeid: sync: %w", err)
-	}
-	if err := tmp.Close(); err != nil {
-		return fmt.Errorf("nodeid: close: %w", err)
-	}
-	if err := os.Rename(tmpName, path); err != nil {
-		return fmt.Errorf("nodeid: rename: %w", err)
-	}
-	return os.Chmod(path, 0o600)
+	return nil
 }

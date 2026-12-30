@@ -3,6 +3,7 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"encoding/binary"
 	"errors"
@@ -14,6 +15,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/seanmcadam/octovpn/internal/atomicfile"
 	"github.com/seanmcadam/octovpn/internal/config"
 	"github.com/seanmcadam/octovpn/internal/endpoint"
 	"github.com/seanmcadam/octovpn/internal/log"
@@ -400,16 +402,14 @@ func (c *cli) drainGenerator(ctx context.Context, ep endpoint.Endpoint, count in
 func (c *cli) writeMetrics(path string) error {
 	snap := c.reg.Snapshot()
 	snap.Version = version.String()
-	var w io.Writer = c.stdout
-	if path != "-" {
-		f, err := os.Create(path)
-		if err != nil {
-			return err
-		}
-		defer f.Close()
-		w = f
+	if path == "-" {
+		return snap.WriteJSON(c.stdout)
 	}
-	return snap.WriteJSON(w)
+	var buf bytes.Buffer
+	if err := snap.WriteJSON(&buf); err != nil {
+		return err
+	}
+	return atomicfile.Write(path, buf.Bytes(), 0o644)
 }
 
 func readStdio(r io.Reader) ([]byte, error) {
