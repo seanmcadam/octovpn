@@ -1,7 +1,7 @@
 # Dedup window
 
 `internal/dedup` is the M11 receive window from protocol tag
-`v1.0.0-draft.15`, section 8.6. It is family-independent. M13 wires it
+`v1.0.0-draft.17`, section 8.6. It is family-independent. M13 wires it
 into the site receive path. Until then the site loop does not call it.
 
 ## Window

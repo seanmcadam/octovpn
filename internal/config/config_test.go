@@ -37,12 +37,7 @@ func TestProtocolFixtures(t *testing.T) {
 		}
 		t.Run(name, func(t *testing.T) {
 			path := filepath.Join(dir, name)
-			var err error
-			if name == "valid-fauxtun.json" || name == "valid-fauxtap.json" {
-				_, err = LoadWithBase(path, filepath.Join("..", ".."))
-			} else {
-				_, err = Load(path)
-			}
+			_, err := Load(path)
 			switch {
 			case strings.HasPrefix(name, "valid-"):
 				sawValid = true
@@ -355,7 +350,7 @@ func TestWriteSelfSigned(t *testing.T) {
 }
 
 func TestSchemaPinMatchesVendoredFile(t *testing.T) {
-	if ProtocolTag != "v1.0.0-draft.15" {
+	if ProtocolTag != "v1.0.0-draft.17" {
 		t.Fatalf("ProtocolTag = %q", ProtocolTag)
 	}
 	if !bytes.Contains(schemaJSON, []byte(`"$schema"`)) {

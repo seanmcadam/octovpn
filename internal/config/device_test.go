@@ -12,7 +12,7 @@ import (
 
 func TestFauxDeviceFixtures(t *testing.T) {
 	for _, name := range []string{"valid-fauxtun.json", "valid-fauxtap.json"} {
-		cfg, err := LoadWithBase(filepath.Join(examplesDir(t), name), filepath.Join("..", ".."))
+		cfg, err := Load(filepath.Join(examplesDir(t), name))
 		if err != nil {
 			t.Fatalf("%s: %v", name, err)
 		}

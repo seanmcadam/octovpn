@@ -5,7 +5,7 @@ Go daemon that routes network traffic over multiple simultaneous paths.
 This repository is a from-scratch rebuild. Development happens on the `dev`
 branch. The Go implementation plan is in [`docs/PLAN.md`](docs/PLAN.md).
 
-M12 is complete. The next tag is `v0.13.0`. Next implementation work is M13
+Fauxtun is complete. The next tag is `v0.14.0`. Next implementation work is M13
 (multi-path in process with redundancy and dedup).
 The test kit API is in [`docs/TESTKIT.md`](docs/TESTKIT.md).
 The endpoint API is in [`docs/ENDPOINT.md`](docs/ENDPOINT.md).
@@ -23,8 +23,8 @@ repository is also the home of the config schema, API schemas, metrics and
 message registries, logging semantics, and cross-implementation testing
 rules. This tree vendors `registry/messages.json`,
 `schema/config.schema.json`, and the config fixtures from protocol tag
-`v1.0.0-draft.15`, and the wire, inner, and scheduler vectors and manifests
-from that tag.
+`v1.0.0-draft.17`, and the wire, inner, scheduler, and faux vectors and
+manifests from that tag.
 The codec API is in [`docs/WIRE.md`](docs/WIRE.md).
 The dedup window is in [`docs/DEDUP.md`](docs/DEDUP.md).
 The path scheduler is in [`docs/SCHED.md`](docs/SCHED.md).
