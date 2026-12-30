@@ -11,6 +11,7 @@ tag, and a fresh Unreleased section stays at the top.
   SRTT, selects `1+m` paths, and replaces a sampled incumbent only after
   a challenger is faster by `max(10% of the incumbent SRTT, 2 ms)` for 3
   consecutive samples. The package is not wired into the site loop.
+- Raise the coverage baseline to the CI measurement of 88.2%.
 - Make the impair shim read loss, duplicate, and MTU under its lock.
   `SetLoss` could race `Send` on the path write loop.
 - Cover impair corner cases: invalid config, close, delay wake, and
