@@ -17,6 +17,7 @@ import (
 	"github.com/seanmcadam/octovpn/internal/metrics"
 	"github.com/seanmcadam/octovpn/internal/path"
 	"github.com/seanmcadam/octovpn/internal/sched"
+	"github.com/seanmcadam/octovpn/internal/testkit"
 	"github.com/seanmcadam/octovpn/internal/testkit/family"
 	"github.com/seanmcadam/octovpn/internal/testkit/impair"
 	"github.com/seanmcadam/octovpn/internal/testkit/mempath"
@@ -394,12 +395,17 @@ func runMultipathLoss(t *testing.T, underlay, inner family.Family, count int) {
 	clientCfg.Sites[0].Endpoints[0].RatePPS = &rate
 	opt := shortLive()
 	opt.InFlightCap = 256
-	server, client := openImpairedPairOpt(t, serverCfg, clientCfg, "wan0", opt)
+	server, client, shim := openLossyPair(t, serverCfg, clientCfg, "wan0", opt)
 	defer closePair(server, client)
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
 	go server.rt.Run(ctx)
 	go client.rt.Run(ctx)
+	waitMetric(t, ctx, client.reg, sched.MetricSelected, metrics.Labels{"site": "peer"}, 2)
+	waitMetric(t, ctx, server.reg, sched.MetricSelected, metrics.Labels{"site": "peer"}, 2)
+	if err := impair.SetLoss(shim, 0.5); err != nil {
+		t.Fatal(err)
+	}
 	waitCounter(t, ctx, client.reg, "gen_sent_total", "gen0", float64(count))
 	waitCounter(t, ctx, client.reg, "gen_received_total", "gen0", float64(count))
 	sent := sumEndpoint(client.reg.Snapshot(), "gen_sent_total", "gen0")
@@ -464,6 +470,17 @@ func openImpairedPair(t *testing.T, serverCfg, clientCfg *config.Config, lossy s
 
 func openImpairedPairOpt(t *testing.T, serverCfg, clientCfg *config.Config, lossy string, live Options) (*held, *held) {
 	t.Helper()
+	server, client, _ := openLossyPairLoss(t, serverCfg, clientCfg, lossy, live, 0.5)
+	return server, client
+}
+
+func openLossyPair(t *testing.T, serverCfg, clientCfg *config.Config, lossy string, live Options) (*held, *held, testkit.Transport) {
+	t.Helper()
+	return openLossyPairLoss(t, serverCfg, clientCfg, lossy, live, 0)
+}
+
+func openLossyPairLoss(t *testing.T, serverCfg, clientCfg *config.Config, lossy string, live Options, loss float64) (*held, *held, testkit.Transport) {
+	t.Helper()
 	sreg := metrics.New()
 	creg := metrics.New()
 	sopt := live
@@ -474,12 +491,15 @@ func openImpairedPairOpt(t *testing.T, serverCfg, clientCfg *config.Config, loss
 	copt.Registry = creg
 	copt.NodeID = [16]byte{1}
 	copt.SoftwareVersion = "v0.15.0-test"
+	var shim testkit.Transport
 	if lossy != "" {
 		copt.WrapTransport = func(name string, tr path.Transport) (path.Transport, error) {
 			if name != lossy {
 				return tr, nil
 			}
-			return impair.Wrap(tr, impair.Config{Seed: 1, Loss: 0.5, Family: "ipv4", Dir: "tx"})
+			wrapped, err := impair.Wrap(tr, impair.Config{Seed: 1, Loss: loss, Family: "ipv4", Dir: "tx"})
+			shim = wrapped
+			return wrapped, err
 		}
 	}
 	server, err := Open(serverCfg, sopt)
@@ -491,7 +511,7 @@ func openImpairedPairOpt(t *testing.T, serverCfg, clientCfg *config.Config, loss
 		_ = server.Close()
 		t.Fatal(err)
 	}
-	return &held{rt: server, reg: sreg}, &held{rt: client, reg: creg}
+	return &held{rt: server, reg: sreg}, &held{rt: client, reg: creg}, shim
 }
 
 func shortLive() Options {
