@@ -10,6 +10,10 @@ import (
 	"path/filepath"
 )
 
+// randRead is crypto/rand.Read. Tests replace it to force a failed or
+// all-zero draw.
+var randRead = rand.Read
+
 const (
 	// FileName is the Node ID file inside the state directory.
 	FileName = "node.id"
@@ -60,7 +64,7 @@ func parse(raw []byte) ([size]byte, error) {
 func generate() ([size]byte, error) {
 	var id [size]byte
 	for {
-		if _, err := rand.Read(id[:]); err != nil {
+		if _, err := randRead(id[:]); err != nil {
 			return id, fmt.Errorf("nodeid: random: %w", err)
 		}
 		if id != [size]byte{} {

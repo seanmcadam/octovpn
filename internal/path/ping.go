@@ -395,18 +395,23 @@ func (l *liveness) sampleRate(now time.Time) {
 	tx := l.p.txBytes
 	rx := l.p.rxBytes
 	l.p.byteMu.Unlock()
+
+	l.mu.Lock()
 	elapsed := now.Sub(l.lastRate).Seconds()
 	if elapsed <= 0 {
+		l.mu.Unlock()
 		return
 	}
 	l.txBits = float64(tx-l.lastTx) * 8 / elapsed
 	l.rxBits = float64(rx-l.lastRx) * 8 / elapsed
+	txBits, rxBits := l.txBits, l.rxBits
 	l.lastTx, l.lastRx, l.lastRate = tx, rx, now
+	l.mu.Unlock()
 	if l.txBitG != nil {
-		l.txBitG.Set(l.txBits)
+		l.txBitG.Set(txBits)
 	}
 	if l.rxBitG != nil {
-		l.rxBitG.Set(l.rxBits)
+		l.rxBitG.Set(rxBits)
 	}
 }
 

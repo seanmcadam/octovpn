@@ -7,6 +7,18 @@ tag, and a fresh Unreleased section stays at the top.
 
 ## Unreleased
 
+- Raise unit-test coverage in the lowest packages with deterministic
+  tests for CLI error paths, catalog lookup and format fallbacks,
+  underlay helpers including `isMsgTooBig`, node ID persistence
+  failures, endpoint corner cases, logger helpers, fake clock edges,
+  and path bandwidth sampling on the fake clock. `nodeid` reads
+  randomness through a replaceable `randRead` hook so a failed or
+  all-zero draw can be tested. Path bandwidth sampling now updates
+  the rate fields under the same lock `Stats()` uses.
+- Cover handshake, write, and ping branches that previously depended on
+  timing, so repeated CI coverage runs stay stable.
+- Raise the coverage baseline to the CI measurement of 86.6%.
+
 ## v0.11.0 (M10) — 2026-12-30
 
 M10 is complete. This tag records the loopback end-to-end site loop.
