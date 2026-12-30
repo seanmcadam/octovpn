@@ -1,7 +1,7 @@
 # Version handshake
 
 `internal/hello`, `internal/nodeid`, and the handshake path in
-`internal/path` implement M8 against protocol tag `v1.0.0-draft.9`.
+`internal/path` implement M8 against protocol tag `v1.0.0-draft.10`.
 Hello offset 12 and HelloAck offset 20 carry the config `site_id`.
 
 ## Shapes
@@ -12,7 +12,9 @@ Hello offset 12 and HelloAck offset 20 carry the config `site_id`.
 - `hello.Verdict`: accept, defer, or reject with a catalog code.
 - `hello.Table`: the embedded `registry/compatibility.json` snapshot.
 - `hello.Deny`: one local `compat.deny` row.
-- Node ID: 16 bytes in `state_dir/node.id`.
+- Node ID: 16 bytes in `state_dir/node.id`. The default directory is
+  `/var/lib/octovpn` when the process runs as root or under systemd. A
+  non-root process outside systemd MUST set `state_dir` (`OVPN-E2012`).
 
 ## Decision
 

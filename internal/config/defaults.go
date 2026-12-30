@@ -63,6 +63,9 @@ func ApplyDefaults(cfg *Config) *Config {
 	out.Frag = defaultFrag(out.Frag)
 	out.Log = defaultLog(out.Log)
 	out.API = defaultAPI(out.API)
+	if out.API.TLS.StateDir == "" && out.StateDir != "" {
+		out.API.TLS.StateDir = out.StateDir
+	}
 	out.Protect = defaultProtect(out.Protect)
 	out.Compat = defaultCompat(out.Compat)
 	return out
@@ -269,9 +272,6 @@ func defaultAPI(in *API) *API {
 	}
 	if out.TLS == nil {
 		out.TLS = &TLS{}
-	}
-	if out.TLS.StateDir == "" {
-		out.TLS.StateDir = "/var/lib/octovpn"
 	}
 	if out.TLS.SelfSignedHosts == nil {
 		out.TLS.SelfSignedHosts = []string{}

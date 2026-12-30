@@ -4,7 +4,6 @@ package main
 
 import (
 	"context"
-	"crypto/rand"
 	"encoding/json"
 	"flag"
 	"fmt"
@@ -21,6 +20,7 @@ import (
 	"github.com/seanmcadam/octovpn/internal/log"
 	"github.com/seanmcadam/octovpn/internal/metrics"
 	"github.com/seanmcadam/octovpn/internal/msgcode"
+	"github.com/seanmcadam/octovpn/internal/nodeid"
 	"github.com/seanmcadam/octovpn/internal/notify"
 	"github.com/seanmcadam/octovpn/internal/priv"
 	"github.com/seanmcadam/octovpn/internal/site"
@@ -322,6 +322,11 @@ func (c *cli) cmdRun(args []string) int {
 	if code := c.runPreflight(); code != 0 {
 		return code
 	}
+	if err := c.resolveStateDir(); err != nil {
+		c.logger.Error(msgcode.StateDirRequired, "config", err.Error(), "startup aborted", "state_dir", "")
+		fmt.Fprintf(c.stderr, "octovpn: %v\n", err)
+		return 1
+	}
 	c.metricsPath = *metricsPath
 
 	sig := c.sigCh
@@ -331,7 +336,7 @@ func (c *cli) cmdRun(args []string) int {
 		defer signal.Stop(sig)
 	}
 
-	node, err := randomNodeID()
+	node, err := nodeid.LoadOrCreate(c.cfg.StateDir)
 	if err != nil {
 		c.logger.Error(msgcode.StartupFailed, "core", err.Error(), "")
 		return 1
@@ -407,15 +412,16 @@ func (c *cli) cmdRun(args []string) int {
 	}
 }
 
-func randomNodeID() ([16]byte, error) {
-	var id [16]byte
-	if _, err := rand.Read(id[:]); err != nil {
-		return id, err
+func (c *cli) resolveStateDir() error {
+	if c.cfg == nil {
+		c.cfg = config.ApplyDefaults(&config.Config{})
 	}
-	if id == [16]byte{} {
-		id[0] = 1
+	dir, err := config.ResolveStateDir(c.cfg.StateDir)
+	if err != nil {
+		return err
 	}
-	return id, nil
+	config.ApplyResolvedStateDir(c.cfg, dir)
+	return nil
 }
 
 func (c *cli) writeMetrics() error {

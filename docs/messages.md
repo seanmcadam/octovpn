@@ -1,6 +1,6 @@
 # Message catalog
 
-Generated from `internal/msgcode/messages.json`, vendored from [octovpn-protocol](https://github.com/seanmcadam/octovpn-protocol) tag `v1.0.0-draft.9`. Do not edit by hand; run `go generate ./internal/msgcode`.
+Generated from `internal/msgcode/messages.json`, vendored from [octovpn-protocol](https://github.com/seanmcadam/octovpn-protocol) tag `v1.0.0-draft.10`. Do not edit by hand; run `go generate ./internal/msgcode`.
 
 Codes are append-only. A code never changes number or meaning and is never reused.
 
@@ -60,6 +60,7 @@ Codes are append-only. A code never changes number or meaning and is never reuse
 | `OVPN-E2010` | `invalid-generator-config` | error | config | invalid generator config | endpoint, key | v1.0.0-draft.7 |
 | `OVPN-E7008` | `site-id-loop` | error | hello | site id loop | path, site_id | v1.0.0-draft.8 |
 | `OVPN-E2011` | `local-site-id-conflict` | error | config | local site id conflict | site_id, site | v1.0.0-draft.9 |
+| `OVPN-E2012` | `state-dir-required` | error | config | state_dir required | state_dir | v1.0.0-draft.10 |
 
 ## `OVPN-N1001`
 
@@ -276,4 +277,8 @@ Peer's site id equals the local site id. HelloAck reject.
 ## `OVPN-E2011`
 
 A sites[].id equals the local site_id. The local site id and every remote site id MUST be distinct.
+
+## `OVPN-E2012`
+
+state_dir is unset while the process is running as a non-root user outside systemd.
 

@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"context"
 	"net"
+	"strings"
 	"testing"
 	"time"
 
@@ -47,6 +48,7 @@ func TestPathModeGeneratorAgainstLoop(t *testing.T) {
 			"--remote", listen,
 			"--site-id", "100",
 			"--peer-site-id", "200",
+			"--state-dir", t.TempDir(),
 			"--family", string(fam),
 			"--rate-pps", "1000",
 			"--count", "20",
@@ -56,6 +58,20 @@ func TestPathModeGeneratorAgainstLoop(t *testing.T) {
 			t.Fatalf("exit %d stderr %q", code, stderr.String())
 		}
 	})
+}
+
+func TestPathModeRequiresStateDir(t *testing.T) {
+	t.Setenv("JOURNAL_STREAM", "")
+	t.Setenv("INVOCATION_ID", "")
+	t.Setenv("NOTIFY_SOCKET", "")
+	c := peerCLI(t)
+	err := c.servePath(context.Background(), pathPeer{
+		mode: "loop", name: "loop", listen: "127.0.0.1:9",
+		siteID: 100, peerSiteID: 200,
+	})
+	if err == nil || !strings.Contains(err.Error(), "OVPN-E2012") {
+		t.Fatalf("err = %v", err)
+	}
 }
 
 func TestPathModeRejectsMissingSiteIDs(t *testing.T) {

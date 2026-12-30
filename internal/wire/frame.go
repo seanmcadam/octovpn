@@ -33,6 +33,12 @@ func Decode(dst *Frame, b []byte) error {
 	if dst.Session == 0 {
 		return malformed("session is zero")
 	}
+	if (dst.Type == TypeData || dst.Type == TypeFragment) && dst.PacketID == 0 {
+		if dst.Type == TypeData {
+			return malformed("Packet ID 0 on Data")
+		}
+		return malformed("Packet ID 0 on Fragment")
+	}
 	if dst.Version != Version1 && dst.Type != TypeHello {
 		return malformed("wire version is not 1")
 	}
@@ -137,6 +143,12 @@ func Encode(dst []byte, f *Frame) (int, error) {
 	payload, err := framePayload(f)
 	if err != nil {
 		return 0, err
+	}
+	if (f.Type == TypeData || f.Type == TypeFragment) && f.PacketID == 0 {
+		if f.Type == TypeData {
+			return 0, malformed("Packet ID 0 on Data")
+		}
+		return 0, malformed("Packet ID 0 on Fragment")
 	}
 	if f.Type == TypeHello && f.Header.Version != 0 && f.Header.Version != f.Hello.WireVersion && len(f.Payload) == 0 {
 		return 0, malformed("header Version disagrees with Hello Wire version")

@@ -114,7 +114,7 @@ func schemaIssue(ve *jsonschema.ValidationError) Issue {
 			return issue(msgcode.HistoryWindowAndMemoryCap, "api.history", "history window and memory cap both set")
 		}
 	}
-	if strings.Contains(path, "api.tls") && (strings.Contains(path, "cert_file") || strings.Contains(path, "key_file") || kind == "minLength" || kind == "required") {
+	if strings.Contains(path, "api.tls") && !strings.Contains(path, "state_dir") && (strings.Contains(path, "cert_file") || strings.Contains(path, "key_file") || kind == "minLength" || kind == "required") {
 		return issue(msgcode.TlsCertKeyMismatch, "api.tls", "TLS cert and key must both be set or both empty")
 	}
 	if kind == "pattern" || strings.Contains(reason, "does not match pattern") {

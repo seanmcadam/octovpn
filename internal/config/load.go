@@ -4,6 +4,8 @@ package config
 
 import (
 	"bytes"
+	"crypto/rand"
+	"encoding/binary"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -81,7 +83,34 @@ func MarshalPretty(v any) ([]byte, error) {
 	return buf.Bytes(), nil
 }
 
-// Minimal is a minimal valid config document.
+// siteIDRand is crypto/rand.Read. Tests replace it to force a failed or
+// zero draw.
+var siteIDRand = rand.Read
+
+// RandomSiteID returns a random non-zero u32 site id.
+func RandomSiteID() (uint32, error) {
+	var b [4]byte
+	for {
+		if _, err := siteIDRand(b[:]); err != nil {
+			return 0, fmt.Errorf("site_id random: %w", err)
+		}
+		id := binary.BigEndian.Uint32(b[:])
+		if id != 0 {
+			return id, nil
+		}
+	}
+}
+
+// MinimalSiteID is a minimal valid config document with the given site id.
+func MinimalSiteID(siteID uint32) []byte {
+	return []byte(fmt.Sprintf("{\n  \"site_id\": %d\n}\n", siteID))
+}
+
+// Minimal is a minimal valid config document with a random non-zero site id.
 func Minimal() []byte {
-	return []byte("{\n  \"site_id\": 100\n}\n")
+	id, err := RandomSiteID()
+	if err != nil {
+		id = 1
+	}
+	return MinimalSiteID(id)
 }

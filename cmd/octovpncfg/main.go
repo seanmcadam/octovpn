@@ -4,6 +4,7 @@ package main
 
 import (
 	"encoding/json"
+	"flag"
 	"fmt"
 	"io"
 	"os"
@@ -19,7 +20,7 @@ import (
 const usage = `octovpncfg maintains and validates octovpn JSON config.
 
 Usage:
-  octovpncfg init
+  octovpncfg init [--site-id N]
   octovpncfg validate FILE
   octovpncfg fmt FILE
   octovpncfg show FILE
@@ -43,8 +44,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprint(stdout, usage)
 		return 0
 	case "init":
-		_, _ = stdout.Write(config.Minimal())
-		return 0
+		return cmdInit(args[1:], stdout, stderr)
 	case "validate":
 		return cmdValidate(args[1:], stderr)
 	case "fmt":
@@ -62,6 +62,41 @@ func run(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprint(stderr, usage)
 		return 2
 	}
+}
+
+func cmdInit(args []string, stdout, stderr io.Writer) int {
+	fs := flag.NewFlagSet("init", flag.ContinueOnError)
+	fs.SetOutput(stderr)
+	siteID := fs.Uint64("site-id", 0, "local site id")
+	if err := fs.Parse(args); err != nil {
+		return 2
+	}
+	if fs.NArg() != 0 {
+		fmt.Fprintln(stderr, "octovpncfg: init takes no arguments")
+		return 2
+	}
+	id := uint32(*siteID)
+	set := false
+	fs.Visit(func(f *flag.Flag) {
+		if f.Name == "site-id" {
+			set = true
+		}
+	})
+	if set {
+		if *siteID == 0 || *siteID > 4294967295 {
+			fmt.Fprintf(stderr, "octovpncfg: site-id %d is missing, 0, or out of range\n", *siteID)
+			return 2
+		}
+	} else {
+		var err error
+		id, err = config.RandomSiteID()
+		if err != nil {
+			fmt.Fprintf(stderr, "octovpncfg: %v\n", err)
+			return 1
+		}
+	}
+	_, _ = stdout.Write(config.MinimalSiteID(id))
+	return 0
 }
 
 func cmdValidate(args []string, stderr io.Writer) int {

@@ -60,6 +60,7 @@ const (
 	InvalidGeneratorConfig      Code = "OVPN-E2010"
 	SiteIdLoop                  Code = "OVPN-E7008"
 	LocalSiteIdConflict         Code = "OVPN-E2011"
+	StateDirRequired            Code = "OVPN-E2012"
 )
 
 var generated = []Entry{
@@ -656,5 +657,16 @@ var generated = []Entry{
 		IntroducedIn: "v1.0.0-draft.9",
 		DeprecatedIn: "",
 		Description:  "A sites[].id equals the local site_id. The local site id and every remote site id MUST be distinct.",
+	},
+	{
+		Code:         StateDirRequired,
+		Name:         "state-dir-required",
+		Severity:     "error",
+		Subsystem:    "config",
+		Message:      "state_dir required",
+		Context:      []string{"state_dir"},
+		IntroducedIn: "v1.0.0-draft.10",
+		DeprecatedIn: "",
+		Description:  "state_dir is unset while the process is running as a non-root user outside systemd.",
 	},
 }

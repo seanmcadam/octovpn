@@ -61,6 +61,9 @@ func FuzzEncodeDecode(f *testing.F) {
 		if session == 0 {
 			session = 1
 		}
+		if packetID == 0 {
+			packetID = 1
+		}
 		if len(payload) > MaxFrameSize-HeaderSize {
 			payload = payload[:MaxFrameSize-HeaderSize]
 		}

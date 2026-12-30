@@ -1,5 +1,5 @@
 {
-  "protocol": "v1.0.0-draft.9",
+  "protocol": "v1.0.0-draft.10",
   "wire_version": 1,
   "vectors": [
     {
@@ -1051,6 +1051,19 @@
             "reason": "site id loop",
             "site_id": 1
           }
+        }
+      }
+    },
+    {
+      "name": "data-packet-id-zero",
+      "protocol": "v1.0.0-draft.10",
+      "description": "Data frame with Packet ID 0. Packet ID 0 is invalid on Data and Fragment frames.",
+      "file": "data-packet-id-zero.hex",
+      "hex": "0101000000010020000000000000000000000000000f4240a1b2c3d400040000deadbeef",
+      "expect": {
+        "reject": {
+          "error_code": "OVPN-W3001",
+          "reason": "Packet ID 0 on Data"
         }
       }
     }

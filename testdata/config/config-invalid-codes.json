@@ -43,5 +43,6 @@
   "invalid-compat-deny-missing-version.json": "OVPN-E2001",
   "invalid-local-site-id-missing.json": "OVPN-E2001",
   "invalid-local-site-id-zero.json": "OVPN-E2001",
-  "invalid-local-site-id-equals-remote.json": "OVPN-E2011"
+  "invalid-local-site-id-equals-remote.json": "OVPN-E2011",
+  "invalid-state-dir-empty.json": "OVPN-E2001"
 }

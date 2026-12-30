@@ -87,7 +87,7 @@ func TestHandshakeSendNotReadyAndMetricsConflict(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		err = p.Send(context.Background(), &wire.Frame{Type: wire.TypeData, Data: pkt, Payload: pkt})
+		err = p.Send(context.Background(), &wire.Frame{Type: wire.TypeData, PacketID: 1, Data: pkt, Payload: pkt})
 		if err != ErrNotReady {
 			t.Fatalf("send before hello = %v", err)
 		}
