@@ -321,8 +321,15 @@
           "default": []
         },
         "device": {
-          "description": "OS device name for tun or tap. Empty lets the implementation choose when precreated is false. Required and non-empty when precreated is true.",
-          "type": "string",
+          "description": "OS device name for tun or tap, or a faux device object. Empty lets the implementation choose when precreated is false. Required and non-empty when precreated is true. A faux device is unprivileged and MUST NOT set precreated.",
+          "oneOf": [
+            {
+              "type": "string"
+            },
+            {
+              "$ref": "#/$defs/fauxDevice"
+            }
+          ],
           "default": ""
         },
         "precreated": {
@@ -892,6 +899,60 @@
         "software_version": {
           "type": "string",
           "minLength": 1
+        }
+      }
+    },
+    "fauxDevice": {
+      "description": "Unprivileged in-process TUN or TAP stand-in. See spec section 14.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "inject",
+        "capture"
+      ],
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": [
+            "fauxtun",
+            "fauxtap"
+          ]
+        },
+        "inject": {
+          "description": "JSON-lines script of frames to inject.",
+          "type": "string",
+          "minLength": 1
+        },
+        "capture": {
+          "description": "JSON-lines file that receives every frame the site writes.",
+          "type": "string",
+          "minLength": 1
+        },
+        "expect": {
+          "description": "Optional JSON-lines file of expected captured frames.",
+          "type": "string",
+          "minLength": 1
+        },
+        "match": {
+          "description": "How expect is compared. Default ordered.",
+          "type": "string",
+          "enum": [
+            "ordered",
+            "set"
+          ],
+          "default": "ordered"
+        },
+        "mtu": {
+          "description": "Device MTU. Floor 576 for IPv4 and 1280 when IPv6 is carried. Default 1500.",
+          "type": "integer",
+          "minimum": 576,
+          "default": 1500
+        },
+        "mac": {
+          "description": "fauxtap MAC. If absent, a random locally administered unicast MAC is generated and persisted in state_dir.",
+          "type": "string",
+          "pattern": "^([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}$"
         }
       }
     },

@@ -117,11 +117,12 @@ type Path struct {
 	stats   *stats
 	pool    *bufPool
 
-	sendCh chan *wire.Frame
-	recvCh chan *wire.Frame
-	closed chan struct{}
-	wg     sync.WaitGroup
-	once   sync.Once
+	sendCh    chan *wire.Frame
+	recvCh    chan *wire.Frame
+	closed    chan struct{}
+	wg        sync.WaitGroup
+	once      sync.Once
+	closeSent sync.Once
 
 	hs *handshake
 
@@ -366,10 +367,12 @@ func (p *Path) Send(ctx context.Context, f *wire.Frame) error {
 	}
 }
 
-// Close stops the goroutines, closes the underlay, and closes Recv.
+// Close sends a graceful Close when the path is Up, Hello, or Connecting,
+// then stops the goroutines, closes the underlay, and closes Recv.
 func (p *Path) Close() error {
 	var err error
 	p.once.Do(func() {
+		p.sendGracefulClose()
 		close(p.closed)
 		err = p.tr.Close()
 		p.wg.Wait()
@@ -486,6 +489,9 @@ func (p *Path) readLoop() {
 		p.rxBytes += uint64(len(raw))
 		p.rxFrames++
 		p.byteMu.Unlock()
+		if p.handleClose(frame) {
+			continue
+		}
 		if p.hs != nil && !p.hs.handle(frame) {
 			continue
 		}

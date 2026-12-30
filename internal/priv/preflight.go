@@ -243,7 +243,10 @@ func needs(cfg *config.Config) (required, optional []Cap, reasons, optReasons []
 		if ep.Type != "tun" && ep.Type != "tap" {
 			return
 		}
-		if ep.Precreated && ep.Device != "" {
+		if ep.Device.Faux != nil {
+			return
+		}
+		if ep.Precreated && ep.Device.OSName() != "" {
 			return
 		}
 		addReq(CapNetAdmin, fmt.Sprintf("endpoint %s (%s)", ep.Name, ep.Type))
@@ -273,9 +276,12 @@ func degradedState(cfg *config.Config, caps Set, device DeviceChecker, username 
 	}
 	allPrecreated := true
 	for _, ep := range tuns {
-		if !ep.Precreated || ep.Device == "" {
+		if ep.Device.Faux != nil {
+			continue
+		}
+		if !ep.Precreated || ep.Device.OSName() == "" {
 			allPrecreated = false
-			name := ep.Device
+			name := ep.Device.OSName()
 			if name == "" {
 				name = "octo0"
 			}
@@ -290,8 +296,11 @@ func degradedState(cfg *config.Config, caps Set, device DeviceChecker, username 
 		return nil, hints, false
 	}
 	for _, ep := range tuns {
-		hints = append(hints, fmt.Sprintf("sudo ip tuntap add dev %s mode %s user %s", ep.Device, ep.Type, username))
-		st := device(ep.Device)
+		if ep.Device.Faux != nil {
+			continue
+		}
+		hints = append(hints, fmt.Sprintf("sudo ip tuntap add dev %s mode %s user %s", ep.Device.OSName(), ep.Type, username))
+		st := device(ep.Device.OSName())
 		if !st.Exists || !st.Accessible {
 			blocked = true
 			continue
@@ -310,9 +319,12 @@ func blockedEndpoints(cfg *config.Config, device DeviceChecker) []string {
 		if (ep.Type != "tun" && ep.Type != "tap") || !ep.Precreated {
 			return
 		}
-		st := device(ep.Device)
+		if ep.Device.Faux != nil {
+			return
+		}
+		st := device(ep.Device.OSName())
 		if !st.Exists || !st.Accessible {
-			out = append(out, fmt.Sprintf("endpoint %s (%s) device %s is missing or not accessible", ep.Name, ep.Type, ep.Device))
+			out = append(out, fmt.Sprintf("endpoint %s (%s) device %s is missing or not accessible", ep.Name, ep.Type, ep.Device.OSName()))
 		}
 	})
 	return out

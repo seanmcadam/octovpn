@@ -23,7 +23,7 @@ repository is also the home of the config schema, API schemas, metrics and
 message registries, logging semantics, and cross-implementation testing
 rules. This tree vendors `registry/messages.json`,
 `schema/config.schema.json`, and the config fixtures from protocol tag
-`v1.0.0-draft.10`, and the wire and inner vectors and manifests from that
+`v1.0.0-draft.13`, and the wire and inner vectors and manifests from that
 tag.
 The codec API is in [`docs/WIRE.md`](docs/WIRE.md).
 

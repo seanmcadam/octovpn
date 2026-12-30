@@ -63,7 +63,7 @@ type Endpoint struct {
 	Name       string      `json:"name"`
 	Type       string      `json:"type"`
 	Addresses  []string    `json:"addresses"`
-	Device     string      `json:"device"`
+	Device     Device      `json:"device"`
 	Precreated bool        `json:"precreated"`
 	Listen     string      `json:"listen,omitempty"`
 	RouteTable *RouteTable `json:"route_table,omitempty"`

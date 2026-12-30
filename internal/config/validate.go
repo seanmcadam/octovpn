@@ -3,7 +3,11 @@
 package config
 
 import (
+	"bufio"
+	"bytes"
+	"encoding/json"
 	"fmt"
+	"os"
 
 	"github.com/seanmcadam/octovpn/internal/msgcode"
 )
@@ -131,9 +135,10 @@ func checkEndpoints(base string, endpoints []Endpoint) Issues {
 				out = append(out, *iss)
 			}
 		}
-		if (ep.Type == "tun" || ep.Type == "tap") && ep.Precreated && ep.Device == "" {
+		if (ep.Type == "tun" || ep.Type == "tap") && ep.Precreated && ep.Device.Empty() {
 			out = append(out, issue(msgcode.InvalidConfig, path+".device", "pre-created "+ep.Type+" requires a device name"))
 		}
+		out = append(out, checkFauxDevice(path, ep)...)
 		if ep.Listen != "" {
 			if iss := checkSocket(path+".listen", ep.Listen); iss != nil {
 				out = append(out, *iss)
@@ -149,6 +154,71 @@ func checkEndpoints(base string, endpoints []Endpoint) Issues {
 		out = append(out, checkGenerator(path, ep)...)
 	}
 	return out
+}
+
+func checkFauxDevice(path string, ep Endpoint) Issues {
+	if ep.Device.Faux == nil {
+		return nil
+	}
+	faux := ep.Device.Faux
+	var out Issues
+	want := ""
+	switch faux.Type {
+	case "fauxtun":
+		want = "tun"
+	case "fauxtap":
+		want = "tap"
+	}
+	if want != "" && ep.Type != want {
+		out = append(out, issue(msgcode.InvalidConfig, path+".device.type", faux.Type+" is allowed only on a "+want+" endpoint"))
+	}
+	if ep.Precreated {
+		out = append(out, issue(msgcode.InvalidConfig, path+".precreated", "a faux device must not set precreated"))
+	}
+	if faux.Type == "fauxtun" && faux.MAC != "" {
+		out = append(out, issue(msgcode.InvalidConfig, path+".device.mac", "mac is allowed only on fauxtap"))
+	}
+	if faux.Inject != "" {
+		out = append(out, checkFauxInjectOrder(path+".device.inject", faux.Inject)...)
+	}
+	return out
+}
+
+func checkFauxInjectOrder(path, file string) Issues {
+	f, err := os.Open(file)
+	if err != nil {
+		if os.IsNotExist(err) {
+			return nil
+		}
+		return Issues{issue(msgcode.InvalidConfig, path, err.Error())}
+	}
+	defer f.Close()
+	sc := bufio.NewScanner(f)
+	var prev uint64
+	var have bool
+	lineNo := 0
+	for sc.Scan() {
+		lineNo++
+		line := sc.Bytes()
+		if len(bytes.TrimSpace(line)) == 0 {
+			continue
+		}
+		var rec struct {
+			TUs uint64 `json:"t_us"`
+		}
+		if err := json.Unmarshal(line, &rec); err != nil {
+			return Issues{issue(msgcode.InvalidConfig, path, err.Error())}
+		}
+		if have && rec.TUs < prev {
+			return Issues{issue(msgcode.FauxScriptOrder, path, fmt.Sprintf("t_us decreases at line %d", lineNo))}
+		}
+		prev = rec.TUs
+		have = true
+	}
+	if err := sc.Err(); err != nil {
+		return Issues{issue(msgcode.InvalidConfig, path, err.Error())}
+	}
+	return nil
 }
 
 func checkGenerator(path string, ep Endpoint) Issues {

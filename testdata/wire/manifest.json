@@ -1,5 +1,5 @@
 {
-  "protocol": "v1.0.0-draft.10",
+  "protocol": "v1.0.0-draft.13",
   "wire_version": 1,
   "vectors": [
     {
@@ -1064,6 +1064,58 @@
         "reject": {
           "error_code": "OVPN-W3001",
           "reason": "Packet ID 0 on Data"
+        }
+      }
+    },
+    {
+      "name": "close-code-0",
+      "protocol": "v1.0.0-draft.11",
+      "description": "Close with catalog code 0, graceful close and no error. Packet ID 0. A receiver treats this Close as an immediate path Down.",
+      "file": "close-code-0.hex",
+      "hex": "0106000000010020000000000000000000000000001e8480a1b2c3d40004000000000000",
+      "expect": {
+        "decode": {
+          "version": 1,
+          "type": 6,
+          "type_name": "Close",
+          "flags": 0,
+          "path_id": 1,
+          "header_length": 32,
+          "packet_id": 0,
+          "timestamp_us": 2000000,
+          "session": 2712847316,
+          "payload_length": 4,
+          "auth_ext": 0,
+          "close": {
+            "code": 0,
+            "reserved": 0
+          }
+        }
+      }
+    },
+    {
+      "name": "close-during-hello",
+      "protocol": "v1.0.0-draft.11",
+      "description": "Close with catalog code 0 received during Hello, before the handshake completes. The frame is a valid Close. The receiver MUST NOT drop it as OVPN-W3003 and MUST take the path Down immediately.",
+      "file": "close-during-hello.hex",
+      "hex": "0106000000020020000000000000000000000000000f4240a1b2c3d40004000000000000",
+      "expect": {
+        "decode": {
+          "version": 1,
+          "type": 6,
+          "type_name": "Close",
+          "flags": 0,
+          "path_id": 2,
+          "header_length": 32,
+          "packet_id": 0,
+          "timestamp_us": 1000000,
+          "session": 2712847316,
+          "payload_length": 4,
+          "auth_ext": 0,
+          "close": {
+            "code": 0,
+            "reserved": 0
+          }
         }
       }
     }

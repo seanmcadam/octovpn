@@ -25,7 +25,10 @@ are in M9.
 `path.Open` runs the M8 Hello exchange by default, including the
 `OVPN-W3003` Data-before-Hello gate. After Up, the path runs M9 ping
 and the shared in-flight limiter. `Options.Raw` keeps the M7 raw-frame
-behavior for framing tests.
+behavior for framing tests. `Close` sends Close code 0 once, best-effort,
+when the path is Up, Hello, or Connecting, then closes the transport. A
+received Close code 0 takes the path Down immediately, including during
+Hello.
 
 UDP sockets on unprivileged ports need no extra capabilities. Preflight
 still requires `CAP_NET_BIND_SERVICE` when a path `listen` port is below

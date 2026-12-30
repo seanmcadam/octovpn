@@ -1596,4 +1596,4 @@ encoding, are listed in
   they land.
 - M10 is complete. The next tag is `v0.11.1`. Next implementation work is
   M11 (dedup window). The current vendored protocol pin is
-  `v1.0.0-draft.10`.
+  `v1.0.0-draft.13`.

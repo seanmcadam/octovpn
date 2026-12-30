@@ -7,6 +7,27 @@ tag, and a fresh Unreleased section stays at the top.
 
 ## Unreleased
 
+- Re-pin the vendored message catalog, config schema, config fixtures,
+  invalid-fixture catalog codes, wire vectors, inner packet vectors, and
+  compatibility table to octovpn-protocol tag `v1.0.0-draft.13` (tag object
+  `ff50a69ccc33b1d9e80b14329ec9419859ed2cd0`, commit
+  `21405e2eb95620864c55635ba038071c5fbb1193`). Catalog codes `OVPN-E2013`,
+  `OVPN-W9004`, and `OVPN-W9005` are appended. Config accepts and
+  validates `fauxtun` and `fauxtap` device objects. The devices
+  themselves are later milestones. `path_state` stays Down=0,
+  Connecting=1, Hello=2, Up=3, Closing=4. The registry adds
+  `dedup_invalid_total`. `OVPN-E2012` remains a startup check, not a
+  load or schema error. Draft.13 adds `art/` and `docs/WEB.md`: the
+  branding artwork is for the HTML statistics pages only, and the JSON
+  API MUST NOT serve, embed, or reference it. This change pins the
+  protocol tag and does not add a web UI.
+- On local graceful shutdown, send Close with catalog code 0 once,
+  best-effort, on every path that is Up, Hello, or Connecting, before
+  closing the transport. A received Close code 0 takes the path Down
+  immediately, including during the handshake. A nonzero Close code
+  keeps the previous semantics. A lost Close still falls back to the
+  Pong timeout.
+
 ## v0.11.1 — 2026-12-30
 
 This tag records the re-pin to octovpn-protocol `v1.0.0-draft.10`.
