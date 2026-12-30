@@ -15,7 +15,7 @@ tag, and a fresh Unreleased section stays at the top.
   randomness through a replaceable `randRead` hook so a failed or
   all-zero draw can be tested. Path bandwidth sampling now updates
   the rate fields under the same lock `Stats()` uses.
-- Raise the coverage baseline to the CI measurement of 85.0%.
+- Raise the coverage baseline to the CI measurement of 84.9%.
 - Report total test coverage on every CI run, comment the numbers on
   pull requests, and fail a pull request when coverage falls more than
   0.2 percentage points below the committed baseline or rises by more
