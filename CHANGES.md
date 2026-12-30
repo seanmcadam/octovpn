@@ -17,6 +17,11 @@ tag, and a fresh Unreleased section stays at the top.
   the rate fields under the same lock `Stats()` uses.
 - Cover handshake, write, and ping branches that previously depended on
   timing, so repeated CI coverage runs stay stable.
+
+## v0.11.0 (M10) — 2026-12-30
+
+M10 is complete. This tag records the loopback end-to-end site loop.
+
 - Re-pin the vendored message catalog, config schema, config fixtures,
   invalid-fixture catalog codes, wire vectors, inner packet vectors, and
   compatibility table to octovpn-protocol tag `v1.0.0-draft.9` (tag object
@@ -49,6 +54,8 @@ tag, and a fresh Unreleased section stays at the top.
 - Keep a held early HelloAck for the whole handshake attempt. Hello
   retries do not discard it. It is dropped when the peer Hello arrives
   and the ack is replayed, when retries are exhausted, or on reconnect.
+- Record M10 completion. The next tag is `v0.11.0`. Next implementation
+  work is M11.
 
 ## v0.10.0 (M9) — 2026-12-29
 
