@@ -76,13 +76,21 @@ func TestSampleRateOnFakeClock(t *testing.T) {
 		if a.Stats().TxBitsPerS <= 0 {
 			t.Fatalf("tx rate = %v, want > 0 after 1s window", a.Stats().TxBitsPerS)
 		}
-		snap, _, err := metricassert.SnapshotJSON(reg, version.String())
-		if err != nil {
-			t.Fatal(err)
-		}
-		got, err := metricassert.Value(snap, MetricTxBits, metrics.Labels{"path": "a", "family": string(fam)})
-		if err != nil {
-			t.Fatal(err)
+		var got float64
+		deadline = time.Now().Add(2 * time.Second)
+		for time.Now().Before(deadline) {
+			snap, _, err := metricassert.SnapshotJSON(reg, version.String())
+			if err != nil {
+				t.Fatal(err)
+			}
+			got, err = metricassert.Value(snap, MetricTxBits, metrics.Labels{"path": "a", "family": string(fam)})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got > 0 {
+				break
+			}
+			runtime.Gosched()
 		}
 		if got <= 0 {
 			t.Fatalf("path_tx_bits_per_second = %v", got)
