@@ -3,6 +3,7 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"flag"
@@ -15,6 +16,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/seanmcadam/octovpn/internal/atomicfile"
 	"github.com/seanmcadam/octovpn/internal/config"
 	"github.com/seanmcadam/octovpn/internal/hello"
 	"github.com/seanmcadam/octovpn/internal/log"
@@ -430,12 +432,11 @@ func (c *cli) writeMetrics() error {
 	}
 	snap := c.reg.Snapshot()
 	snap.Version = version.String()
-	f, err := os.Create(c.metricsPath)
-	if err != nil {
+	var buf bytes.Buffer
+	if err := snap.WriteJSON(&buf); err != nil {
 		return err
 	}
-	defer f.Close()
-	return snap.WriteJSON(f)
+	return atomicfile.Write(c.metricsPath, buf.Bytes(), 0o644)
 }
 
 func startWatchdog() func() {
@@ -719,23 +720,25 @@ func (c *cli) cmdDebugDump(args []string) int {
 		}
 		dump.Config = json.RawMessage(raw)
 	}
-	var w io.Writer = c.stdout
-	if *outPath != "" {
-		f, err := os.Create(*outPath)
-		if err != nil {
-			fmt.Fprintf(c.stderr, "octovpn: %v\n", err)
-			return 1
-		}
-		defer f.Close()
-		w = f
-		c.logger.Info(msgcode.DaemonReady, "core", "debug-dump", "wrote debug dump", "path", filepath.Clean(*outPath))
-	}
-	enc := json.NewEncoder(w)
+	var buf bytes.Buffer
+	enc := json.NewEncoder(&buf)
 	enc.SetIndent("", "  ")
 	if err := enc.Encode(dump); err != nil {
 		fmt.Fprintf(c.stderr, "octovpn: %v\n", err)
 		return 1
 	}
+	if *outPath == "" {
+		if _, err := c.stdout.Write(buf.Bytes()); err != nil {
+			fmt.Fprintf(c.stderr, "octovpn: %v\n", err)
+			return 1
+		}
+		return 0
+	}
+	if err := atomicfile.Write(*outPath, buf.Bytes(), 0o644); err != nil {
+		fmt.Fprintf(c.stderr, "octovpn: %v\n", err)
+		return 1
+	}
+	c.logger.Info(msgcode.DaemonReady, "core", "debug-dump", "wrote debug dump", "path", filepath.Clean(*outPath))
 	return 0
 }
 

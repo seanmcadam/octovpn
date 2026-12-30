@@ -12,8 +12,9 @@ import (
 	"fmt"
 	"math/big"
 	"net"
-	"os"
 	"time"
+
+	"github.com/seanmcadam/octovpn/internal/atomicfile"
 )
 
 // WriteSelfSigned writes a self-signed certificate and key pair.
@@ -58,8 +59,8 @@ func WriteSelfSigned(certPath, keyPath string, hosts []string) error {
 		return err
 	}
 	keyPEM := pem.EncodeToMemory(&pem.Block{Type: "EC PRIVATE KEY", Bytes: keyDER})
-	if err := os.WriteFile(certPath, certPEM, 0o644); err != nil {
+	if err := atomicfile.Write(certPath, certPEM, 0o644); err != nil {
 		return err
 	}
-	return os.WriteFile(keyPath, keyPEM, 0o600)
+	return atomicfile.Write(keyPath, keyPEM, 0o600)
 }

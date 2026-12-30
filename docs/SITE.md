@@ -32,6 +32,8 @@ Drop reasons are `no_path`, `send`, `endpoint`, and `not_data`.
 
 `octovpn run` opens the site runtime from the config. `-metrics FILE`
 writes the registry snapshot at ready, on `SIGUSR1`, and at shutdown.
+The snapshot file is replaced atomically: a temp file in the same
+directory is synced and renamed over `FILE`.
 
 `octovpn-peer` joins a path when `--listen` or `--remote` is set. Path
 mode also needs `--site-id` and `--peer-site-id`.
