@@ -7,6 +7,10 @@ tag, and a fresh Unreleased section stays at the top.
 
 ## Unreleased
 
+## v0.11.1 — 2026-12-30
+
+This tag records the re-pin to octovpn-protocol `v1.0.0-draft.10`.
+
 - Re-pin the vendored message catalog, config schema, config fixtures,
   invalid-fixture catalog codes, wire vectors, inner packet vectors, and
   compatibility table to octovpn-protocol tag `v1.0.0-draft.10` (tag object
@@ -29,6 +33,7 @@ tag, and a fresh Unreleased section stays at the top.
 - Cover handshake, write, and ping branches that previously depended on
   timing, so repeated CI coverage runs stay stable.
 - Raise the coverage baseline to the CI measurement of 86.6%.
+- Record the protocol re-pin. The next tag is `v0.11.1`.
 
 ## v0.11.0 (M10) — 2026-12-30
 
