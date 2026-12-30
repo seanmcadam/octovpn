@@ -110,7 +110,7 @@ func TestCheckConfigMissingFile(t *testing.T) {
 func TestCheckConfigValid(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "c.json")
-	if err := os.WriteFile(path, []byte("{}\n"), 0o644); err != nil {
+	if err := os.WriteFile(path, []byte("{\n  \"site_id\": 100\n}\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	var stdout, stderr bytes.Buffer
@@ -136,7 +136,7 @@ func TestRunLoadsConfigAndFlagOverridesLevel(t *testing.T) {
 	t.Setenv("INVOCATION_ID", "")
 	dir := t.TempDir()
 	path := filepath.Join(dir, "c.json")
-	if err := os.WriteFile(path, []byte("{\n  \"log\": {\n    \"level\": \"DEBUG\",\n    \"format\": \"json\"\n  }\n}\n"), 0o644); err != nil {
+	if err := os.WriteFile(path, []byte("{\n  \"site_id\": 100,\n  \"log\": {\n    \"level\": \"DEBUG\",\n    \"format\": \"json\"\n  }\n}\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	bin := filepath.Join(dir, "octovpn")
@@ -293,7 +293,7 @@ func TestCheckPrivilegesLoopbackConfig(t *testing.T) {
 	t.Setenv("INVOCATION_ID", "")
 	dir := t.TempDir()
 	path := filepath.Join(dir, "c.json")
-	if err := os.WriteFile(path, []byte("{}\n"), 0o644); err != nil {
+	if err := os.WriteFile(path, []byte("{\n  \"site_id\": 100\n}\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	var stdout, stderr bytes.Buffer
@@ -356,7 +356,7 @@ func TestReloadRecordsConfigMetrics(t *testing.T) {
 	t.Setenv("INVOCATION_ID", "")
 	dir := t.TempDir()
 	path := filepath.Join(dir, "c.json")
-	if err := os.WriteFile(path, []byte("{\n  \"log\": {\n    \"level\": \"INFO\"\n  }\n}\n"), 0o644); err != nil {
+	if err := os.WriteFile(path, []byte("{\n  \"site_id\": 100,\n  \"log\": {\n    \"level\": \"INFO\"\n  }\n}\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	var stdout, stderr bytes.Buffer
@@ -373,15 +373,15 @@ func TestReloadRecordsConfigMetrics(t *testing.T) {
 	if err := c.setupLog(""); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(path, []byte("{\n  \"log\": {\n    \"level\": \"DEBUG\"\n  }\n}\n"), 0o644); err != nil {
+	if err := os.WriteFile(path, []byte("{\n  \"site_id\": 100,\n  \"log\": {\n    \"level\": \"DEBUG\"\n  }\n}\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	c.reload()
-	if err := os.WriteFile(path, []byte("{\n  \"endpoints\": [\n    {\n      \"name\": \"loop0\",\n      \"type\": \"loop\"\n    }\n  ]\n}\n"), 0o644); err != nil {
+	if err := os.WriteFile(path, []byte("{\n  \"site_id\": 100,\n  \"endpoints\": [\n    {\n      \"name\": \"loop0\",\n      \"type\": \"loop\"\n    }\n  ]\n}\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	c.reload()
-	if err := os.WriteFile(path, []byte("{\n  \"not_a_config_key\": true\n}\n"), 0o644); err != nil {
+	if err := os.WriteFile(path, []byte("{\n  \"site_id\": 100,\n  \"not_a_config_key\": true\n}\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	c.reload()

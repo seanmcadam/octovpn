@@ -10,9 +10,10 @@ import "github.com/seanmcadam/octovpn/internal/msgcode"
 // ProtocolTag is the octovpn-protocol tag this package is pinned to.
 const ProtocolTag = msgcode.ProtocolTag
 
-// Config is the root document. Every key is optional; omitted keys take
-// the defaults in ApplyDefaults.
+// Config is the root document. site_id is required. Other omitted keys
+// take the defaults in ApplyDefaults.
 type Config struct {
+	SiteID    uint32     `json:"site_id"`
 	Sites     []Site     `json:"sites"`
 	Endpoints []Endpoint `json:"endpoints"`
 	Scheduler *Scheduler `json:"scheduler"`

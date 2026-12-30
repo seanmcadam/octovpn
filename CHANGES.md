@@ -7,6 +7,26 @@ tag, and a fresh Unreleased section stays at the top.
 
 ## Unreleased
 
+- Re-pin the vendored message catalog, config schema, config fixtures,
+  invalid-fixture catalog codes, wire vectors, inner packet vectors, and
+  compatibility table to octovpn-protocol tag `v1.0.0-draft.9` (tag object
+  `da4ca8f72cb9a5ab30a62b2f6b3e539ba99e2473`, commit
+  `a09897d0e9bdd824be98e97ba0a841126ffb5bb6`). Catalog code `OVPN-E2011`
+  is appended. Config requires top-level `site_id`. Hello and HelloAck
+  send that value. A `sites[].id` equal to `site_id` is `OVPN-E2011`.
+- Add the M10 site loop. `internal/site` opens every configured path and
+  endpoint. The scheduler stub picks the first path that is Up. Data
+  Packet ID comes from a per-Session counter starting at 1.
+- `octovpn run` opens the configured paths and endpoints and runs the
+  site loop. `-metrics FILE` writes the snapshot at ready, on `SIGUSR1`,
+  and at shutdown.
+- `octovpn-peer` accepts `--listen`, `--remote`, `--path-role`,
+  `--site-id`, and `--peer-site-id` so it can join a path exchange.
+- Metrics: `site_packets_routed_total{site}`,
+  `site_drops_total{site,reason}`.
+- Loopback accept covers IPv4 and IPv6 underlay with IPv4 and IPv6 inner
+  packets, daemon-to-daemon and daemon-to-peer.
+
 ## v0.10.0 (M9) — 2026-12-29
 
 M9 is complete. This tag records ping, stats, events, and the in-flight limiter.

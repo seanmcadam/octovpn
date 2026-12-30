@@ -3,6 +3,8 @@
 package main
 
 import (
+	"context"
+	"crypto/rand"
 	"encoding/json"
 	"flag"
 	"fmt"
@@ -15,19 +17,20 @@ import (
 	"time"
 
 	"github.com/seanmcadam/octovpn/internal/config"
-	"github.com/seanmcadam/octovpn/internal/endpoint"
+	"github.com/seanmcadam/octovpn/internal/hello"
 	"github.com/seanmcadam/octovpn/internal/log"
 	"github.com/seanmcadam/octovpn/internal/metrics"
 	"github.com/seanmcadam/octovpn/internal/msgcode"
 	"github.com/seanmcadam/octovpn/internal/notify"
 	"github.com/seanmcadam/octovpn/internal/priv"
+	"github.com/seanmcadam/octovpn/internal/site"
 	"github.com/seanmcadam/octovpn/internal/version"
 )
 
 const usage = `octovpn routes traffic over multiple simultaneous paths.
 
 Usage:
-  octovpn run [-config FILE] [-log-level LEVEL]
+  octovpn run [-config FILE] [-metrics FILE] [-log-level LEVEL]
   octovpn connect [--peer ADDR] [-config FILE] [-log-level LEVEL]
   octovpn check-config -config FILE
   octovpn check-privileges -config FILE
@@ -40,16 +43,19 @@ overrides the config.
 `
 
 type cli struct {
-	stdout     io.Writer
-	stderr     io.Writer
-	args       []string
-	reg        *metrics.Registry
-	logger     *log.Logger
-	level      log.Level
-	cfg        *config.Config
-	configPath string
-	levelFlag  string
-	hooks      config.Hooks
+	stdout      io.Writer
+	stderr      io.Writer
+	args        []string
+	reg         *metrics.Registry
+	logger      *log.Logger
+	level       log.Level
+	cfg         *config.Config
+	configPath  string
+	levelFlag   string
+	metricsPath string
+	hooks       config.Hooks
+	sigCh       chan os.Signal
+	ready       chan struct{}
 }
 
 func main() {
@@ -300,6 +306,7 @@ func (c *cli) cmdRun(args []string) int {
 	levelFlag := fs.String("log-level", "", "syslog log level (overrides config)")
 	foreground := fs.Bool("foreground", true, "run in the foreground")
 	configPath := fs.String("config", "", "config file")
+	metricsPath := fs.String("metrics", "", "write the metrics snapshot JSON to FILE")
 	if err := fs.Parse(args); err != nil {
 		return 2
 	}
@@ -315,23 +322,61 @@ func (c *cli) cmdRun(args []string) int {
 	if code := c.runPreflight(); code != 0 {
 		return code
 	}
+	c.metricsPath = *metricsPath
 
-	sig := make(chan os.Signal, 2)
-	signal.Notify(sig, syscall.SIGHUP, syscall.SIGTERM, syscall.SIGINT)
-	defer signal.Stop(sig)
+	sig := c.sigCh
+	if sig == nil {
+		sig = make(chan os.Signal, 4)
+		signal.Notify(sig, syscall.SIGHUP, syscall.SIGTERM, syscall.SIGINT, syscall.SIGUSR1)
+		defer signal.Stop(sig)
+	}
 
-	eps, err := endpoint.OpenConfig(c.cfg, endpoint.Options{Registry: c.reg, Logger: c.logger})
+	node, err := randomNodeID()
 	if err != nil {
-		c.logger.Error(msgcode.StartupFailed, "endpoint", err.Error(), "")
+		c.logger.Error(msgcode.StartupFailed, "core", err.Error(), "")
 		return 1
 	}
-	defer endpoint.CloseAll(eps)
+	var deny []hello.Deny
+	if c.cfg != nil && c.cfg.Compat != nil {
+		for _, row := range c.cfg.Compat.Deny {
+			deny = append(deny, hello.Deny{Implementation: row.Implementation, SoftwareVersion: row.SoftwareVersion})
+		}
+	}
+	rt, err := site.Open(c.cfg, site.Options{
+		Registry:        c.reg,
+		Logger:          c.logger,
+		NodeID:          node,
+		SoftwareVersion: version.String(),
+		Deny:            deny,
+	})
+	if err != nil {
+		c.logger.Error(msgcode.StartupFailed, "site", err.Error(), "")
+		return 1
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	done := make(chan struct{})
+	go func() {
+		rt.Run(ctx)
+		close(done)
+	}()
+	defer func() {
+		cancel()
+		_ = rt.Close()
+		<-done
+	}()
 
 	if err := notify.Notify("READY=1"); err != nil {
 		c.logger.Error(msgcode.StartupFailed, "core", err.Error(), "")
 		return 1
 	}
 	c.logger.Notice(msgcode.DaemonReady, "core", "ready", "")
+	if err := c.writeMetrics(); err != nil {
+		c.logger.Error(msgcode.StartupFailed, "metrics", err.Error(), "")
+	}
+	if c.ready != nil {
+		close(c.ready)
+	}
 
 	stopWatchdog := startWatchdog()
 	defer stopWatchdog()
@@ -341,12 +386,50 @@ func (c *cli) cmdRun(args []string) int {
 		switch s {
 		case syscall.SIGHUP:
 			c.reload()
+		case syscall.SIGUSR1:
+			if err := c.writeMetrics(); err != nil {
+				c.logger.Error(msgcode.StartupFailed, "metrics", err.Error(), "")
+			}
 		case syscall.SIGTERM, syscall.SIGINT:
 			_ = notify.Notify("STOPPING=1")
 			c.logger.Notice(msgcode.DaemonReady, "core", s.String(), "shutting down")
+			cancel()
+			_ = rt.Close()
+			select {
+			case <-done:
+			case <-time.After(5 * time.Second):
+			}
+			if err := c.writeMetrics(); err != nil {
+				c.logger.Error(msgcode.StartupFailed, "metrics", err.Error(), "")
+			}
 			return 0
 		}
 	}
+}
+
+func randomNodeID() ([16]byte, error) {
+	var id [16]byte
+	if _, err := rand.Read(id[:]); err != nil {
+		return id, err
+	}
+	if id == [16]byte{} {
+		id[0] = 1
+	}
+	return id, nil
+}
+
+func (c *cli) writeMetrics() error {
+	if c.metricsPath == "" {
+		return nil
+	}
+	snap := c.reg.Snapshot()
+	snap.Version = version.String()
+	f, err := os.Create(c.metricsPath)
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	return snap.WriteJSON(f)
 }
 
 func startWatchdog() func() {

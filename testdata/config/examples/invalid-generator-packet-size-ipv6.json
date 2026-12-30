@@ -1,4 +1,5 @@
 {
+  "site_id": 100,
   "endpoints": [
     {
       "name": "gen0",

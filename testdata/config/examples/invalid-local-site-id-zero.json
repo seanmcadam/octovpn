@@ -1,0 +1,9 @@
+{
+  "site_id": 0,
+  "endpoints": [
+    {
+      "name": "loop0",
+      "type": "loop"
+    }
+  ]
+}

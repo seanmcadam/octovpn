@@ -215,6 +215,7 @@ func (h *handshake) loop() {
 
 func (h *handshake) onTimeout() {
 	h.mu.Lock()
+	h.earlyAck = nil
 	h.attempt++
 	attempt := h.attempt
 	retries := h.retries
