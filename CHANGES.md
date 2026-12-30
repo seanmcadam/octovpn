@@ -7,6 +7,13 @@ tag, and a fresh Unreleased section stays at the top.
 
 ## Unreleased
 
+- Raise unit-test coverage in the lowest packages with deterministic
+  tests for CLI error paths, catalog lookup and format fallbacks,
+  underlay helpers including `isMsgTooBig`, node ID persistence
+  failures, endpoint corner cases, logger helpers, fake clock edges,
+  and path bandwidth sampling on the fake clock. `nodeid` reads
+  randomness through a replaceable `randRead` hook so a failed or
+  all-zero draw can be tested.
 - Report total test coverage on every CI run, comment the numbers on
   pull requests, and fail a pull request when coverage falls more than
   0.2 percentage points below the committed baseline or rises by more
