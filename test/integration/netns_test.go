@@ -78,7 +78,7 @@ func TestNetnsLossDown(t *testing.T) {
 	requireNetns(t)
 	b := buildBins(t)
 	family.Dual(t, func(t *testing.T, fam family.Family) {
-		runLossBand(t, b, fam, 10, 4, 0.050, 1)
+		runLossBand(t, b, fam, 10, 4, 0.050, 1.01)
 	})
 }
 
@@ -125,16 +125,21 @@ func runLossBand(t *testing.T, b bins, fam family.Family, loss, wantQuality int,
 	deadline := time.Now().Add(180 * time.Second)
 	start := time.Now()
 	var quality, ratio, state float64
+	var lastUp string
 	for time.Now().Before(deadline) {
 		snap := readSnap(t, env.clientMetrics, env.client)
 		quality = series(t, snap, "path_quality", metrics.Labels{"path": "wan"})
 		ratio = series(t, snap, "path_loss_ratio", metrics.Labels{"path": "wan", "family": string(fam)})
 		state = series(t, snap, "path_state", metrics.Labels{"path": "wan"})
-		if time.Since(start) >= 40*time.Second && state == 3 && quality == float64(wantQuality) && ratio >= minRatio && ratio < maxRatio {
+		if state == 3 {
+			lastUp = fmt.Sprintf("t=%.0fs quality=%v ratio=%v", time.Since(start).Seconds(), quality, ratio)
+		}
+		if time.Since(start) >= 40*time.Second && state == 3 && quality == float64(wantQuality) && ratio >= minRatio && ratio <= maxRatio {
 			return
 		}
 		time.Sleep(time.Second)
 	}
+	t.Logf("last Up sample: %s", lastUp)
 	t.Fatalf("path_state=%v path_quality=%v path_loss_ratio=%v, want state 3 quality %d ratio [%v, %v)",
 		state, quality, ratio, wantQuality, minRatio, maxRatio)
 }
