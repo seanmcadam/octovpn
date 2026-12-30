@@ -8,9 +8,11 @@ tag, and a fresh Unreleased section stays at the top.
 ## Unreleased
 
 - Report total test coverage on every CI run, comment the numbers on
-  pull requests, and fail a pull request when coverage falls below the
-  committed baseline or rises by more than 0.1 percentage point without
-  raising that baseline.
+  pull requests, and fail a pull request when coverage falls more than
+  0.2 percentage points below the committed baseline or rises by more
+  than 0.2 without raising that baseline. The 0.2-point tolerance is
+  there because identical trees measured 75.1% and 75.2% on separate CI
+  runs, from timing-dependent paths.
 
 ## v0.10.0 (M9) — 2026-12-29
 

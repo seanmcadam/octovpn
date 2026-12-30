@@ -89,7 +89,10 @@ jobs:
 
           def load_baseline(text):
               data = json.loads(text)
-              return round1(float(data["total_percent"]))
+              return {
+                  "total_percent": round1(float(data["total_percent"])),
+                  "tolerance_pct": float(data["tolerance_pct"]),
+              }
 
           func_out = subprocess.check_output(
               ["go", "tool", "cover", "-func=coverage.out"], text=True
@@ -126,6 +129,7 @@ jobs:
           event = os.environ.get("EVENT_NAME", "")
           base_ref = os.environ.get("BASE_REF", "")
           baseline = None
+          tolerance = None
           if event == "pull_request" and base_ref:
               subprocess.check_call(["git", "fetch", "origin", base_ref])
               shown = subprocess.run(
@@ -134,12 +138,25 @@ jobs:
                   text=True,
               )
               if shown.returncode == 0:
-                  baseline = load_baseline(shown.stdout)
+                  loaded = load_baseline(shown.stdout)
+                  baseline = loaded["total_percent"]
+                  tolerance = loaded["tolerance_pct"]
 
           pr_baseline = None
+          pr_tolerance = None
           pr_path = Path("coverage-baseline.json")
           if pr_path.exists():
-              pr_baseline = load_baseline(pr_path.read_text(encoding="utf-8"))
+              loaded = load_baseline(pr_path.read_text(encoding="utf-8"))
+              pr_baseline = loaded["total_percent"]
+              pr_tolerance = loaded["tolerance_pct"]
+
+          gate_baseline = baseline if baseline is not None else pr_baseline
+          gate_tolerance = tolerance if tolerance is not None else pr_tolerance
+          noise = False
+          if gate_baseline is not None and gate_tolerance is not None:
+              floor = round1(gate_baseline - gate_tolerance)
+              ceil = round1(gate_baseline + gate_tolerance)
+              noise = floor <= measured < gate_baseline or gate_baseline < measured <= ceil
 
           if baseline is None:
               baseline_cell = "none"
@@ -157,12 +174,16 @@ jobs:
               f"| Measured | {measured:.1f}% |",
               f"| Baseline | {baseline_cell} |",
               f"| Delta | {delta_cell} |",
+          ]
+          if noise:
+              lines.append("| Status | within noise tolerance |")
+          lines.extend([
               "",
               "### Lowest packages",
               "",
               "| Package | Coverage |",
               "| --- | --- |",
-          ]
+          ])
           module = "github.com/seanmcadam/octovpn/"
           for pct, pkg, _hit, _nstmt in packages[:10]:
               short = pkg[len(module):] if pkg.startswith(module) else pkg
@@ -178,34 +199,24 @@ jobs:
           if event != "pull_request":
               raise SystemExit(0)
 
-          # The same command currently lands on 75.1% or 75.2% for this
-          # tree, so a 0.1 rise is treated as noise for the ratchet.
-          noise = 0.1
           failures = []
-          if baseline is None:
-              if pr_baseline is None:
+          if gate_baseline is None or gate_tolerance is None:
+              failures.append(
+                  "coverage-baseline.json must set total_percent and tolerance_pct"
+              )
+          else:
+              floor = round1(gate_baseline - gate_tolerance)
+              ceil = round1(gate_baseline + gate_tolerance)
+              if measured < floor:
                   failures.append(
-                      "base branch has no coverage-baseline.json; "
-                      f"set coverage-baseline.json total_percent to {measured:.1f}"
+                      f"coverage {measured:.1f}% is below baseline {gate_baseline:.1f}% "
+                      f"minus tolerance {gate_tolerance:.1f}"
                   )
-              elif measured < pr_baseline:
-                  failures.append(
-                      f"coverage {measured:.1f}% is below baseline {pr_baseline:.1f}%"
-                  )
-              elif measured > round1(pr_baseline + noise) and pr_baseline != measured:
+              elif measured > ceil and pr_baseline != measured:
                   failures.append(
                       f"coverage rose to {measured:.1f}%; "
                       f"set coverage-baseline.json total_percent to {measured:.1f}"
                   )
-          elif measured < baseline:
-              failures.append(
-                  f"coverage {measured:.1f}% is below baseline {baseline:.1f}%"
-              )
-          elif measured > round1(baseline + noise) and pr_baseline != measured:
-              failures.append(
-                  f"coverage rose to {measured:.1f}%; "
-                  f"set coverage-baseline.json total_percent to {measured:.1f}"
-              )
           if failures:
               raise SystemExit("\n".join(failures))
           PY
