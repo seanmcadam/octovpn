@@ -13,7 +13,8 @@ tag, and a fresh Unreleased section stays at the top.
   failures, endpoint corner cases, logger helpers, fake clock edges,
   and path bandwidth sampling on the fake clock. `nodeid` reads
   randomness through a replaceable `randRead` hook so a failed or
-  all-zero draw can be tested.
+  all-zero draw can be tested. Path bandwidth sampling now updates
+  the rate fields under the same lock `Stats()` uses.
 - Report total test coverage on every CI run, comment the numbers on
   pull requests, and fail a pull request when coverage falls more than
   0.2 percentage points below the committed baseline or rises by more

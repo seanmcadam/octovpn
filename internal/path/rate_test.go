@@ -88,7 +88,6 @@ func TestSampleRateOnFakeClock(t *testing.T) {
 			t.Fatalf("path_tx_bits_per_second = %v", got)
 		}
 
-		a.live.sampleRate(a.live.lastRate)
 		if a.Name() != "a" || a.Family() != string(fam) || a.ID() != 1 || a.Session() != 1 {
 			t.Fatalf("accessors name=%s family=%s id=%d session=%d", a.Name(), a.Family(), a.ID(), a.Session())
 		}
@@ -98,6 +97,10 @@ func TestSampleRateOnFakeClock(t *testing.T) {
 		_ = a.RemoteAddr()
 		_ = a.LinkMTU()
 		_ = a.TxMTU()
+		if err := a.Close(); err != nil {
+			t.Fatal(err)
+		}
+		a.live.sampleRate(a.live.lastRate)
 	})
 }
 
