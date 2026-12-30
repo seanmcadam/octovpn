@@ -1,0 +1,1397 @@
+{
+  "registry": "metrics",
+  "append_only": true,
+  "protocol": "v1.0.0-draft.18",
+  "notes": "Append-only metric registry shared by octovpn and octorsvpn. A name, once published, never changes type, unit, labels, or meaning and is never reused. Names that the design plan described without a snake_case identifier are listed with proposed names in the description where needed. Implementations MUST export every metric in this registry once the corresponding function exists.",
+  "entries": [
+    {
+      "name": "octovpn_build_info",
+      "type": "gauge",
+      "unit": "1",
+      "labels": [
+        "version",
+        "commit"
+      ],
+      "description": "Build information. Value is 1. Labels carry the software version and commit.",
+      "introduced_in": "v1.0.0-draft.1"
+    },
+    {
+      "name": "octovpn_start_time_seconds",
+      "type": "gauge",
+      "unit": "seconds",
+      "labels": [],
+      "description": "Process start time as Unix seconds.",
+      "introduced_in": "v1.0.0-draft.1"
+    },
+    {
+      "name": "octovpn_metrics_series",
+      "type": "gauge",
+      "unit": "1",
+      "labels": [],
+      "description": "Number of series currently registered.",
+      "introduced_in": "v1.0.0-draft.1"
+    },
+    {
+      "name": "octovpn_metrics_snapshot_duration_seconds",
+      "type": "gauge",
+      "unit": "seconds",
+      "labels": [],
+      "description": "Duration of the last metrics snapshot.",
+      "introduced_in": "v1.0.0-draft.1"
+    },
+    {
+      "name": "log_messages_total",
+      "type": "counter",
+      "unit": "1",
+      "labels": [
+        "level",
+        "code"
+      ],
+      "description": "Log records emitted. The plan names log_messages_total{level} and log_messages_total{code}; this registry uses both labels on one series. See open questions.",
+      "introduced_in": "v1.0.0-draft.1"
+    },
+    {
+      "name": "preflight_ok",
+      "type": "gauge",
+      "unit": "1",
+      "labels": [],
+      "description": "1 when the last capability preflight succeeded, otherwise 0.",
+      "introduced_in": "v1.0.0-draft.1"
+    },
+    {
+      "name": "preflight_required_caps",
+      "type": "gauge",
+      "unit": "1",
+      "labels": [
+        "cap"
+      ],
+      "description": "Info series: 1 when the named capability is required by the loaded config.",
+      "introduced_in": "v1.0.0-draft.1"
+    },
+    {
+      "name": "preflight_effective_caps",
+      "type": "gauge",
+      "unit": "1",
+      "labels": [
+        "cap"
+      ],
+      "description": "Info series: 1 when the named capability is in the effective set.",
+      "introduced_in": "v1.0.0-draft.1"
+    },
+    {
+      "name": "preflight_missing_caps",
+      "type": "gauge",
+      "unit": "1",
+      "labels": [],
+      "description": "Count of required capabilities missing at preflight.",
+      "introduced_in": "v1.0.0-draft.1"
+    },
+    {
+      "name": "octovpn_wire_decode_errors_total",
+      "type": "counter",
+      "unit": "1",
+      "labels": [
+        "reason"
+      ],
+      "description": "Frames that failed decode.",
+      "introduced_in": "v1.0.0-draft.1",
+      "deprecated_in": "v1.0.0-draft.7"
+    },
+    {
+      "name": "underlay_tx_bytes_total",
+      "type": "counter",
+      "unit": "bytes",
+      "labels": [
+        "path",
+        "family"
+      ],
+      "description": "Underlay bytes sent.",
+      "introduced_in": "v1.0.0-draft.1"
+    },
+    {
+      "name": "underlay_rx_bytes_total",
+      "type": "counter",
+      "unit": "bytes",
+      "labels": [
+        "path",
+        "family"
+      ],
+      "description": "Underlay bytes received.",
+      "introduced_in": "v1.0.0-draft.1"
+    },
+    {
+      "name": "underlay_tx_datagrams_total",
+      "type": "counter",
+      "unit": "1",
+      "labels": [
+        "path",
+        "family"
+      ],
+      "description": "Underlay datagrams or framed messages sent.",
+      "introduced_in": "v1.0.0-draft.1"
+    },
+    {
+      "name": "underlay_rx_datagrams_total",
+      "type": "counter",
+      "unit": "1",
+      "labels": [
+        "path",
+        "family"
+      ],
+      "description": "Underlay datagrams or framed messages received.",
+      "introduced_in": "v1.0.0-draft.1"
+    },
+    {
+      "name": "underlay_dial_errors_total",
+      "type": "counter",
+      "unit": "1",
+      "labels": [
+        "family"
+      ],
+      "description": "Underlay dial or listen failures.",
+      "introduced_in": "v1.0.0-draft.1"
+    },
+    {
+      "name": "underlay_reconnects_total",
+      "type": "counter",
+      "unit": "1",
+      "labels": [
+        "path",
+        "family"
+      ],
+      "description": "Underlay reconnect attempts.",
+      "introduced_in": "v1.0.0-draft.1"
+    },
+    {
+      "name": "underlay_msg_too_big_total",
+      "type": "counter",
+      "unit": "1",
+      "labels": [
+        "path",
+        "family"
+      ],
+      "description": "Sends refused because the datagram exceeded the path or link MTU.",
+      "introduced_in": "v1.0.0-draft.1"
+    },
+    {
+      "name": "path_fallbacks_total",
+      "type": "counter",
+      "unit": "1",
+      "labels": [
+        "path",
+        "family"
+      ],
+      "description": "Paths that fell back from UDP to TCP.",
+      "introduced_in": "v1.0.0-draft.1"
+    },
+    {
+      "name": "path_underlay_info",
+      "type": "gauge",
+      "unit": "1",
+      "labels": [
+        "path",
+        "kind"
+      ],
+      "description": "Info series: 1 for the current underlay kind of the path.",
+      "introduced_in": "v1.0.0-draft.1"
+    },
+    {
+      "name": "path_tx_frames_total",
+      "type": "counter",
+      "unit": "1",
+      "labels": [
+        "path",
+        "family"
+      ],
+      "description": "Frames sent on the path.",
+      "introduced_in": "v1.0.0-draft.1"
+    },
+    {
+      "name": "path_rx_frames_total",
+      "type": "counter",
+      "unit": "1",
+      "labels": [
+        "path",
+        "family"
+      ],
+      "description": "Frames received on the path.",
+      "introduced_in": "v1.0.0-draft.1"
+    },
+    {
+      "name": "path_tx_bytes_total",
+      "type": "counter",
+      "unit": "bytes",
+      "labels": [
+        "path",
+        "family"
+      ],
+      "description": "Frame bytes sent on the path.",
+      "introduced_in": "v1.0.0-draft.1"
+    },
+    {
+      "name": "path_rx_bytes_total",
+      "type": "counter",
+      "unit": "bytes",
+      "labels": [
+        "path",
+        "family"
+      ],
+      "description": "Frame bytes received on the path.",
+      "introduced_in": "v1.0.0-draft.1"
+    },
+    {
+      "name": "path_tx_bits_per_second",
+      "type": "gauge",
+      "unit": "bits_per_second",
+      "labels": [
+        "path",
+        "family"
+      ],
+      "description": "Send bandwidth of the path.",
+      "introduced_in": "v1.0.0-draft.1"
+    },
+    {
+      "name": "path_rx_bits_per_second",
+      "type": "gauge",
+      "unit": "bits_per_second",
+      "labels": [
+        "path",
+        "family"
+      ],
+      "description": "Receive bandwidth of the path.",
+      "introduced_in": "v1.0.0-draft.1"
+    },
+    {
+      "name": "path_pings_sent_total",
+      "type": "counter",
+      "unit": "1",
+      "labels": [
+        "path",
+        "family"
+      ],
+      "description": "Pings sent on the path.",
+      "introduced_in": "v1.0.0-draft.1"
+    },
+    {
+      "name": "path_pings_lost_total",
+      "type": "counter",
+      "unit": "1",
+      "labels": [
+        "path",
+        "family"
+      ],
+      "description": "Pings that did not receive a Pong in time.",
+      "introduced_in": "v1.0.0-draft.1"
+    },
+    {
+      "name": "path_rtt_seconds",
+      "type": "gauge",
+      "unit": "seconds",
+      "labels": [
+        "path",
+        "family"
+      ],
+      "description": "Smoothed round-trip time of the path.",
+      "introduced_in": "v1.0.0-draft.1"
+    },
+    {
+      "name": "path_loss_ratio",
+      "type": "gauge",
+      "unit": "ratio",
+      "labels": [
+        "path",
+        "family"
+      ],
+      "description": "Smoothed ping loss ratio of the path, from 0 to 1.",
+      "introduced_in": "v1.0.0-draft.1"
+    },
+    {
+      "name": "path_inflight",
+      "type": "gauge",
+      "unit": "1",
+      "labels": [
+        "path"
+      ],
+      "description": "Packets or frames currently in flight on the path.",
+      "introduced_in": "v1.0.0-draft.1"
+    },
+    {
+      "name": "path_inflight_cap",
+      "type": "gauge",
+      "unit": "1",
+      "labels": [
+        "path"
+      ],
+      "description": "In-flight limiter capacity of the path.",
+      "introduced_in": "v1.0.0-draft.1"
+    },
+    {
+      "name": "path_limiter_rejects_total",
+      "type": "counter",
+      "unit": "1",
+      "labels": [
+        "path"
+      ],
+      "description": "Sends rejected because the in-flight limiter was saturated.",
+      "introduced_in": "v1.0.0-draft.1"
+    },
+    {
+      "name": "path_state",
+      "type": "gauge",
+      "unit": "1",
+      "labels": [
+        "path"
+      ],
+      "description": "Path state encoded as a number. Down=0, Connecting=1, Hello=2, Up=3, Closing=4.",
+      "introduced_in": "v1.0.0-draft.1"
+    },
+    {
+      "name": "path_events_total",
+      "type": "counter",
+      "unit": "1",
+      "labels": [
+        "path",
+        "kind"
+      ],
+      "description": "Path events emitted, labeled by kind.",
+      "introduced_in": "v1.0.0-draft.1"
+    },
+    {
+      "name": "path_link_mtu_bytes",
+      "type": "gauge",
+      "unit": "bytes",
+      "labels": [
+        "path",
+        "family"
+      ],
+      "description": "MTU of the local egress interface for the path.",
+      "introduced_in": "v1.0.0-draft.1"
+    },
+    {
+      "name": "path_tx_mtu_bytes",
+      "type": "gauge",
+      "unit": "bytes",
+      "labels": [
+        "path",
+        "family"
+      ],
+      "description": "Confirmed send path MTU, IP headers excluded, capped by config.",
+      "introduced_in": "v1.0.0-draft.1"
+    },
+    {
+      "name": "path_rx_mtu_bytes",
+      "type": "gauge",
+      "unit": "bytes",
+      "labels": [
+        "path",
+        "family"
+      ],
+      "description": "Confirmed receive path MTU, IP headers excluded, capped by config.",
+      "introduced_in": "v1.0.0-draft.1"
+    },
+    {
+      "name": "path_tx_payload_mtu_bytes",
+      "type": "gauge",
+      "unit": "bytes",
+      "labels": [
+        "path",
+        "family"
+      ],
+      "description": "Send payload MTU after protector overhead, header, and extensions.",
+      "introduced_in": "v1.0.0-draft.1"
+    },
+    {
+      "name": "path_rx_payload_mtu_bytes",
+      "type": "gauge",
+      "unit": "bytes",
+      "labels": [
+        "path",
+        "family"
+      ],
+      "description": "Receive payload MTU after protector overhead, header, and extensions.",
+      "introduced_in": "v1.0.0-draft.1"
+    },
+    {
+      "name": "path_mtu_state",
+      "type": "gauge",
+      "unit": "1",
+      "labels": [
+        "path",
+        "direction"
+      ],
+      "description": "MTU probe state per direction. Numeric mapping is TODO.",
+      "introduced_in": "v1.0.0-draft.1"
+    },
+    {
+      "name": "path_mtu_probes_sent_total",
+      "type": "counter",
+      "unit": "1",
+      "labels": [
+        "path",
+        "family"
+      ],
+      "description": "MTU probes sent.",
+      "introduced_in": "v1.0.0-draft.1"
+    },
+    {
+      "name": "path_mtu_probes_acked_total",
+      "type": "counter",
+      "unit": "1",
+      "labels": [
+        "path",
+        "family"
+      ],
+      "description": "MTU probes acknowledged.",
+      "introduced_in": "v1.0.0-draft.1"
+    },
+    {
+      "name": "path_mtu_probes_lost_total",
+      "type": "counter",
+      "unit": "1",
+      "labels": [
+        "path",
+        "family"
+      ],
+      "description": "MTU probes lost.",
+      "introduced_in": "v1.0.0-draft.1"
+    },
+    {
+      "name": "path_mtu_changes_total",
+      "type": "counter",
+      "unit": "1",
+      "labels": [
+        "path",
+        "direction"
+      ],
+      "description": "Confirmed path MTU changes, labeled by direction.",
+      "introduced_in": "v1.0.0-draft.1"
+    },
+    {
+      "name": "path_below_mtu_floor",
+      "type": "gauge",
+      "unit": "1",
+      "labels": [
+        "path"
+      ],
+      "description": "1 when the path send payload MTU is below the interface MTU floor.",
+      "introduced_in": "v1.0.0-draft.1"
+    },
+    {
+      "name": "path_packets_fragmented_total",
+      "type": "counter",
+      "unit": "1",
+      "labels": [
+        "path"
+      ],
+      "description": "Inner packets that this path fragmented on send.",
+      "introduced_in": "v1.0.0-draft.1"
+    },
+    {
+      "name": "path_fragments_sent_total",
+      "type": "counter",
+      "unit": "1",
+      "labels": [
+        "path"
+      ],
+      "description": "Fragment frames sent on the path.",
+      "introduced_in": "v1.0.0-draft.1"
+    },
+    {
+      "name": "path_fragment_send_errors_total",
+      "type": "counter",
+      "unit": "1",
+      "labels": [
+        "path"
+      ],
+      "description": "Fragment send failures on the path.",
+      "introduced_in": "v1.0.0-draft.1"
+    },
+    {
+      "name": "path_peer_info",
+      "type": "gauge",
+      "unit": "1",
+      "labels": [
+        "path",
+        "version",
+        "wire"
+      ],
+      "description": "Info series: 1 for the peer software version and wire version after Hello.",
+      "introduced_in": "v1.0.0-draft.1"
+    },
+    {
+      "name": "path_data_before_hello_total",
+      "type": "counter",
+      "unit": "1",
+      "labels": [
+        "path"
+      ],
+      "description": "Non-Hello frames dropped because Hello had not completed.",
+      "introduced_in": "v1.0.0-draft.1"
+    },
+    {
+      "name": "path_demotions_total",
+      "type": "counter",
+      "unit": "1",
+      "labels": [
+        "path"
+      ],
+      "description": "Times the path was demoted to Degraded for loss.",
+      "introduced_in": "v1.0.0-draft.1"
+    },
+    {
+      "name": "buffer_pool_gets_total",
+      "type": "counter",
+      "unit": "1",
+      "labels": [],
+      "description": "Scratch buffer pool gets.",
+      "introduced_in": "v1.0.0-draft.1"
+    },
+    {
+      "name": "buffer_pool_puts_total",
+      "type": "counter",
+      "unit": "1",
+      "labels": [],
+      "description": "Scratch buffer pool puts.",
+      "introduced_in": "v1.0.0-draft.1"
+    },
+    {
+      "name": "buffer_pool_allocs_total",
+      "type": "counter",
+      "unit": "1",
+      "labels": [],
+      "description": "Scratch buffer allocations when the pool was empty.",
+      "introduced_in": "v1.0.0-draft.1"
+    },
+    {
+      "name": "buffer_pool_inuse_bytes",
+      "type": "gauge",
+      "unit": "bytes",
+      "labels": [],
+      "description": "Scratch buffer bytes currently checked out of the pool.",
+      "introduced_in": "v1.0.0-draft.1"
+    },
+    {
+      "name": "hello_sent_total",
+      "type": "counter",
+      "unit": "1",
+      "labels": [
+        "path"
+      ],
+      "description": "Hello frames sent.",
+      "introduced_in": "v1.0.0-draft.1"
+    },
+    {
+      "name": "hello_received_total",
+      "type": "counter",
+      "unit": "1",
+      "labels": [
+        "path"
+      ],
+      "description": "Hello frames received.",
+      "introduced_in": "v1.0.0-draft.1"
+    },
+    {
+      "name": "hello_accepted_total",
+      "type": "counter",
+      "unit": "1",
+      "labels": [
+        "path"
+      ],
+      "description": "Handshakes accepted.",
+      "introduced_in": "v1.0.0-draft.1"
+    },
+    {
+      "name": "hello_rejected_total",
+      "type": "counter",
+      "unit": "1",
+      "labels": [
+        "reason"
+      ],
+      "description": "Handshakes rejected, labeled by reason.",
+      "introduced_in": "v1.0.0-draft.1"
+    },
+    {
+      "name": "hello_timeouts_total",
+      "type": "counter",
+      "unit": "1",
+      "labels": [
+        "path"
+      ],
+      "description": "Hello attempts that timed out.",
+      "introduced_in": "v1.0.0-draft.1"
+    },
+    {
+      "name": "dedup_accepted_total",
+      "type": "counter",
+      "unit": "1",
+      "labels": [
+        "site"
+      ],
+      "description": "Complete packets accepted by the dedup window.",
+      "introduced_in": "v1.0.0-draft.1"
+    },
+    {
+      "name": "dedup_duplicates_total",
+      "type": "counter",
+      "unit": "1",
+      "labels": [
+        "site"
+      ],
+      "description": "Complete copies dropped as duplicates.",
+      "introduced_in": "v1.0.0-draft.1"
+    },
+    {
+      "name": "dedup_too_old_total",
+      "type": "counter",
+      "unit": "1",
+      "labels": [
+        "site"
+      ],
+      "description": "Packets dropped because the Packet ID was older than the dedup window.",
+      "introduced_in": "v1.0.0-draft.1"
+    },
+    {
+      "name": "dedup_session_resets_total",
+      "type": "counter",
+      "unit": "1",
+      "labels": [
+        "site"
+      ],
+      "description": "Dedup window resets caused by a Session change.",
+      "introduced_in": "v1.0.0-draft.1"
+    },
+    {
+      "name": "sched_redundancy_level",
+      "type": "gauge",
+      "unit": "1",
+      "labels": [
+        "site"
+      ],
+      "description": "Current redundancy m for the site.",
+      "introduced_in": "v1.0.0-draft.1"
+    },
+    {
+      "name": "sched_path_rank",
+      "type": "gauge",
+      "unit": "1",
+      "labels": [
+        "path"
+      ],
+      "description": "Current latency rank of the path, 0 being lowest latency.",
+      "introduced_in": "v1.0.0-draft.1"
+    },
+    {
+      "name": "sched_copies_sent_total",
+      "type": "counter",
+      "unit": "1",
+      "labels": [
+        "path"
+      ],
+      "description": "Redundant copies sent on the path.",
+      "introduced_in": "v1.0.0-draft.1"
+    },
+    {
+      "name": "sched_shortfall_total",
+      "type": "counter",
+      "unit": "1",
+      "labels": [
+        "site"
+      ],
+      "description": "Times fewer usable paths existed than the redundancy selection required.",
+      "introduced_in": "v1.0.0-draft.1"
+    },
+    {
+      "name": "sched_wasted_copies_total",
+      "type": "counter",
+      "unit": "1",
+      "labels": [
+        "site"
+      ],
+      "description": "Redundant copies that arrived after the first complete copy.",
+      "introduced_in": "v1.0.0-draft.1"
+    },
+    {
+      "name": "sched_failovers_total",
+      "type": "counter",
+      "unit": "1",
+      "labels": [
+        "site"
+      ],
+      "description": "Times the rank-0 selected path changed after the first selection.",
+      "introduced_in": "v1.0.0-draft.1"
+    },
+    {
+      "name": "sched_redundancy_changes_total",
+      "type": "counter",
+      "unit": "1",
+      "labels": [
+        "direction"
+      ],
+      "description": "Adaptive redundancy raises and lowers.",
+      "introduced_in": "v1.0.0-draft.1"
+    },
+    {
+      "name": "frag_fragments_received_total",
+      "type": "counter",
+      "unit": "1",
+      "labels": [],
+      "description": "Fragment frames received.",
+      "introduced_in": "v1.0.0-draft.1"
+    },
+    {
+      "name": "frag_reassembled_total",
+      "type": "counter",
+      "unit": "1",
+      "labels": [],
+      "description": "Inner packets completed by reassembly.",
+      "introduced_in": "v1.0.0-draft.1"
+    },
+    {
+      "name": "frag_duplicate_fragments_total",
+      "type": "counter",
+      "unit": "1",
+      "labels": [],
+      "description": "Duplicate fragments dropped.",
+      "introduced_in": "v1.0.0-draft.1"
+    },
+    {
+      "name": "frag_reassembly_timeouts_total",
+      "type": "counter",
+      "unit": "1",
+      "labels": [],
+      "description": "Incomplete copies dropped after the reassembly timeout.",
+      "introduced_in": "v1.0.0-draft.1"
+    },
+    {
+      "name": "frag_reassembly_evicted_total",
+      "type": "counter",
+      "unit": "1",
+      "labels": [],
+      "description": "Incomplete copies dropped because reassembly memory exceeded the cap.",
+      "introduced_in": "v1.0.0-draft.1"
+    },
+    {
+      "name": "frag_reassembly_bytes",
+      "type": "gauge",
+      "unit": "bytes",
+      "labels": [],
+      "description": "Bytes currently held in reassembly buffers.",
+      "introduced_in": "v1.0.0-draft.1"
+    },
+    {
+      "name": "frag_late_fragments_total",
+      "type": "counter",
+      "unit": "1",
+      "labels": [],
+      "description": "Fragments dropped because the packet was already delivered.",
+      "introduced_in": "v1.0.0-draft.1"
+    },
+    {
+      "name": "site_packets_routed_total",
+      "type": "counter",
+      "unit": "1",
+      "labels": [
+        "site"
+      ],
+      "description": "Inner packets routed to the site.",
+      "introduced_in": "v1.0.0-draft.1"
+    },
+    {
+      "name": "site_drops_total",
+      "type": "counter",
+      "unit": "1",
+      "labels": [
+        "site",
+        "reason"
+      ],
+      "description": "Site drops, labeled by reason.",
+      "introduced_in": "v1.0.0-draft.1"
+    },
+    {
+      "name": "site_endpoint_drops_total",
+      "type": "counter",
+      "unit": "1",
+      "labels": [
+        "site"
+      ],
+      "description": "Packets dropped because the local endpoint could not accept them.",
+      "introduced_in": "v1.0.0-draft.1"
+    },
+    {
+      "name": "site_events_handled_total",
+      "type": "counter",
+      "unit": "1",
+      "labels": [
+        "site"
+      ],
+      "description": "Path and endpoint events handled by the site loop.",
+      "introduced_in": "v1.0.0-draft.1"
+    },
+    {
+      "name": "site_mtu_bytes",
+      "type": "gauge",
+      "unit": "bytes",
+      "labels": [
+        "site"
+      ],
+      "description": "Site MTU: smallest send payload MTU among usable paths.",
+      "introduced_in": "v1.0.0-draft.1"
+    },
+    {
+      "name": "site_mtu_floor_bytes",
+      "type": "gauge",
+      "unit": "bytes",
+      "labels": [
+        "site"
+      ],
+      "description": "Interface MTU floor in force for the site.",
+      "introduced_in": "v1.0.0-draft.1"
+    },
+    {
+      "name": "site_mtu_changes_total",
+      "type": "counter",
+      "unit": "1",
+      "labels": [
+        "site",
+        "direction"
+      ],
+      "description": "Applied interface MTU changes.",
+      "introduced_in": "v1.0.0-draft.1"
+    },
+    {
+      "name": "site_paths_below_floor_total",
+      "type": "counter",
+      "unit": "1",
+      "labels": [
+        "site"
+      ],
+      "description": "Times a path was marked unusable for being below the MTU floor.",
+      "introduced_in": "v1.0.0-draft.1"
+    },
+    {
+      "name": "site_packets_fragmented_transit_total",
+      "type": "counter",
+      "unit": "1",
+      "labels": [
+        "site"
+      ],
+      "description": "Packets fragmented while the interface MTU had not yet been lowered.",
+      "introduced_in": "v1.0.0-draft.1"
+    },
+    {
+      "name": "route_entries",
+      "type": "gauge",
+      "unit": "1",
+      "labels": [],
+      "description": "Entries in the route table.",
+      "introduced_in": "v1.0.0-draft.1"
+    },
+    {
+      "name": "route_no_route_total",
+      "type": "counter",
+      "unit": "1",
+      "labels": [
+        "family"
+      ],
+      "description": "Inner packets dropped because no route matched.",
+      "introduced_in": "v1.0.0-draft.1"
+    },
+    {
+      "name": "endpoint_packets_read_total",
+      "type": "counter",
+      "unit": "1",
+      "labels": [
+        "endpoint",
+        "family"
+      ],
+      "description": "Packets read from the local endpoint.",
+      "introduced_in": "v1.0.0-draft.1"
+    },
+    {
+      "name": "endpoint_packets_written_total",
+      "type": "counter",
+      "unit": "1",
+      "labels": [
+        "endpoint",
+        "family"
+      ],
+      "description": "Packets written to the local endpoint.",
+      "introduced_in": "v1.0.0-draft.1"
+    },
+    {
+      "name": "endpoint_bytes_read_total",
+      "type": "counter",
+      "unit": "bytes",
+      "labels": [
+        "endpoint",
+        "family"
+      ],
+      "description": "Bytes read from the local endpoint.",
+      "introduced_in": "v1.0.0-draft.1"
+    },
+    {
+      "name": "endpoint_bytes_written_total",
+      "type": "counter",
+      "unit": "bytes",
+      "labels": [
+        "endpoint",
+        "family"
+      ],
+      "description": "Bytes written to the local endpoint.",
+      "introduced_in": "v1.0.0-draft.1"
+    },
+    {
+      "name": "endpoint_tx_bits_per_second",
+      "type": "gauge",
+      "unit": "bits_per_second",
+      "labels": [
+        "endpoint",
+        "family"
+      ],
+      "description": "Endpoint transmit bandwidth.",
+      "introduced_in": "v1.0.0-draft.1"
+    },
+    {
+      "name": "endpoint_rx_bits_per_second",
+      "type": "gauge",
+      "unit": "bits_per_second",
+      "labels": [
+        "endpoint",
+        "family"
+      ],
+      "description": "Endpoint receive bandwidth.",
+      "introduced_in": "v1.0.0-draft.1"
+    },
+    {
+      "name": "endpoint_discards_total",
+      "type": "counter",
+      "unit": "1",
+      "labels": [
+        "endpoint"
+      ],
+      "description": "Packets discarded by the endpoint.",
+      "introduced_in": "v1.0.0-draft.1"
+    },
+    {
+      "name": "endpoint_mtu_bytes",
+      "type": "gauge",
+      "unit": "bytes",
+      "labels": [
+        "endpoint"
+      ],
+      "description": "Current MTU of the local endpoint.",
+      "introduced_in": "v1.0.0-draft.1"
+    },
+    {
+      "name": "sink_discarded_total",
+      "type": "counter",
+      "unit": "1",
+      "labels": [
+        "endpoint"
+      ],
+      "description": "Packets discarded by a sink endpoint.",
+      "introduced_in": "v1.0.0-draft.1"
+    },
+    {
+      "name": "loop_bounced_total",
+      "type": "counter",
+      "unit": "1",
+      "labels": [
+        "endpoint"
+      ],
+      "description": "Packets bounced by a loop endpoint.",
+      "introduced_in": "v1.0.0-draft.1"
+    },
+    {
+      "name": "gen_sent_total",
+      "type": "counter",
+      "unit": "1",
+      "labels": [
+        "endpoint",
+        "family"
+      ],
+      "description": "Packets sent by a generator endpoint.",
+      "introduced_in": "v1.0.0-draft.1"
+    },
+    {
+      "name": "gen_received_total",
+      "type": "counter",
+      "unit": "1",
+      "labels": [
+        "endpoint",
+        "family"
+      ],
+      "description": "Generator replies received.",
+      "introduced_in": "v1.0.0-draft.1"
+    },
+    {
+      "name": "gen_out_of_order_total",
+      "type": "counter",
+      "unit": "1",
+      "labels": [
+        "endpoint"
+      ],
+      "description": "Generator replies received out of order.",
+      "introduced_in": "v1.0.0-draft.1"
+    },
+    {
+      "name": "gen_rtt_seconds",
+      "type": "gauge",
+      "unit": "seconds",
+      "labels": [
+        "endpoint"
+      ],
+      "description": "Latest generator round-trip time.",
+      "introduced_in": "v1.0.0-draft.1"
+    },
+    {
+      "name": "tun_read_errors_total",
+      "type": "counter",
+      "unit": "1",
+      "labels": [
+        "endpoint"
+      ],
+      "description": "TUN read errors.",
+      "introduced_in": "v1.0.0-draft.1"
+    },
+    {
+      "name": "tun_write_errors_total",
+      "type": "counter",
+      "unit": "1",
+      "labels": [
+        "endpoint"
+      ],
+      "description": "TUN write errors.",
+      "introduced_in": "v1.0.0-draft.1"
+    },
+    {
+      "name": "tun_icmp_too_big_sent_total",
+      "type": "counter",
+      "unit": "1",
+      "labels": [
+        "endpoint",
+        "family"
+      ],
+      "description": "ICMP or ICMPv6 Packet Too Big messages sent to the local sender.",
+      "introduced_in": "v1.0.0-draft.1"
+    },
+    {
+      "name": "tun_mtu_change_failed_total",
+      "type": "counter",
+      "unit": "1",
+      "labels": [
+        "endpoint"
+      ],
+      "description": "Runtime TUN MTU changes that failed, including pre-created TUN without CAP_NET_ADMIN.",
+      "introduced_in": "v1.0.0-draft.1"
+    },
+    {
+      "name": "protect_seal_failures_total",
+      "type": "counter",
+      "unit": "1",
+      "labels": [],
+      "description": "Protector seal failures at the underlay boundary.",
+      "introduced_in": "v1.0.0-draft.1"
+    },
+    {
+      "name": "protect_open_failures_total",
+      "type": "counter",
+      "unit": "1",
+      "labels": [],
+      "description": "Protector open failures at the underlay boundary.",
+      "introduced_in": "v1.0.0-draft.1"
+    },
+    {
+      "name": "auth_failures_total",
+      "type": "counter",
+      "unit": "1",
+      "labels": [],
+      "description": "Auth plug-in failures.",
+      "introduced_in": "v1.0.0-draft.1"
+    },
+    {
+      "name": "protect_rekeys_total",
+      "type": "counter",
+      "unit": "1",
+      "labels": [],
+      "description": "Protector rekeys.",
+      "introduced_in": "v1.0.0-draft.1"
+    },
+    {
+      "name": "protect_overhead_bytes",
+      "type": "gauge",
+      "unit": "bytes",
+      "labels": [],
+      "description": "Bytes the protector adds on the wire.",
+      "introduced_in": "v1.0.0-draft.1"
+    },
+    {
+      "name": "api_requests_total",
+      "type": "counter",
+      "unit": "1",
+      "labels": [
+        "family"
+      ],
+      "description": "API and web requests received.",
+      "introduced_in": "v1.0.0-draft.1"
+    },
+    {
+      "name": "api_denied_total",
+      "type": "counter",
+      "unit": "1",
+      "labels": [
+        "family"
+      ],
+      "description": "API and web requests denied by the allowlist.",
+      "introduced_in": "v1.0.0-draft.1"
+    },
+    {
+      "name": "api_tls_errors_total",
+      "type": "counter",
+      "unit": "1",
+      "labels": [
+        "family"
+      ],
+      "description": "TLS handshake errors on API listeners.",
+      "introduced_in": "v1.0.0-draft.1"
+    },
+    {
+      "name": "api_cert_reloads_total",
+      "type": "counter",
+      "unit": "1",
+      "labels": [],
+      "description": "API certificate reloads, including SIGHUP.",
+      "introduced_in": "v1.0.0-draft.1"
+    },
+    {
+      "name": "api_cert_generated_total",
+      "type": "counter",
+      "unit": "1",
+      "labels": [],
+      "description": "Self-signed API certificates generated into the state directory.",
+      "introduced_in": "v1.0.0-draft.1"
+    },
+    {
+      "name": "api_snapshot_errors_total",
+      "type": "counter",
+      "unit": "1",
+      "labels": [],
+      "description": "Failures fetching a daemon metrics snapshot.",
+      "introduced_in": "v1.0.0-draft.1"
+    },
+    {
+      "name": "history_samples",
+      "type": "gauge",
+      "unit": "1",
+      "labels": [],
+      "description": "History samples currently stored.",
+      "introduced_in": "v1.0.0-draft.1"
+    },
+    {
+      "name": "history_bytes",
+      "type": "gauge",
+      "unit": "bytes",
+      "labels": [],
+      "description": "History bytes currently stored in memory.",
+      "introduced_in": "v1.0.0-draft.1"
+    },
+    {
+      "name": "history_evicted_total",
+      "type": "counter",
+      "unit": "1",
+      "labels": [],
+      "description": "History samples evicted by the time window or memory cap.",
+      "introduced_in": "v1.0.0-draft.1"
+    },
+    {
+      "name": "history_disk_bytes",
+      "type": "gauge",
+      "unit": "bytes",
+      "labels": [],
+      "description": "History bytes currently stored on disk.",
+      "introduced_in": "v1.0.0-draft.1"
+    },
+    {
+      "name": "history_disk_write_errors_total",
+      "type": "counter",
+      "unit": "1",
+      "labels": [],
+      "description": "History disk write failures. Serving continues after a write failure.",
+      "introduced_in": "v1.0.0-draft.1"
+    },
+    {
+      "name": "config_loads_total",
+      "type": "counter",
+      "unit": "1",
+      "labels": [
+        "result"
+      ],
+      "description": "Config load attempts, including startup, check-config, and SIGHUP. Label result is ok or error.",
+      "introduced_in": "v1.0.0-draft.5"
+    },
+    {
+      "name": "config_validation_errors_total",
+      "type": "counter",
+      "unit": "1",
+      "labels": [
+        "code"
+      ],
+      "description": "Config validation errors. Label code is the catalog code, for example OVPN-E2001.",
+      "introduced_in": "v1.0.0-draft.5"
+    },
+    {
+      "name": "config_reloads_total",
+      "type": "counter",
+      "unit": "1",
+      "labels": [
+        "result"
+      ],
+      "description": "SIGHUP config reload attempts. Label result is ok or error.",
+      "introduced_in": "v1.0.0-draft.5"
+    },
+    {
+      "name": "config_reload_restart_required_total",
+      "type": "counter",
+      "unit": "1",
+      "labels": [],
+      "description": "SIGHUP reloads that found changes to paths, sites, or endpoints, which need a restart.",
+      "introduced_in": "v1.0.0-draft.5"
+    },
+    {
+      "name": "config_last_reload_success_timestamp_seconds",
+      "type": "gauge",
+      "unit": "seconds",
+      "labels": [],
+      "description": "Unix seconds of the last successful SIGHUP config reload. Zero until the first successful reload.",
+      "introduced_in": "v1.0.0-draft.5"
+    },
+    {
+      "name": "wire_reserved_nonzero_total",
+      "type": "counter",
+      "unit": "1",
+      "labels": [
+        "field"
+      ],
+      "description": "Frames received with a nonzero reserved field that the receiver ignored. Label field is header_flags for reserved header Flag bits 3-15, hello_flags for the Hello payload Flags byte, helloack_flags for HelloAck Flags bits 3-7, or the reserved payload field name such as ping, pong, close, mtuprobe, mtuprobeack, or fragment.",
+      "introduced_in": "v1.0.0-draft.6"
+    },
+    {
+      "name": "wire_decode_errors_total",
+      "type": "counter",
+      "unit": "1",
+      "labels": [
+        "reason"
+      ],
+      "description": "Frames that failed decode.",
+      "introduced_in": "v1.0.0-draft.7"
+    },
+    {
+      "name": "wire_unknown_type_total",
+      "type": "counter",
+      "unit": "1",
+      "labels": [
+        "type"
+      ],
+      "description": "Frames dropped because the frame type is unknown or reserved. Label type is the numeric frame type.",
+      "introduced_in": "v1.0.0-draft.7"
+    },
+    {
+      "name": "fauxtun_injected_total",
+      "type": "counter",
+      "unit": "1",
+      "labels": [],
+      "description": "Frames accepted from a fauxtun inject script.",
+      "introduced_in": "v1.0.0-draft.11"
+    },
+    {
+      "name": "fauxtun_captured_total",
+      "type": "counter",
+      "unit": "1",
+      "labels": [],
+      "description": "Frames the site wrote to a fauxtun capture.",
+      "introduced_in": "v1.0.0-draft.11"
+    },
+    {
+      "name": "fauxtun_mismatch_total",
+      "type": "counter",
+      "unit": "1",
+      "labels": [],
+      "description": "fauxtun expect mismatches.",
+      "introduced_in": "v1.0.0-draft.11"
+    },
+    {
+      "name": "fauxtun_invalid_total",
+      "type": "counter",
+      "unit": "1",
+      "labels": [
+        "reason"
+      ],
+      "description": "fauxtun frames dropped as invalid. Label reason names the check that failed.",
+      "introduced_in": "v1.0.0-draft.11"
+    },
+    {
+      "name": "fauxtap_injected_total",
+      "type": "counter",
+      "unit": "1",
+      "labels": [],
+      "description": "Frames accepted from a fauxtap inject script.",
+      "introduced_in": "v1.0.0-draft.11"
+    },
+    {
+      "name": "fauxtap_captured_total",
+      "type": "counter",
+      "unit": "1",
+      "labels": [],
+      "description": "Frames the site wrote to a fauxtap capture.",
+      "introduced_in": "v1.0.0-draft.11"
+    },
+    {
+      "name": "fauxtap_mismatch_total",
+      "type": "counter",
+      "unit": "1",
+      "labels": [],
+      "description": "fauxtap expect mismatches.",
+      "introduced_in": "v1.0.0-draft.11"
+    },
+    {
+      "name": "fauxtap_invalid_total",
+      "type": "counter",
+      "unit": "1",
+      "labels": [
+        "reason"
+      ],
+      "description": "fauxtap frames dropped as invalid. Label reason names the check that failed.",
+      "introduced_in": "v1.0.0-draft.11"
+    },
+    {
+      "name": "dedup_invalid_total",
+      "type": "counter",
+      "unit": "1",
+      "labels": [
+        "site"
+      ],
+      "description": "Packets with Packet ID 0 dropped as invalid.",
+      "introduced_in": "v1.0.0-draft.12"
+    },
+    {
+      "name": "sched_reselect_total",
+      "type": "counter",
+      "unit": "1",
+      "labels": [
+        "site"
+      ],
+      "description": "Times the selected path set changed after the first selection. Label site matches sched_shortfall_total.",
+      "introduced_in": "v1.0.0-draft.15"
+    },
+    {
+      "name": "sched_selected_paths",
+      "type": "gauge",
+      "unit": "1",
+      "labels": [
+        "site"
+      ],
+      "description": "Number of paths currently selected for the site. Label site matches sched_shortfall_total.",
+      "introduced_in": "v1.0.0-draft.15"
+    }
+  ]
+}
