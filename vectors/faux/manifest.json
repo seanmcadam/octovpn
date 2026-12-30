@@ -1,0 +1,157 @@
+{
+  "protocol": "v1.0.0-draft.16",
+  "vectors": [
+    {
+      "name": "fauxtun-ipv4-roundtrip",
+      "protocol": "v1.0.0-draft.11",
+      "kind": "fauxtun",
+      "mtu": 1500,
+      "inject": "fauxtun-ipv4-roundtrip.jsonl",
+      "expect_capture": "fauxtun-ipv4-roundtrip.expect.jsonl",
+      "match": "ordered"
+    },
+    {
+      "name": "fauxtun-ipv6-roundtrip",
+      "protocol": "v1.0.0-draft.11",
+      "kind": "fauxtun",
+      "mtu": 1500,
+      "inject": "fauxtun-ipv6-roundtrip.jsonl",
+      "expect_capture": "fauxtun-ipv6-roundtrip.expect.jsonl",
+      "match": "ordered"
+    },
+    {
+      "name": "fauxtun-bad-ipv4-checksum",
+      "protocol": "v1.0.0-draft.11",
+      "kind": "fauxtun",
+      "mtu": 1500,
+      "inject": "fauxtun-bad-ipv4-checksum.jsonl",
+      "expect_capture": "empty.expect.jsonl",
+      "match": "ordered",
+      "expect_invalid": [
+        {
+          "index": 0,
+          "reason": "ipv4_checksum",
+          "hex": "4500001c0000000040fd0ae1c0000201c00002020000000000000000"
+        }
+      ]
+    },
+    {
+      "name": "fauxtun-oversize",
+      "protocol": "v1.0.0-draft.11",
+      "kind": "fauxtun",
+      "mtu": 576,
+      "inject": "fauxtun-oversize.jsonl",
+      "expect_capture": "empty.expect.jsonl",
+      "match": "ordered",
+      "expect_invalid": [
+        {
+          "index": 0,
+          "reason": "oversize",
+          "hex": "450002580000000040fdf3a5c0000201c000020200000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+        }
+      ]
+    },
+    {
+      "name": "empty-script",
+      "protocol": "v1.0.0-draft.11",
+      "kind": "fauxtun",
+      "mtu": 1500,
+      "inject": "empty.jsonl",
+      "expect_capture": "empty.expect.jsonl",
+      "match": "ordered"
+    },
+    {
+      "name": "t-us-out-of-order",
+      "protocol": "v1.0.0-draft.11",
+      "kind": "fauxtun",
+      "inject": "t-us-out-of-order.jsonl",
+      "expect_config_error": "OVPN-E2013"
+    },
+    {
+      "name": "fauxtap-arp-request",
+      "protocol": "v1.0.0-draft.11",
+      "kind": "fauxtap",
+      "mtu": 1500,
+      "inject": "fauxtap-arp-request.jsonl",
+      "expect_capture": "fauxtap-arp-request.expect.jsonl",
+      "match": "ordered"
+    },
+    {
+      "name": "fauxtap-arp-reply",
+      "protocol": "v1.0.0-draft.11",
+      "kind": "fauxtap",
+      "mtu": 1500,
+      "inject": "fauxtap-arp-reply.jsonl",
+      "expect_capture": "fauxtap-arp-reply.expect.jsonl",
+      "match": "ordered"
+    },
+    {
+      "name": "fauxtap-broadcast",
+      "protocol": "v1.0.0-draft.11",
+      "kind": "fauxtap",
+      "mtu": 1500,
+      "inject": "fauxtap-broadcast.jsonl",
+      "expect_capture": "fauxtap-broadcast.expect.jsonl",
+      "match": "set"
+    },
+    {
+      "name": "fauxtap-vlan",
+      "protocol": "v1.0.0-draft.11",
+      "kind": "fauxtap",
+      "mtu": 1500,
+      "inject": "fauxtap-vlan.jsonl",
+      "expect_capture": "fauxtap-vlan.expect.jsonl",
+      "match": "ordered"
+    },
+    {
+      "name": "fauxtap-runt",
+      "protocol": "v1.0.0-draft.11",
+      "kind": "fauxtap",
+      "mtu": 1500,
+      "inject": "fauxtap-runt.jsonl",
+      "expect_capture": "fauxtap-runt.expect.jsonl",
+      "match": "ordered",
+      "expect_invalid": [
+        {
+          "index": 0,
+          "reason": "runt",
+          "hex": "0011223344556677"
+        }
+      ]
+    },
+    {
+      "name": "fauxtap-random-mac",
+      "protocol": "v1.0.0-draft.11",
+      "example_mac": "02:11:22:33:44:55",
+      "multicast_forbidden": true,
+      "statement": "If mac is absent, generate a random locally administered unicast MAC and persist it in state_dir. Never multicast."
+    },
+    {
+      "name": "two-site-loopback",
+      "protocol": "v1.0.0-draft.11",
+      "kind": "fauxtun",
+      "mtu": 1500,
+      "inject": "two-site-loopback.jsonl",
+      "loopback_capture": "two-site-loopback.expect.jsonl",
+      "match": "ordered"
+    },
+    {
+      "name": "fauxtun-loopback-inject-offset",
+      "protocol": "v1.0.0-draft.16",
+      "kind": "fauxtun",
+      "mtu": 1500,
+      "inject": "fauxtun-loopback-inject-offset.jsonl",
+      "expect_capture": "fauxtun-loopback-inject-offset.expect.jsonl",
+      "match": "ordered"
+    },
+    {
+      "name": "fauxtun-equal-t-us",
+      "protocol": "v1.0.0-draft.16",
+      "kind": "fauxtun",
+      "mtu": 1500,
+      "inject": "fauxtun-equal-t-us.jsonl",
+      "expect_capture": "fauxtun-equal-t-us.expect.jsonl",
+      "match": "ordered"
+    }
+  ]
+}

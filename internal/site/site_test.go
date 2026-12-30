@@ -5,6 +5,8 @@ package site
 import (
 	"context"
 	"net"
+	"os"
+	"path/filepath"
 	"runtime"
 	"testing"
 	"time"
@@ -29,6 +31,45 @@ func TestLoopbackGeneratorAndLoop(t *testing.T) {
 			})
 		}
 	})
+}
+
+func TestLoopbackFauxTun(t *testing.T) {
+	family.Dual(t, func(t *testing.T, underlay family.Family) {
+		for _, inner := range []family.Family{family.IPv4, family.IPv6} {
+			inner := inner
+			t.Run(string(inner), func(t *testing.T) {
+				requireFamily(t, underlay)
+				dir := t.TempDir()
+				inject := filepath.Join(dir, "inject.jsonl")
+				capture := filepath.Join(dir, "capture.jsonl")
+				frame := fauxFrameHex(inner)
+				if err := os.WriteFile(inject, []byte(`{"t_us":0,"hex":"`+frame+`"}`+"\n"), 0o644); err != nil {
+					t.Fatal(err)
+				}
+				listen := freeUDP(t, underlay)
+				mtu := 1500
+				serverCfg := siteConfig(200, 100, "server", listen, "", "loop", "loop0", "", 0, 0)
+				clientCfg := siteConfig(100, 200, "client", "", listen, "tun", "ft0", "", 0, 0)
+				clientCfg.Sites[0].Endpoints[0].Device = config.Device{Faux: &config.FauxDevice{
+					Type: "fauxtun", Inject: inject, Capture: capture, MTU: &mtu,
+				}}
+				server, client := openPair(t, serverCfg, clientCfg)
+				defer closePair(server, client)
+				ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+				defer cancel()
+				go server.rt.Run(ctx)
+				go client.rt.Run(ctx)
+				waitFauxCapture(t, ctx, client.reg)
+			})
+		}
+	})
+}
+
+func fauxFrameHex(fam family.Family) string {
+	if fam == family.IPv6 {
+		return "600000000008fd4020010db800000000000000000000000120010db80000000000000000000000020000000000000000"
+	}
+	return "4500001c0000000040fdf5e1c0000201c00002020000000000000000"
 }
 
 func TestLoopbackGeneratorAndSink(t *testing.T) {
@@ -213,6 +254,21 @@ func siteConfig(local, remote uint32, role, listen, remoteAddr, typ, name, fam s
 			}},
 			Endpoints: []config.Endpoint{ep},
 		}},
+	}
+}
+
+func waitFauxCapture(t *testing.T, ctx context.Context, reg *metrics.Registry) {
+	t.Helper()
+	for {
+		got, err := metricassert.Value(reg.Snapshot(), "fauxtun_captured_total", nil)
+		if err == nil && got >= 1 {
+			return
+		}
+		select {
+		case <-ctx.Done():
+			t.Fatalf("fauxtun_captured_total = %v, want 1", got)
+		case <-time.After(10 * time.Millisecond):
+		}
 	}
 }
 

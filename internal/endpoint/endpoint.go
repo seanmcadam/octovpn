@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 
 // Package endpoint is the L4 local packet source and sink: loop, sink,
-// and generator. TUN, TAP, and proxy land in later milestones. Packets
-// are inner IPv4 or IPv6 datagrams. The package opens no sockets.
+// generator, and fauxtun. OS TUN, TAP, and proxy land in later milestones.
+// Packets are inner IPv4 or IPv6 datagrams. The package opens no sockets.
 package endpoint
 
 import (
@@ -37,7 +37,7 @@ var (
 	ErrTooBig = errors.New("endpoint: packet exceeds MTU")
 	// ErrFull is returned when the loop bounce queue cannot accept a packet.
 	ErrFull = errors.New("endpoint: bounce queue full")
-	// ErrUnsupported is returned for tun, tap, and proxy in this milestone.
+	// ErrUnsupported is returned for OS tun, tap, and proxy.
 	ErrUnsupported = errors.New("endpoint: type not implemented")
 )
 
@@ -186,8 +186,8 @@ func Open(name, typ string, opt Options) (Endpoint, error) {
 	}
 }
 
-// OpenConfig opens every loop, sink, and generator in cfg. TUN, TAP, and
-// proxy endpoints are left for later milestones.
+// OpenConfig opens every loop, sink, generator, and fauxtun in cfg.
+// OS TUN, TAP, and proxy endpoints are left for later milestones.
 func OpenConfig(cfg *config.Config, opt Options) ([]Endpoint, error) {
 	if cfg == nil {
 		return nil, nil
@@ -205,6 +205,14 @@ func OpenConfig(cfg *config.Config, opt Options) ([]Endpoint, error) {
 				return err
 			}
 			out = append(out, e)
+		case "tun":
+			if ep.Device.Faux != nil && ep.Device.Faux.Type == "fauxtun" {
+				e, err := NewFauxTun(ep.Name, ep.Device.Faux, opt)
+				if err != nil {
+					return err
+				}
+				out = append(out, e)
+			}
 		}
 		return nil
 	}

@@ -28,6 +28,7 @@ from that tag.
 The codec API is in [`docs/WIRE.md`](docs/WIRE.md).
 The dedup window is in [`docs/DEDUP.md`](docs/DEDUP.md).
 The path scheduler is in [`docs/SCHED.md`](docs/SCHED.md).
+Faux TUN behavior is in [`docs/ENDPOINT.md`](docs/ENDPOINT.md).
 
 Validate a config with `octovpn check-config -config FILE` or
 `octovpncfg validate FILE`. `octovpncfg init [--site-id N]` writes a

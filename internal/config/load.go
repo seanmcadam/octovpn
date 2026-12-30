@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"path/filepath"
 
 	"github.com/santhosh-tekuri/jsonschema/v6"
 	"github.com/seanmcadam/octovpn/internal/msgcode"
@@ -21,11 +22,20 @@ func Load(path string) (*Config, error) {
 	if err != nil {
 		return nil, Issues{issue(msgcode.InvalidConfig, path, err.Error())}
 	}
-	return Parse(raw)
+	base, err := filepath.Abs(filepath.Dir(path))
+	if err != nil {
+		return nil, Issues{issue(msgcode.InvalidConfig, path, err.Error())}
+	}
+	return parse(raw, base)
 }
 
 // Parse validates raw JSON and returns the decoded document without defaults.
+// Relative faux paths resolve against the process working directory.
 func Parse(raw []byte) (*Config, error) {
+	return parse(raw, "")
+}
+
+func parse(raw []byte, base string) (*Config, error) {
 	inst, err := jsonschema.UnmarshalJSON(bytes.NewReader(raw))
 	if err != nil {
 		return nil, Issues{issue(msgcode.InvalidConfig, "$", "invalid JSON: "+err.Error())}
@@ -42,6 +52,7 @@ func Parse(raw []byte) (*Config, error) {
 	if err := dec.Decode(&cfg); err != nil {
 		return nil, Issues{issue(msgcode.InvalidConfig, "$", err.Error())}
 	}
+	resolveFauxPaths(&cfg, base)
 	if issues := semantic(&cfg); len(issues) > 0 {
 		return nil, issues
 	}

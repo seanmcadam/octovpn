@@ -23,12 +23,20 @@ func examplesDir(t *testing.T) string {
 }
 
 func TestProtocolFixtures(t *testing.T) {
-	dir := examplesDir(t)
+	codes := invalidCodes(t)
+	wd, err := os.Getwd()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chdir(filepath.Join("..", "..")); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chdir(wd) })
+	dir := filepath.Join("testdata", "config", "examples")
 	entries, err := os.ReadDir(dir)
 	if err != nil {
 		t.Fatal(err)
 	}
-	codes := invalidCodes(t)
 	var sawValid, sawInvalid bool
 	for _, e := range entries {
 		name := e.Name()

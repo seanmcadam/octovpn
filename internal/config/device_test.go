@@ -12,7 +12,17 @@ import (
 
 func TestFauxDeviceFixtures(t *testing.T) {
 	for _, name := range []string{"valid-fauxtun.json", "valid-fauxtap.json"} {
-		cfg, err := Load(filepath.Join(examplesDir(t), name))
+		wd, err := os.Getwd()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Chdir(filepath.Join("..", "..")); err != nil {
+			t.Fatal(err)
+		}
+		cfg, err := Load(filepath.Join("testdata", "config", "examples", name))
+		if chdirErr := os.Chdir(wd); chdirErr != nil {
+			t.Fatal(chdirErr)
+		}
 		if err != nil {
 			t.Fatalf("%s: %v", name, err)
 		}
@@ -23,6 +33,55 @@ func TestFauxDeviceFixtures(t *testing.T) {
 	_, err := Load(filepath.Join(examplesDir(t), "invalid-fauxtun-on-tap.json"))
 	if err == nil || !strings.Contains(err.Error(), "OVPN-E2001") {
 		t.Fatalf("fauxtun on tap: %v", err)
+	}
+}
+
+func TestFauxPathResolutionAndHex(t *testing.T) {
+	resolveFauxPaths(nil, "")
+	dir := t.TempDir()
+	inject := filepath.Join(dir, "in.jsonl")
+	if err := os.WriteFile(inject, []byte("{\"t_us\":0,\"hex\":\"00\"}\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	cfg := &Config{Endpoints: []Endpoint{{
+		Name: "ft0", Type: "tun",
+		Device: Device{Faux: &FauxDevice{Type: "fauxtun", Inject: "in.jsonl", Capture: "out.jsonl"}},
+	}}}
+	resolveFauxPaths(cfg, dir)
+	if cfg.Endpoints[0].Device.Faux.Inject != inject {
+		t.Fatalf("inject = %q", cfg.Endpoints[0].Device.Faux.Inject)
+	}
+	upper := filepath.Join(dir, "upper.jsonl")
+	if err := os.WriteFile(upper, []byte("{\"t_us\":0,\"hex\":\"0A\"}\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	raw := `{
+  "site_id": 100,
+  "endpoints": [{
+    "name": "ft0",
+    "type": "tun",
+    "device": {"type": "fauxtun", "inject": ` + jsonString(upper) + `, "capture": "capture.jsonl"}
+  }]
+}`
+	if _, err := Parse([]byte(raw)); err == nil || !strings.Contains(err.Error(), "OVPN-E2001") {
+		t.Fatalf("uppercase hex: %v", err)
+	}
+}
+
+func TestFauxDefaults(t *testing.T) {
+	cfg := ApplyDefaults(&Config{
+		SiteID: 100,
+		Endpoints: []Endpoint{{
+			Name: "ft0", Type: "tun",
+			Device: Device{Faux: &FauxDevice{Type: "fauxtun", Inject: "in.jsonl", Capture: "out.jsonl"}},
+		}},
+	})
+	faux := cfg.Endpoints[0].Device.Faux
+	if faux.MTU == nil || *faux.MTU != 1500 {
+		t.Fatalf("faux mtu = %v, want 1500", faux.MTU)
+	}
+	if faux.Match != "ordered" {
+		t.Fatalf("faux match = %q", faux.Match)
 	}
 }
 
@@ -189,7 +248,7 @@ func TestFauxDeviceValidation(t *testing.T) {
     "device": {"type": "fauxtun", "inject": ` + jsonString(filepath.Join(dir, "missing.jsonl")) + `, "capture": "capture.jsonl"}
   }]
 }`
-	if _, err := Parse([]byte(missing)); err != nil {
+	if _, err := Parse([]byte(missing)); err == nil || !strings.Contains(err.Error(), "OVPN-E2001") {
 		t.Fatalf("missing inject script: %v", err)
 	}
 }

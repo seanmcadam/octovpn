@@ -97,6 +97,14 @@ func defaultEndpoint(ep *Endpoint) {
 		rt := RouteTable{name: DefaultRouteTable, set: true}
 		ep.RouteTable = &rt
 	}
+	if ep.Device.Faux != nil {
+		if ep.Device.Faux.MTU == nil {
+			ep.Device.Faux.MTU = intPtr(1500)
+		}
+		if ep.Device.Faux.Match == "" {
+			ep.Device.Faux.Match = "ordered"
+		}
+	}
 	if ep.Type == "generator" {
 		if ep.PacketSize == nil {
 			ep.PacketSize = intPtr(128)
