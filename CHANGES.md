@@ -9,6 +9,8 @@ tag, and a fresh Unreleased section stays at the top.
 
 - Make the impair shim read loss, duplicate, and MTU under its lock.
   `SetLoss` could race `Send` on the path write loop.
+- Cover impair corner cases: invalid config, close, delay wake, and
+  address accessors.
 
 ## v0.12.0 (M11) — 2026-12-30
 
