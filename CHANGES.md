@@ -7,6 +7,17 @@ tag, and a fresh Unreleased section stays at the top.
 
 ## Unreleased
 
+- Re-pin the vendored message catalog, config schema, config fixtures,
+  invalid-fixture catalog codes, wire vectors, inner packet vectors, and
+  compatibility table to octovpn-protocol tag `v1.0.0-draft.10` (tag object
+  `fab2aa46791e0f3ca7dd1b79dead84661c25707a`, commit
+  `7a06a9f50c5fa4a6888da8f3a22acc03c4b71ed1`). Catalog code `OVPN-E2012`
+  is appended. Config accepts top-level `state_dir`. An empty `state_dir`
+  is `OVPN-E2001`. A non-root process outside systemd with no `state_dir`
+  fails at startup with `OVPN-E2012`. `api.tls.state_dir` defaults to the
+  top-level `state_dir`. `octovpncfg init --site-id` writes that site id;
+  if the flag is omitted, init generates a random non-zero u32. Data and
+  Fragment frames with Packet ID 0 are malformed (`OVPN-W3001`).
 - Raise unit-test coverage in the lowest packages with deterministic
   tests for CLI error paths, catalog lookup and format fallbacks,
   underlay helpers including `isMsgTooBig`, node ID persistence

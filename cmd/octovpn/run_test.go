@@ -16,13 +16,22 @@ import (
 	"github.com/seanmcadam/octovpn/internal/version"
 )
 
+func jsonString(s string) string {
+	raw, err := json.Marshal(s)
+	if err != nil {
+		panic(err)
+	}
+	return string(raw)
+}
+
 func TestCmdRunSnapshotReloadAndWatchdog(t *testing.T) {
 	t.Setenv("JOURNAL_STREAM", "")
 	t.Setenv("INVOCATION_ID", "")
 	dir := t.TempDir()
 	cfgPath := filepath.Join(dir, "c.json")
 	metricsPath := filepath.Join(dir, "metrics.json")
-	if err := os.WriteFile(cfgPath, []byte("{\n  \"site_id\": 100,\n  \"log\": {\n    \"level\": \"INFO\"\n  }\n}\n"), 0o644); err != nil {
+	stateDir := filepath.Join(dir, "state")
+	if err := os.WriteFile(cfgPath, []byte("{\n  \"site_id\": 100,\n  \"state_dir\": "+jsonString(stateDir)+",\n  \"log\": {\n    \"level\": \"INFO\"\n  }\n}\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 
@@ -76,7 +85,7 @@ func TestCmdRunSnapshotReloadAndWatchdog(t *testing.T) {
 	waitFile(t, metricsPath)
 	assertSnapshot(t, metricsPath)
 
-	if err := os.WriteFile(cfgPath, []byte("{\n  \"site_id\": 100,\n  \"log\": {\n    \"level\": \"DEBUG\"\n  }\n}\n"), 0o644); err != nil {
+	if err := os.WriteFile(cfgPath, []byte("{\n  \"site_id\": 100,\n  \"state_dir\": "+jsonString(stateDir)+",\n  \"log\": {\n    \"level\": \"DEBUG\"\n  }\n}\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	c.sigCh <- syscall.SIGHUP

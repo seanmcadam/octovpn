@@ -4,6 +4,7 @@ package main
 
 import (
 	"encoding/json"
+	"fmt"
 	"net"
 	"os"
 	"os/exec"
@@ -74,8 +75,8 @@ func runDaemonPair(t *testing.T, b bins, underlay family.Family, inner, far stri
 	clientCfg := filepath.Join(dir, "client.json")
 	serverMetrics := filepath.Join(dir, "server-metrics.json")
 	clientMetrics := filepath.Join(dir, "client-metrics.json")
-	writeJSON(t, serverCfg, daemonConfig(200, 100, "server", listen, "", far, far+"0", "", 0, 0))
-	writeJSON(t, clientCfg, daemonConfig(100, 200, "client", "", listen, "generator", "gen0", inner, 2000, 10000))
+	writeJSON(t, serverCfg, daemonConfig(dir, 200, 100, "server", listen, "", far, far+"0", "", 0, 0))
+	writeJSON(t, clientCfg, daemonConfig(dir, 100, 200, "client", "", listen, "generator", "gen0", inner, 2000, 10000))
 
 	server := startProc(t, b.daemon, "run", "-config", serverCfg, "-metrics", serverMetrics, "-log-level", "ERR")
 	defer server.stop()
@@ -126,9 +127,9 @@ func runDaemonPeer(t *testing.T, b bins, underlay family.Family, inner string) {
 	clientCfg := filepath.Join(dir, "client.json")
 	clientMetrics := filepath.Join(dir, "client-metrics.json")
 	peerMetrics := filepath.Join(dir, "peer-metrics.json")
-	writeJSON(t, clientCfg, daemonConfig(100, 200, "client", "", listen, "generator", "gen0", inner, 2000, 10000))
+	writeJSON(t, clientCfg, daemonConfig(dir, 100, 200, "client", "", listen, "generator", "gen0", inner, 2000, 10000))
 
-	peer := startProc(t, b.peer, "--mode", "loop", "--listen", listen, "--site-id", "200", "--peer-site-id", "100", "--metrics", peerMetrics, "--log-level", "ERR")
+	peer := startProc(t, b.peer, "--mode", "loop", "--listen", listen, "--site-id", "200", "--peer-site-id", "100", "--state-dir", filepath.Join(dir, "peer-state"), "--metrics", peerMetrics, "--log-level", "ERR")
 	defer peer.stop()
 	client := startProc(t, b.daemon, "run", "-config", clientCfg, "-metrics", clientMetrics, "-log-level", "ERR")
 	defer client.stop()
@@ -188,7 +189,7 @@ func (p *proc) stop() {
 	p.cmd = nil
 }
 
-func daemonConfig(local, remote int, role, listen, remoteAddr, typ, name, fam string, rate, count int) map[string]any {
+func daemonConfig(dir string, local, remote int, role, listen, remoteAddr, typ, name, fam string, rate, count int) map[string]any {
 	ep := map[string]any{"name": name, "type": typ}
 	if typ == "generator" {
 		ep["packet_size"] = 128
@@ -204,7 +205,8 @@ func daemonConfig(local, remote int, role, listen, remoteAddr, typ, name, fam st
 		path["remote"] = remoteAddr
 	}
 	return map[string]any{
-		"site_id": local,
+		"site_id":   local,
+		"state_dir": filepath.Join(dir, fmt.Sprintf("state-%d", local)),
 		"sites": []any{map[string]any{
 			"name":      "peer",
 			"id":        remote,

@@ -19,6 +19,7 @@ import (
 	"github.com/seanmcadam/octovpn/internal/log"
 	"github.com/seanmcadam/octovpn/internal/metrics"
 	"github.com/seanmcadam/octovpn/internal/msgcode"
+	"github.com/seanmcadam/octovpn/internal/nodeid"
 	"github.com/seanmcadam/octovpn/internal/site"
 	"github.com/seanmcadam/octovpn/internal/testkit/family"
 	"github.com/seanmcadam/octovpn/internal/version"
@@ -44,6 +45,7 @@ Flags:
   --path-role ROLE     server or client (default: server if --listen, else client)
   --site-id N          local site id sent in Hello
   --peer-site-id N     remote site id
+  --state-dir DIR      directory for node.id
   --log-level LEVEL    syslog log level (default INFO)
 `
 
@@ -82,6 +84,7 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	pathRole := fs.String("path-role", "", "server or client")
 	siteID := fs.Uint("site-id", 0, "local site id")
 	peerSiteID := fs.Uint("peer-site-id", 0, "remote site id")
+	stateDir := fs.String("state-dir", "", "directory for node.id")
 	levelFlag := fs.String("log-level", "INFO", "syslog log level")
 	if err := fs.Parse(args); err != nil {
 		return 2
@@ -178,6 +181,7 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 			role:       *pathRole,
 			siteID:     uint32(*siteID),
 			peerSiteID: uint32(*peerSiteID),
+			stateDir:   *stateDir,
 		})
 	case *stdio:
 		runErr = c.serveStdio(ctx, ep, *mode, *count)
@@ -269,6 +273,7 @@ type pathPeer struct {
 	count                int
 	listen, remote, role string
 	siteID, peerSiteID   uint32
+	stateDir             string
 }
 
 func (c *cli) servePath(ctx context.Context, p pathPeer) error {
@@ -311,9 +316,18 @@ func (c *cli) servePath(ctx context.Context, p pathPeer) error {
 			Endpoints: []config.Endpoint{ep},
 		}},
 	}
+	dir, err := config.ResolveStateDir(p.stateDir)
+	if err != nil {
+		return err
+	}
+	node, err := nodeid.LoadOrCreate(dir)
+	if err != nil {
+		return err
+	}
 	rt, err := site.Open(cfg, site.Options{
 		Registry:        c.reg,
 		Logger:          c.logger,
+		NodeID:          node,
 		SoftwareVersion: version.String(),
 	})
 	if err != nil {

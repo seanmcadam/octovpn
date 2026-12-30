@@ -222,7 +222,16 @@ func TestRunNotifyAndShutdown(t *testing.T) {
 	ln := listenNotify(t, sock)
 	defer ln.Close()
 
-	cmd := exec.Command(bin, "run", "-log-level", "INFO")
+	cfgPath := filepath.Join(dir, "c.json")
+	stateDir := filepath.Join(dir, "state")
+	quoted, err := json.Marshal(stateDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(cfgPath, []byte("{\n  \"site_id\": 100,\n  \"state_dir\": "+string(quoted)+"\n}\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	cmd := exec.Command(bin, "run", "-config", cfgPath, "-log-level", "INFO")
 	cmd.Env = append(os.Environ(), "NOTIFY_SOCKET="+sock, "JOURNAL_STREAM=", "INVOCATION_ID=")
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr

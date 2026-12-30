@@ -17,16 +17,15 @@ var randRead = rand.Read
 const (
 	// FileName is the Node ID file inside the state directory.
 	FileName = "node.id"
-	// DefaultStateDir is used when config omits a state directory.
-	DefaultStateDir = "/var/lib/octovpn"
-	size            = 16
+	size     = 16
 )
 
 // LoadOrCreate returns the persisted Node ID, creating it on first start.
+// stateDir must already be resolved; an empty directory is rejected.
 func LoadOrCreate(stateDir string) ([size]byte, error) {
 	var zero [size]byte
 	if stateDir == "" {
-		stateDir = DefaultStateDir
+		return zero, fmt.Errorf("nodeid: state dir is empty")
 	}
 	if err := os.MkdirAll(stateDir, 0o700); err != nil {
 		return zero, fmt.Errorf("nodeid: state dir: %w", err)

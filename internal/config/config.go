@@ -14,6 +14,7 @@ const ProtocolTag = msgcode.ProtocolTag
 // take the defaults in ApplyDefaults.
 type Config struct {
 	SiteID    uint32     `json:"site_id"`
+	StateDir  string     `json:"state_dir,omitempty"`
 	Sites     []Site     `json:"sites"`
 	Endpoints []Endpoint `json:"endpoints"`
 	Scheduler *Scheduler `json:"scheduler"`

@@ -51,6 +51,11 @@
     },
     "compat": {
       "$ref": "#/$defs/compat"
+    },
+    "state_dir": {
+      "description": "Directory for persistent state, including node.id. Default /var/lib/octovpn when running at system level (root or under systemd). When running as a non-root user outside systemd, state_dir MUST be set.",
+      "type": "string",
+      "minLength": 1
     }
   },
   "$defs": {
@@ -739,9 +744,9 @@
           "default": ""
         },
         "state_dir": {
-          "description": "Directory for the generated self-signed cert and key. The pair is written on first start and reused until removed.",
+          "description": "Directory for the generated self-signed cert and key. When unset, defaults to the top-level state_dir. The pair is written on first start and reused until removed.",
           "type": "string",
-          "default": "/var/lib/octovpn"
+          "minLength": 1
         },
         "self_signed_hosts": {
           "description": "Names and addresses placed on a generated self-signed certificate.",

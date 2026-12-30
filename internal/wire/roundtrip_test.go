@@ -22,7 +22,7 @@ func TestEncodeDecodeRoundTripProperty(t *testing.T) {
 				Version:   Version1,
 				Type:      TypeData,
 				PathID:    uint16(rng.Uint32()),
-				PacketID:  rng.Uint64(),
+				PacketID:  rng.Uint64() | 1,
 				Timestamp: rng.Uint64(),
 				Session:   session,
 			},
