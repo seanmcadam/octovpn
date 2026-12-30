@@ -1,4 +1,5 @@
 {
+  "site_id": 100,
   "api": {
     "history": {
       "window": "1h",

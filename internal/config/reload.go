@@ -41,6 +41,7 @@ func DiffReload(oldCfg, newCfg *Config) Reload {
 }
 
 type restartSnapshot struct {
+	SiteID    uint32
 	Sites     []Site
 	Endpoints []Endpoint
 	Scheduler *Scheduler
@@ -59,6 +60,7 @@ type tlsRestart struct {
 
 func restartView(cfg *Config) restartSnapshot {
 	return restartSnapshot{
+		SiteID:    cfg.SiteID,
 		Sites:     cfg.Sites,
 		Endpoints: cfg.Endpoints,
 		Scheduler: cfg.Scheduler,
@@ -89,6 +91,7 @@ func restartReasons(oldCfg, newCfg *Config) []string {
 			reasons = append(reasons, name)
 		}
 	}
+	add("site_id", oldCfg.SiteID, newCfg.SiteID)
 	add("sites", oldCfg.Sites, newCfg.Sites)
 	add("endpoints", oldCfg.Endpoints, newCfg.Endpoints)
 	add("scheduler", oldCfg.Scheduler, newCfg.Scheduler)

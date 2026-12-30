@@ -1,4 +1,5 @@
 {
+  "site_id": 100,
   "api": {
     "tls": {
       "cert_file": "/etc/octovpn/api.crt",

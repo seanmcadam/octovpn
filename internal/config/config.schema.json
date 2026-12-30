@@ -5,7 +5,16 @@
   "description": "Language-neutral configuration file shared by octovpn (Go) and octorsvpn (Rust). Both implementations MUST accept the same documents that this schema and docs/CONFIG.md allow, and MUST apply the same defaults. Keys marked TODO in docs/CONFIG.md are not settled.",
   "type": "object",
   "additionalProperties": false,
+  "required": [
+    "site_id"
+  ],
   "properties": {
+    "site_id": {
+      "description": "Required local site id sent in Hello and HelloAck. Unsigned 32-bit integer, 1 through 4294967295. 0 is reserved and invalid. Every sites[].id MUST differ from this value.",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 4294967295
+    },
     "sites": {
       "description": "Remote sites. Each site owns a path set, optional local endpoints, and optional inner prefixes.",
       "type": "array",

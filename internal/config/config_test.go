@@ -230,6 +230,7 @@ func TestDualStackAddresses(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.family, func(t *testing.T) {
 			server := []byte(`{
+  "site_id": 100,
   "sites": [{"name": "lab", "id": 1, "prefixes": ["` + tc.prefix + `"], "paths": [{"name": "wan", "role": "server", "listen": "` + tc.listen + `"}]}],
   "api": {"listeners": [{"address": "` + tc.remote + `"}], "allow": ["` + tc.allow + `"]}
 }`)
@@ -237,17 +238,18 @@ func TestDualStackAddresses(t *testing.T) {
 				t.Fatalf("valid %s server: %v", tc.family, err)
 			}
 			client := []byte(`{
+  "site_id": 100,
   "sites": [{"name": "lab", "id": 1, "prefixes": ["` + tc.prefix + `"], "paths": [{"name": "wan", "role": "client", "remote": "` + tc.remote + `"}]}],
   "api": {"listeners": [{"address": "` + tc.remote + `"}], "allow": ["` + tc.allow + `"]}
 }`)
 			if _, err := Parse(client); err != nil {
 				t.Fatalf("valid %s client: %v", tc.family, err)
 			}
-			badPrefix := []byte(`{"sites":[{"name":"lab","id":1,"prefixes":["` + tc.badPref + `"]}]}`)
+			badPrefix := []byte(`{"site_id":100,"sites":[{"name":"lab","id":1,"prefixes":["` + tc.badPref + `"]}]}`)
 			if _, err := Parse(badPrefix); err == nil {
 				t.Fatalf("expected invalid prefix %s", tc.badPref)
 			}
-			badSock := []byte(`{"api":{"listeners":[{"address":"` + tc.badSock + `"}]}}`)
+			badSock := []byte(`{"site_id":100,"api":{"listeners":[{"address":"` + tc.badSock + `"}]}}`)
 			if _, err := Parse(badSock); err == nil {
 				t.Fatalf("expected invalid socket %s", tc.badSock)
 			}
@@ -258,9 +260,9 @@ func TestDualStackAddresses(t *testing.T) {
 func TestLooseIPv6Rejected(t *testing.T) {
 	// Schema regex accepts these; the address parser must not.
 	cases := []string{
-		`{"sites":[{"name":"lab","id":1,"prefixes":[":/64"]}]}`,
-		`{"sites":[{"name":"lab","id":1,"prefixes":["gggg::1/64"]}]}`,
-		`{"sites":[{"name":"lab","id":1,"prefixes":[":::1/64"]}]}`,
+		`{"site_id":100,"sites":[{"name":"lab","id":1,"prefixes":[":/64"]}]}`,
+		`{"site_id":100,"sites":[{"name":"lab","id":1,"prefixes":["gggg::1/64"]}]}`,
+		`{"site_id":100,"sites":[{"name":"lab","id":1,"prefixes":[":::1/64"]}]}`,
 	}
 	for _, raw := range cases {
 		if _, err := Parse([]byte(raw)); err == nil {
@@ -270,11 +272,11 @@ func TestLooseIPv6Rejected(t *testing.T) {
 }
 
 func TestReloadClassification(t *testing.T) {
-	oldCfg, err := Parse([]byte(`{"log":{"level":"INFO"},"api":{"allow":[]}}`))
+	oldCfg, err := Parse([]byte(`{"site_id":100,"log":{"level":"INFO"},"api":{"allow":[]}}`))
 	if err != nil {
 		t.Fatal(err)
 	}
-	logOnly, err := Parse([]byte(`{"log":{"level":"DEBUG"},"api":{"allow":[]}}`))
+	logOnly, err := Parse([]byte(`{"site_id":100,"log":{"level":"DEBUG"},"api":{"allow":[]}}`))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -282,7 +284,7 @@ func TestReloadClassification(t *testing.T) {
 	if !d.LogChanged || d.RestartNeeded {
 		t.Fatalf("log-only reload = %#v", d)
 	}
-	allow, err := Parse([]byte(`{"log":{"level":"INFO"},"api":{"allow":["192.0.2.0/24"]}}`))
+	allow, err := Parse([]byte(`{"site_id":100,"log":{"level":"INFO"},"api":{"allow":["192.0.2.0/24"]}}`))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -290,7 +292,7 @@ func TestReloadClassification(t *testing.T) {
 	if !d.AllowChanged || d.RestartNeeded {
 		t.Fatalf("allow reload = %#v", d)
 	}
-	restart, err := Parse([]byte(`{"log":{"level":"INFO"},"endpoints":[{"name":"loop0","type":"loop"}]}`))
+	restart, err := Parse([]byte(`{"site_id":100,"log":{"level":"INFO"},"endpoints":[{"name":"loop0","type":"loop"}]}`))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -332,7 +334,7 @@ func TestWriteSelfSigned(t *testing.T) {
 }
 
 func TestSchemaPinMatchesVendoredFile(t *testing.T) {
-	if ProtocolTag != "v1.0.0-draft.8" {
+	if ProtocolTag != "v1.0.0-draft.9" {
 		t.Fatalf("ProtocolTag = %q", ProtocolTag)
 	}
 	if !bytes.Contains(schemaJSON, []byte(`"$schema"`)) {
@@ -387,7 +389,7 @@ func TestTUNDefaultRouteTable(t *testing.T) {
 
 func TestReservedAdaptiveKeys(t *testing.T) {
 	for _, key := range []string{"demote_loss_ratio", "recover_loss_ratio", "adapt_hold", "rank_hysteresis", "target_loss_ratio"} {
-		raw := []byte(`{"scheduler":{"adaptive":true,"` + key + `":1}}`)
+		raw := []byte(`{"site_id":100,"scheduler":{"adaptive":true,"` + key + `":1}}`)
 		_, err := Parse(raw)
 		if err == nil {
 			t.Fatalf("expected reject %s", key)

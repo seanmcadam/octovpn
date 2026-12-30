@@ -5,14 +5,16 @@ Go daemon that routes network traffic over multiple simultaneous paths.
 This repository is a from-scratch rebuild. Development happens on the `dev`
 branch. The Go implementation plan is in [`docs/PLAN.md`](docs/PLAN.md).
 
-M9 is complete. The next tag is `v0.10.0`. Next implementation work is M10
-(loopback end to end).
+M10 is complete. The next tag is `v0.11.0`. Next implementation work is M11
+(dedup window).
 The test kit API is in [`docs/TESTKIT.md`](docs/TESTKIT.md).
 The endpoint API is in [`docs/ENDPOINT.md`](docs/ENDPOINT.md).
 The UDP underlay and path API is in [`docs/PATH.md`](docs/PATH.md).
 The handshake API is in [`docs/HELLO.md`](docs/HELLO.md).
 The ping and limiter API is in [`docs/PING.md`](docs/PING.md).
+The site loop API is in [`docs/SITE.md`](docs/SITE.md).
 `octovpn-peer --mode loop` runs a standalone loop endpoint.
+`octovpn run` opens every configured path and endpoint.
 
 The language-neutral wire protocol, versioning rules, registries, and
 conformance vectors live in
@@ -21,7 +23,7 @@ repository is also the home of the config schema, API schemas, metrics and
 message registries, logging semantics, and cross-implementation testing
 rules. This tree vendors `registry/messages.json`,
 `schema/config.schema.json`, and the config fixtures from protocol tag
-`v1.0.0-draft.8`, and the wire and inner vectors and manifests from that
+`v1.0.0-draft.9`, and the wire and inner vectors and manifests from that
 tag.
 The codec API is in [`docs/WIRE.md`](docs/WIRE.md).
 
@@ -58,12 +60,14 @@ reference material only. They are not the implementation.
 Logo art is in [`art/`](art/).
 
 CI records total statement coverage on every run and comments the
-numbers on each pull request. A pull request fails only when coverage
-falls more than `tolerance_pct` (0.2) below `coverage-baseline.json` on
-the base branch; a dip of 0.2 or less passes and is flagged as within
-noise tolerance. When coverage rises by more than 0.2, the pull request
-must raise that baseline to the new value. The band is 0.2 because
-identical trees measured 75.1% and 75.2% on separate CI runs, from
-timing-dependent paths.
+numbers on each pull request. A pull request fails when coverage falls
+more than `tolerance_pct` (0.2) below `coverage-baseline.json` on the
+base branch; a dip of 0.2 or less passes and is flagged as within noise
+tolerance. When coverage rises by more than 0.2, the pull request must
+raise that baseline above the base value, and the raised baseline must
+stay within 0.2 of the measured total. The raised baseline does not
+have to equal the measurement. The band is 0.2 because identical trees
+measured 75.1% and 75.2% on separate CI runs, from timing-dependent
+paths.
 
 Release notes accumulate in [`CHANGES.md`](CHANGES.md).
