@@ -123,17 +123,18 @@ func (s *shim) Send(ctx context.Context, b []byte) error {
 		return err
 	}
 	s.inc(metricTx)
-	if s.cfg.MTU > 0 && len(b) > s.cfg.MTU {
+	cfg := s.snapshot()
+	if cfg.MTU > 0 && len(b) > cfg.MTU {
 		s.inc(metricDropped)
 		return nil
 	}
-	if s.draw(s.cfg.Loss) {
+	if s.draw(cfg.Loss) {
 		s.inc(metricLost)
 		return nil
 	}
 
 	copies := 1
-	if s.draw(s.cfg.Duplicate) {
+	if s.draw(cfg.Duplicate) {
 		copies = 2
 		s.inc(metricDuplicated)
 	}
@@ -173,6 +174,15 @@ func SetLoss(tr testkit.Transport, loss float64) error {
 	s.cfg.Loss = loss
 	s.mu.Unlock()
 	return nil
+}
+
+// snapshot copies the live config under the shim lock. Send reads loss,
+// duplicate, and MTU from that copy so a concurrent SetLoss cannot race
+// the path write loop.
+func (s *shim) snapshot() Config {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.cfg
 }
 
 func (s *shim) LinkMTU() int         { return s.inner.LinkMTU() }
