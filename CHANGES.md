@@ -7,6 +7,10 @@ tag, and a fresh Unreleased section stays at the top.
 
 ## Unreleased
 
+## v0.12.0 (M11) — 2026-12-30
+
+M11 is complete. This tag records the dedup window.
+
 - Add `internal/dedup`, the M11 sliding window of 4096 Packet IDs for one
   Session. `Check` returns new, duplicate, too old, invalid, or session
   reset. Packet ID 0 is invalid and counts `dedup_invalid_total`. A
@@ -16,8 +20,9 @@ tag, and a fresh Unreleased section stays at the top.
   no internal lock; the site loop owns it. The package is not wired into
   the site receive path. Metrics are the unlabeled series in
   `registry/metrics.json`.
-- Raise the coverage baseline to the local measurement of 87.4%. The
-  release pull request will set it from CI.
+- Set the coverage baseline to the CI measurement of 87.4%.
+- Record M11 completion. The next tag is `v0.12.0`. Next implementation
+  work is M12.
 
 ## v0.11.2 — 2026-12-30
 
