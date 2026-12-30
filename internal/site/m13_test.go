@@ -326,6 +326,41 @@ func TestSaturatedCopySkippedOtherCopySent(t *testing.T) {
 	t.Fatal("healthy path did not send the other copy")
 }
 
+func TestHandleFrameAndSendDropBranches(t *testing.T) {
+	ep := &captureEP{}
+	s := mustManualSite(t, ep)
+	ctx := context.Background()
+	if err := s.handleFrame(ctx, &wire.Frame{Header: wire.Header{Type: wire.TypePing}}); err != nil {
+		t.Fatal(err)
+	}
+	pkt := []byte{0x45, 0x00, 0x00, 0x14}
+	if err := s.handleFrame(ctx, &wire.Frame{
+		Header:  wire.Header{Type: wire.TypeData, Session: 3, PacketID: 4},
+		Payload: pkt,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.handleFrame(ctx, dataFrame(3, 4+dedup.Size+2, pkt)); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.handleFrame(ctx, dataFrame(3, 1, pkt)); err != nil {
+		t.Fatal(err)
+	}
+	if len(ep.got) != 2 {
+		t.Fatalf("delivered %d, want 2", len(ep.got))
+	}
+
+	raw, peers := mustRawSite(t, 1, 0)
+	defer closeRaw(raw, peers)
+	raw.sched.ObserveAll(nil)
+	raw.sendPacket(ctx, pkt)
+	if err := raw.paths[0].p.Close(); err != nil {
+		t.Fatal(err)
+	}
+	raw.observeAll()
+	raw.sendPacket(ctx, pkt)
+}
+
 func TestAllPathsSaturatedDoesNotBlock(t *testing.T) {
 	s, peers := mustRawSite(t, 2, 1)
 	defer closeRaw(s, peers)
