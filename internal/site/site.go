@@ -521,43 +521,76 @@ func (s *Site) sendPacket(ctx context.Context, pkt []byte) {
 		flags = wire.FlagRedundantCopy
 	}
 	sent := 0
-	for _, pathID := range selected {
+	pending := append([]uint32(nil), selected...)
+	for attempt := 0; attempt < 50 && len(pending) > 0; attempt++ {
+		var retry []uint32
+		for _, pathID := range pending {
+			lp := s.byID[pathID]
+			if lp == nil || lp.p.Closed() {
+				s.drop(reasonSend)
+				continue
+			}
+			err := lp.p.Send(ctx, dataCopy(s.session, id, lp.p.ID(), flags, pkt))
+			if err == nil {
+				sent++
+				continue
+			}
+			if errors.Is(err, context.Canceled) {
+				return
+			}
+			if errors.Is(err, path.ErrSaturated) || errors.Is(err, path.ErrNotReady) {
+				retry = append(retry, pathID)
+				continue
+			}
+			s.drop(reasonSend)
+		}
+		pending = retry
+		if len(pending) == 0 {
+			break
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(time.Millisecond):
+		}
+	}
+	for _, pathID := range pending {
 		lp := s.byID[pathID]
 		if lp == nil || lp.p.Closed() {
 			s.drop(reasonSend)
 			continue
 		}
-		frame := &wire.Frame{
-			Header: wire.Header{
-				Version:  wire.Version1,
-				Type:     wire.TypeData,
-				Flags:    flags,
-				PathID:   uint16(lp.p.ID()),
-				PacketID: id,
-				Session:  s.session,
-			},
-			Data:    pkt,
-			Payload: pkt,
-		}
-		err := lp.p.Send(ctx, frame)
-		if err == nil {
-			sent++
-			continue
-		}
-		if errors.Is(err, context.Canceled) {
-			return
-		}
+		err := lp.p.Send(ctx, dataCopy(s.session, id, lp.p.ID(), flags, pkt))
 		switch {
+		case err == nil:
+			sent++
 		case errors.Is(err, path.ErrSaturated):
 			s.drop(reasonSaturated)
 		case errors.Is(err, path.ErrNotReady):
 			s.drop(reasonNotReady)
+		case errors.Is(err, context.Canceled):
+			return
 		default:
 			s.drop(reasonSend)
 		}
 	}
 	if sent > 0 && s.routed != nil {
 		s.routed.Inc()
+	}
+}
+
+func dataCopy(session uint32, id uint64, pathID path.ID, flags wire.Flags, pkt []byte) *wire.Frame {
+	return &wire.Frame{
+		Header: wire.Header{
+			Version:  wire.Version1,
+			Type:     wire.TypeData,
+			Flags:    flags,
+			PathID:   uint16(pathID),
+			PacketID: id,
+			Session:  session,
+		},
+		Data:    pkt,
+		Payload: pkt,
 	}
 }
 
