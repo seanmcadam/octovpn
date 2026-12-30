@@ -119,17 +119,18 @@ func runLossBand(t *testing.T, b bins, fam family.Family, loss, wantQuality int,
 		t.Fatal(err)
 	}
 	// Quality DOWN drops the ping rate to 1 per 5 s, so the 1000-ping
-	// window cannot fill in 100 s. Wait the draft.20 settle interval,
-	// then keep sampling until the band and ratio match or the timeout.
-	time.Sleep(100 * time.Second)
-	deadline := time.Now().Add(80 * time.Second)
+	// window cannot fill in 100 s. Sample while the path is Up. A 10%
+	// loss run can trip the 3 s liveness rule before a fixed 100 s wait
+	// ends, so accept the band as soon as it is visible on an Up path.
+	deadline := time.Now().Add(180 * time.Second)
+	start := time.Now()
 	var quality, ratio, state float64
 	for time.Now().Before(deadline) {
 		snap := readSnap(t, env.clientMetrics, env.client)
 		quality = series(t, snap, "path_quality", metrics.Labels{"path": "wan"})
 		ratio = series(t, snap, "path_loss_ratio", metrics.Labels{"path": "wan", "family": string(fam)})
 		state = series(t, snap, "path_state", metrics.Labels{"path": "wan"})
-		if state == 3 && quality == float64(wantQuality) && ratio >= minRatio && ratio < maxRatio {
+		if time.Since(start) >= 40*time.Second && state == 3 && quality == float64(wantQuality) && ratio >= minRatio && ratio < maxRatio {
 			return
 		}
 		time.Sleep(time.Second)

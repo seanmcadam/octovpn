@@ -20,5 +20,7 @@ Assertions read the daemon `-metrics` snapshot after `SIGUSR1`.
 | Loss MAJOR | 3% loss on client veth egress; `path_loss_ratio` in `[0.020, 0.050)` and `path_quality` 3 |
 | Restore | 100% loss on client veth egress, then delete the qdisc; `path_state` Down then Up |
 
-Loss band checks wait 100 s. Quality DOWN lowers the ping rate to 1 per
-5 s, so that wait asserts the band on the pings completed so far.
+Loss band checks sample for up to 180 s and accept the band once the
+path is Up and the ratio is in range. Quality DOWN lowers the ping rate
+to 1 per 5 s, and 10% loss can trip the 3 s liveness rule before a fixed
+100 s wait ends.
