@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"os"
 	"path/filepath"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -270,6 +271,35 @@ func TestGracefulCloseNoPeerDoesNotBlock(t *testing.T) {
 		}
 	case <-time.After(2 * time.Second):
 		t.Fatal("Close blocked waiting for a peer")
+	}
+}
+
+func TestSignalDownConcurrentClose(t *testing.T) {
+	pair, err := mempath.New(mempath.Options{Family: "ipv4", LinkMTU: 1500})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer pair.Close()
+	p, err := Open(Options{
+		Name: "server", ID: 1, Family: "ipv4", Registry: metrics.New(), Transport: pair.A, Session: 1,
+		SiteID: 1, NodeID: [16]byte{1}, SoftwareVersion: "v0.11.2-test",
+		HelloTimeout: time.Hour, HelloRetries: 1,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var wg sync.WaitGroup
+	for i := 0; i < 32; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			p.hs.signalDown()
+			p.goDownNow("close code 0")
+		}()
+	}
+	wg.Wait()
+	if err := p.Close(); err != nil {
+		t.Fatal(err)
 	}
 }
 

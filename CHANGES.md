@@ -36,6 +36,8 @@ file writes, and Close code 0 on graceful shutdown.
   immediately, including during the handshake. A nonzero Close code
   keeps the previous semantics. A lost Close still falls back to the
   Pong timeout.
+- Close the handshake down channel under the handshake lock so a local
+  graceful Close and a received Close code 0 cannot close it twice.
 - Raise the coverage baseline to the CI measurement of 87.1%.
 - Record the protocol re-pin. The next tag is `v0.11.2`.
 
