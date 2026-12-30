@@ -6,10 +6,11 @@ goroutines. Decode writes into a caller-owned `Frame` and points payload
 and extension slices at the input buffer.
 
 The vendored vectors and `manifest.json` live in `testdata/wire/` and match
-protocol tag `v1.0.0-draft.8`. Hello offset 12 and HelloAck offset 20
+protocol tag `v1.0.0-draft.9`. Hello offset 12 and HelloAck offset 20
 carry the site id. Site id 0, an all-zero Node ID, software version `+`,
 and a header Version that disagrees with the payload Wire version are
-malformed (`OVPN-W3001`).
+malformed (`OVPN-W3001`). Data Packet ID is assigned by the site loop
+from a per-Session counter starting at 1.
 
 ## Shapes
 

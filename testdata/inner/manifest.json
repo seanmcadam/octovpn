@@ -1,5 +1,5 @@
 {
-  "protocol": "v1.0.0-draft.8",
+  "protocol": "v1.0.0-draft.9",
   "vectors": [
     {
       "name": "generator-ipv4",

@@ -40,5 +40,8 @@
   "invalid-route-table.json": "OVPN-E2009",
   "invalid-route-table-name.json": "OVPN-E2009",
   "invalid-tap-route-table.json": "OVPN-E2009",
-  "invalid-compat-deny-missing-version.json": "OVPN-E2001"
+  "invalid-compat-deny-missing-version.json": "OVPN-E2001",
+  "invalid-local-site-id-missing.json": "OVPN-E2001",
+  "invalid-local-site-id-zero.json": "OVPN-E2001",
+  "invalid-local-site-id-equals-remote.json": "OVPN-E2011"
 }

@@ -2,8 +2,9 @@
 
 `internal/underlay` and `internal/path` are the L0 and L1 layers for a
 single path. UDP carries one wire frame per datagram. TCP belongs to M17.
-Scheduler and multipath belong to M12–M13. Ping, stats, and the in-flight
-limiter are in M9.
+The M10 site loop in [`docs/SITE.md`](SITE.md) owns `Recv`. Scheduler
+and multipath belong to M12–M13. Ping, stats, and the in-flight limiter
+are in M9.
 
 ## Shapes
 

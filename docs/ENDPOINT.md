@@ -17,7 +17,7 @@ package opens no sockets. UDP belongs to M7. TCP belongs to M17.
   sequence plus the swapped addresses.
 - Sink discards every written packet. `ReadPacket` waits until `Close`.
 
-Pinned protocol tag `v1.0.0-draft.8` allows generator keys `packet_size`
+Pinned protocol tag `v1.0.0-draft.9` allows generator keys `packet_size`
 (default 128), `rate_pps` (default 100), `family` (`ipv4`, `ipv6`, or
 `both`), and `count` (default 0, unlimited). Those keys are rejected on
 non-generator endpoints with `OVPN-E2010`. Inner protocol / Next Header

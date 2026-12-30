@@ -83,5 +83,5 @@ func MarshalPretty(v any) ([]byte, error) {
 
 // Minimal is a minimal valid config document.
 func Minimal() []byte {
-	return []byte("{}\n")
+	return []byte("{\n  \"site_id\": 100\n}\n")
 }

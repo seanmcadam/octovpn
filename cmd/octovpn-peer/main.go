@@ -14,10 +14,12 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/seanmcadam/octovpn/internal/config"
 	"github.com/seanmcadam/octovpn/internal/endpoint"
 	"github.com/seanmcadam/octovpn/internal/log"
 	"github.com/seanmcadam/octovpn/internal/metrics"
 	"github.com/seanmcadam/octovpn/internal/msgcode"
+	"github.com/seanmcadam/octovpn/internal/site"
 	"github.com/seanmcadam/octovpn/internal/testkit/family"
 	"github.com/seanmcadam/octovpn/internal/version"
 )
@@ -37,6 +39,11 @@ Flags:
   --count N            generator packet count, 0 means until stop
   --metrics FILE       write the pretty JSON snapshot to FILE ("-" is stdout)
   --stdio              exchange 2-byte length-prefixed packets on stdin/stdout
+  --listen ADDR        path server listen address
+  --remote ADDR        path client remote address
+  --path-role ROLE     server or client (default: server if --listen, else client)
+  --site-id N          local site id sent in Hello
+  --peer-site-id N     remote site id
   --log-level LEVEL    syslog log level (default INFO)
 `
 
@@ -70,6 +77,11 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	count := fs.Int("count", 0, "generator packet count")
 	metricsPath := fs.String("metrics", "", "write snapshot JSON to FILE")
 	stdio := fs.Bool("stdio", false, "exchange length-prefixed packets on stdin/stdout")
+	listen := fs.String("listen", "", "path server listen address")
+	remote := fs.String("remote", "", "path client remote address")
+	pathRole := fs.String("path-role", "", "server or client")
+	siteID := fs.Uint("site-id", 0, "local site id")
+	peerSiteID := fs.Uint("peer-site-id", 0, "remote site id")
 	levelFlag := fs.String("log-level", "INFO", "syslog log level")
 	if err := fs.Parse(args); err != nil {
 		return 2
@@ -152,6 +164,21 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 
 	var runErr error
 	switch {
+	case *listen != "" || *remote != "":
+		_ = ep.Close()
+		runErr = c.servePath(ctx, pathPeer{
+			mode:       *mode,
+			name:       *name,
+			family:     *fam,
+			packetSize: *size,
+			ratePPS:    *rate,
+			count:      *count,
+			listen:     *listen,
+			remote:     *remote,
+			role:       *pathRole,
+			siteID:     uint32(*siteID),
+			peerSiteID: uint32(*peerSiteID),
+		})
 	case *stdio:
 		runErr = c.serveStdio(ctx, ep, *mode, *count)
 	case *mode == "generator":
@@ -234,6 +261,115 @@ func (c *cli) serveStdio(ctx context.Context, ep endpoint.Endpoint, mode string,
 	default:
 		return fmt.Errorf("unknown mode %q", mode)
 	}
+}
+
+type pathPeer struct {
+	mode, name, family   string
+	packetSize, ratePPS  int
+	count                int
+	listen, remote, role string
+	siteID, peerSiteID   uint32
+}
+
+func (c *cli) servePath(ctx context.Context, p pathPeer) error {
+	if p.siteID == 0 || p.peerSiteID == 0 {
+		return fmt.Errorf("path mode requires --site-id and --peer-site-id")
+	}
+	role := p.role
+	if role == "" {
+		if p.listen != "" {
+			role = "server"
+		} else {
+			role = "client"
+		}
+	}
+	if role != "server" && role != "client" {
+		return fmt.Errorf("path-role %q is not server or client", role)
+	}
+	ep := config.Endpoint{Name: p.name, Type: p.mode}
+	if p.mode == "generator" {
+		size, rate, count := p.packetSize, p.ratePPS, p.count
+		ep.PacketSize = &size
+		ep.RatePPS = &rate
+		ep.Count = &count
+		if p.family != "" && p.family != "both" {
+			ep.Family = p.family
+		}
+	}
+	cfg := &config.Config{
+		SiteID: p.siteID,
+		Sites: []config.Site{{
+			Name: "peer",
+			ID:   p.peerSiteID,
+			Paths: []config.Path{{
+				Name:     "wan",
+				Role:     role,
+				Underlay: "udp",
+				Listen:   p.listen,
+				Remote:   p.remote,
+			}},
+			Endpoints: []config.Endpoint{ep},
+		}},
+	}
+	rt, err := site.Open(cfg, site.Options{
+		Registry:        c.reg,
+		Logger:          c.logger,
+		SoftwareVersion: version.String(),
+	})
+	if err != nil {
+		return err
+	}
+	defer rt.Close()
+	done := make(chan struct{})
+	go func() {
+		rt.Run(ctx)
+		close(done)
+	}()
+	if p.mode == "generator" && p.count > 0 {
+		if err := waitGenerator(ctx, c.reg, p.name, p.count); err != nil && err != context.Canceled {
+			return err
+		}
+	} else {
+		<-ctx.Done()
+	}
+	_ = rt.Close()
+	<-done
+	return nil
+}
+
+func waitGenerator(ctx context.Context, reg *metrics.Registry, name string, count int) error {
+	tick := time.NewTicker(20 * time.Millisecond)
+	defer tick.Stop()
+	for {
+		if generatorDone(reg, name, count) {
+			return nil
+		}
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-tick.C:
+		}
+	}
+}
+
+func generatorDone(reg *metrics.Registry, name string, count int) bool {
+	if reg == nil {
+		return false
+	}
+	snap := reg.Snapshot()
+	var sent, recv float64
+	for _, s := range snap.Series {
+		if s.Labels["endpoint"] != name {
+			continue
+		}
+		switch s.Name {
+		case "gen_sent_total":
+			sent += s.Value
+		case "gen_received_total":
+			recv += s.Value
+		}
+	}
+	return sent >= float64(count) && recv >= float64(count)
 }
 
 func (c *cli) drainGenerator(ctx context.Context, ep endpoint.Endpoint, count int) error {

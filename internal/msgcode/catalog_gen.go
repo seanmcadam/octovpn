@@ -59,6 +59,7 @@ const (
 	UnsupportedAuthExtScheme    Code = "OVPN-W3005"
 	InvalidGeneratorConfig      Code = "OVPN-E2010"
 	SiteIdLoop                  Code = "OVPN-E7008"
+	LocalSiteIdConflict         Code = "OVPN-E2011"
 )
 
 var generated = []Entry{
@@ -644,5 +645,16 @@ var generated = []Entry{
 		IntroducedIn: "v1.0.0-draft.8",
 		DeprecatedIn: "",
 		Description:  "Peer's site id equals the local site id. HelloAck reject.",
+	},
+	{
+		Code:         LocalSiteIdConflict,
+		Name:         "local-site-id-conflict",
+		Severity:     "error",
+		Subsystem:    "config",
+		Message:      "local site id conflict",
+		Context:      []string{"site_id", "site"},
+		IntroducedIn: "v1.0.0-draft.9",
+		DeprecatedIn: "",
+		Description:  "A sites[].id equals the local site_id. The local site id and every remote site id MUST be distinct.",
 	},
 }

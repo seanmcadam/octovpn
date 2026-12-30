@@ -1,4 +1,5 @@
 {
+  "site_id": 100,
   "scheduler": {
     "adaptive": true,
     "adapt_hold": "30s"

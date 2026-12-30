@@ -1,4 +1,5 @@
 {
+  "site_id": 100,
   "mtu": {
     "floor_ipv6": 1200
   }

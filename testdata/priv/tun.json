@@ -1,4 +1,6 @@
 {
+  "site_id": 100,
+
   "endpoints": [
     {
       "name": "octo0",

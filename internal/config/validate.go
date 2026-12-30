@@ -13,6 +13,9 @@ func semantic(cfg *Config) Issues {
 	seenSite := map[string]int{}
 	seenID := map[uint32]int{}
 	for i, site := range cfg.Sites {
+		if cfg.SiteID != 0 && site.ID == cfg.SiteID {
+			out = append(out, issue(msgcode.LocalSiteIdConflict, fmt.Sprintf("sites[%d].id", i), fmt.Sprintf("site id %d equals local site_id", site.ID)))
+		}
 		base := fmt.Sprintf("sites[%d]", i)
 		if prev, ok := seenSite[site.Name]; ok {
 			out = append(out, issue(msgcode.InvalidConfig, base+".name", fmt.Sprintf("duplicate site name %q (also sites[%d])", site.Name, prev)))
