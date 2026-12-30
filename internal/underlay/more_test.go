@@ -175,7 +175,51 @@ func TestServerSendWaitsForPeerOrClose(t *testing.T) {
 	})
 }
 
-func TestRecvDeadlineAndCancelDuringRead(t *testing.T) {
+func TestRecvInjectedDeadlineContinuesUntilCancel(t *testing.T) {
+	family.Dual(t, func(t *testing.T, fam family.Family) {
+		requireFamily(t, fam)
+		u, err := ListenUDP(listenAddr(fam), Options{Path: "wan"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer u.Close()
+
+		ctx, cancel := context.WithCancel(context.Background())
+		defer cancel()
+		done := make(chan error, 1)
+		go func() {
+			_, err := u.Recv(ctx)
+			done <- err
+		}()
+		deadline := time.Now().Add(2 * time.Second)
+		for !u.reading.Load() && time.Now().Before(deadline) {
+			runtime.Gosched()
+		}
+		if err := u.conn.SetReadDeadline(pastTime); err != nil {
+			t.Fatal(err)
+		}
+		waitUntil := time.Now().Add(200 * time.Millisecond)
+		for time.Now().Before(waitUntil) {
+			select {
+			case err := <-done:
+				t.Fatalf("Recv returned %v after an injected timeout; want it to keep waiting", err)
+			default:
+				runtime.Gosched()
+			}
+		}
+		cancel()
+		select {
+		case err := <-done:
+			if !errors.Is(err, context.Canceled) {
+				t.Fatalf("canceled recv after timeout = %v", err)
+			}
+		case <-time.After(2 * time.Second):
+			t.Fatal("canceled Recv did not return")
+		}
+	})
+}
+
+func TestRecvCancelDuringRead(t *testing.T) {
 	family.Dual(t, func(t *testing.T, fam family.Family) {
 		requireFamily(t, fam)
 		u, err := ListenUDP(listenAddr(fam), Options{Path: "wan"})
