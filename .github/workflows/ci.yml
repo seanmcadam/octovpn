@@ -284,6 +284,29 @@ jobs:
             fi
           fi
 
+  netns:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+
+      - name: Set up Go
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+
+      - name: Install iproute2
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y iproute2
+          command -v ip
+          command -v tc
+          sudo ip netns add ovpn-ci-probe
+          sudo ip netns del ovpn-ci-probe
+
+      - name: netns integration
+        run: sudo env PATH="$PATH" OCTOVPN_NETNS_REQUIRED=1 go test -tags integration ./test/integration -run Netns -count=1 -timeout 30m
+
       # Config address, prefix, and listener checks run as ipv4 and ipv6
       # subtests. testkit/family records Dual subtests and fails a run
       # that is missing ipv4 or ipv6.

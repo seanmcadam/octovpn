@@ -5,8 +5,9 @@ Go daemon that routes network traffic over multiple simultaneous paths.
 This repository is a from-scratch rebuild. Development happens on the `dev`
 branch. The Go implementation plan is in [`docs/PLAN.md`](docs/PLAN.md).
 
-M14 is complete. The next tag is `v0.16.0`. Next implementation work is M15
-(remote netns harness).
+M14 is complete and `v0.16.0` is tagged. The next tag is `v0.17.0`.
+Next implementation work is M15 (remote netns harness).
+The netns harness is in [`docs/NETNS.md`](docs/NETNS.md).
 The test kit API is in [`docs/TESTKIT.md`](docs/TESTKIT.md).
 The endpoint API is in [`docs/ENDPOINT.md`](docs/ENDPOINT.md).
 The UDP underlay and path API is in [`docs/PATH.md`](docs/PATH.md).
@@ -23,7 +24,7 @@ repository is also the home of the config schema, API schemas, metrics and
 message registries, logging semantics, and cross-implementation testing
 rules. This tree vendors `registry/messages.json`,
 `schema/config.schema.json`, and the config fixtures from protocol tag
-`v1.0.0-draft.19`, `registry/metrics.json`, and the wire, inner,
+`v1.0.0-draft.20`, `registry/metrics.json`, and the wire, inner,
 scheduler, dedup, quality, and faux vectors and manifests from that tag.
 The codec API is in [`docs/WIRE.md`](docs/WIRE.md).
 The dedup window is in [`docs/DEDUP.md`](docs/DEDUP.md).
