@@ -6,8 +6,7 @@ site. The window tracks that peer's current Session. It is not keyed by
 Hello Node ID.
 
 Dedup vectors from protocol tag `v1.0.0-draft.18` live in
-`testdata/dedup/`. The rest of the octovpn protocol pin remains
-`v1.0.0-draft.17` until the M13 release re-pin.
+`testdata/dedup/`.
 
 ## Window
 

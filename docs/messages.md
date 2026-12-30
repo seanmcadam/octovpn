@@ -1,6 +1,6 @@
 # Message catalog
 
-Generated from `internal/msgcode/messages.json`, vendored from [octovpn-protocol](https://github.com/seanmcadam/octovpn-protocol) tag `v1.0.0-draft.17`. Do not edit by hand; run `go generate ./internal/msgcode`.
+Generated from `internal/msgcode/messages.json`, vendored from [octovpn-protocol](https://github.com/seanmcadam/octovpn-protocol) tag `v1.0.0-draft.18`. Do not edit by hand; run `go generate ./internal/msgcode`.
 
 Codes are append-only. A code never changes number or meaning and is never reused.
 

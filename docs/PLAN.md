@@ -1200,6 +1200,7 @@ keep their numbers.
   in metrics; a site with mixed v4 and v6 paths passes. Docs and
   `CHANGES.md` updated before tagging.
 - Metrics: `sched_wasted_copies_total`, `sched_failovers_total`.
+- Status: complete. The next tag is `v0.15.0`.
 
 ### M14 Loss adaptation
 
@@ -1554,8 +1555,8 @@ traffic as the spec requires.
   asks.
 - While X=0, Y is the main-track milestone number being worked on and Z
   the iteration within it. When a milestone completes, Y becomes Y+1 and
-  Z resets to 0. Fauxtun is complete. The next tag is `v0.14.0`.
-  M13 ships as `v0.15.0`, and later main-track milestones shift by one.
+  Z resets to 0. M13 is complete. The next tag is `v0.15.0`.
+  M14 ships as `v0.16.0`.
 - X and O track work does not get its own Y; it ships as Z bumps within
   the current main-track Y.
 - The main track ends at M22. When M22 is complete, the version goes to
@@ -1605,7 +1606,6 @@ encoding, are listed in
   octovpn-protocol in parallel. Until those documents exist, Go work uses
   the decisions in this plan and switches to the protocol documents when
   they land.
-- Fauxtun is complete. The next tag is `v0.14.0`. Next implementation work
-  is M13 (multi-path in process with redundancy and dedup). The current
-  vendored protocol pin is `v1.0.0-draft.17`. Dedup vectors are vendored
-  from `v1.0.0-draft.18`.
+- M13 is complete. The next tag is `v0.15.0`. Next implementation work
+  is M14 (loss adaptation), which ships as `v0.16.0`. The current
+  vendored protocol pin is `v1.0.0-draft.18`.

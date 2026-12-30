@@ -17,6 +17,7 @@ import (
 	"github.com/seanmcadam/octovpn/internal/metrics"
 	"github.com/seanmcadam/octovpn/internal/path"
 	"github.com/seanmcadam/octovpn/internal/sched"
+	"github.com/seanmcadam/octovpn/internal/testkit"
 	"github.com/seanmcadam/octovpn/internal/testkit/family"
 	"github.com/seanmcadam/octovpn/internal/testkit/impair"
 	"github.com/seanmcadam/octovpn/internal/testkit/mempath"
@@ -86,9 +87,14 @@ func TestFailoverAfterBestPathClose(t *testing.T) {
 		go server.rt.Run(ctx)
 		go client.rt.Run(ctx)
 		waitCounter(t, ctx, client.reg, "gen_received_total", "gen0", 10)
-		best := bestClientPath(t, client.rt)
-		if err := best.Close(); err != nil {
-			t.Fatal(err)
+		keep := worstClientPath(t, client.rt)
+		for _, p := range client.rt.Paths() {
+			if p == keep || p.Closed() {
+				continue
+			}
+			if err := p.Close(); err != nil {
+				t.Fatal(err)
+			}
 		}
 		before := sumEndpoint(client.reg.Snapshot(), "gen_received_total", "gen0")
 		budget := opt.PongTimeout + time.Duration(opt.LostLimit)*opt.PingInterval
@@ -282,6 +288,80 @@ func TestHandleFrameSessionChangeAndJump(t *testing.T) {
 	}
 }
 
+func TestSaturatedCopySkippedOtherCopySent(t *testing.T) {
+	s, peers := mustRawSite(t, 2, 1)
+	defer closeRaw(s, peers)
+	fillSend(t, s.paths[0].p)
+	pkt := []byte{0x45, 0x00, 0x00, 0x14, 0x11}
+	done := make(chan struct{})
+	go func() {
+		s.sendPacket(context.Background(), pkt)
+		close(done)
+	}()
+	select {
+	case <-done:
+	case <-time.After(time.Second):
+		t.Fatal("sendPacket blocked on a saturated path")
+	}
+	drops, err := metricassert.Value(s.reg.Snapshot(), MetricDrops, metrics.Labels{"site": "peer", "reason": reasonSaturated})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if drops < 1 {
+		t.Fatalf("saturated drops = %v, want at least 1", drops)
+	}
+	deadline := time.Now().Add(time.Second)
+	for time.Now().Before(deadline) {
+		raw, err := peers[1].B.Recv(context.Background())
+		if err != nil {
+			t.Fatal(err)
+		}
+		var frame wire.Frame
+		if err := wire.Decode(&frame, raw); err != nil {
+			t.Fatal(err)
+		}
+		if frame.Type == wire.TypeData && frame.PacketID == 1 && string(frame.Data) == string(pkt) {
+			return
+		}
+	}
+	t.Fatal("healthy path did not send the other copy")
+}
+
+func TestHandleFrameAndSendDropBranches(t *testing.T) {
+	ep := &captureEP{}
+	s := mustManualSite(t, ep)
+	ctx := context.Background()
+	if err := s.handleFrame(ctx, &wire.Frame{Header: wire.Header{Type: wire.TypePing}}); err != nil {
+		t.Fatal(err)
+	}
+	pkt := []byte{0x45, 0x00, 0x00, 0x14}
+	if err := s.handleFrame(ctx, &wire.Frame{
+		Header:  wire.Header{Type: wire.TypeData, Session: 3, PacketID: 4},
+		Payload: pkt,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.handleFrame(ctx, dataFrame(3, 4+dedup.Size+2, pkt)); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.handleFrame(ctx, dataFrame(3, 1, pkt)); err != nil {
+		t.Fatal(err)
+	}
+	if len(ep.got) != 2 {
+		t.Fatalf("delivered %d, want 2", len(ep.got))
+	}
+
+	raw, peers := mustRawSite(t, 1, 0)
+	defer closeRaw(raw, peers)
+	raw.sched.ObserveAll(nil)
+	raw.sendPacket(ctx, pkt)
+	if err := raw.paths[0].p.Close(); err != nil {
+		t.Fatal(err)
+	}
+	raw.observeAll()
+	raw.sendPacket(ctx, pkt)
+}
+
 func TestAllPathsSaturatedDoesNotBlock(t *testing.T) {
 	s, peers := mustRawSite(t, 2, 1)
 	defer closeRaw(s, peers)
@@ -311,12 +391,21 @@ func runMultipathLoss(t *testing.T, underlay, inner family.Family, count int) {
 	t.Helper()
 	serverCfg, clientCfg := multiPathConfigs(t, underlay, underlay, underlay, "n+1", count)
 	clientCfg.Sites[0].Endpoints[0].Family = string(inner)
-	server, client := openImpairedPair(t, serverCfg, clientCfg, "wan0")
+	rate := 40
+	clientCfg.Sites[0].Endpoints[0].RatePPS = &rate
+	opt := shortLive()
+	opt.InFlightCap = 256
+	server, client, shim := openLossyPair(t, serverCfg, clientCfg, "wan0", opt)
 	defer closePair(server, client)
-	ctx, cancel := context.WithTimeout(context.Background(), 12*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
 	go server.rt.Run(ctx)
 	go client.rt.Run(ctx)
+	waitMetric(t, ctx, client.reg, sched.MetricSelected, metrics.Labels{"site": "peer"}, 2)
+	waitMetric(t, ctx, server.reg, sched.MetricSelected, metrics.Labels{"site": "peer"}, 2)
+	if err := impair.SetLoss(shim, 0.5); err != nil {
+		t.Fatal(err)
+	}
 	waitCounter(t, ctx, client.reg, "gen_sent_total", "gen0", float64(count))
 	waitCounter(t, ctx, client.reg, "gen_received_total", "gen0", float64(count))
 	sent := sumEndpoint(client.reg.Snapshot(), "gen_sent_total", "gen0")
@@ -381,6 +470,17 @@ func openImpairedPair(t *testing.T, serverCfg, clientCfg *config.Config, lossy s
 
 func openImpairedPairOpt(t *testing.T, serverCfg, clientCfg *config.Config, lossy string, live Options) (*held, *held) {
 	t.Helper()
+	server, client, _ := openLossyPairLoss(t, serverCfg, clientCfg, lossy, live, 0.5)
+	return server, client
+}
+
+func openLossyPair(t *testing.T, serverCfg, clientCfg *config.Config, lossy string, live Options) (*held, *held, testkit.Transport) {
+	t.Helper()
+	return openLossyPairLoss(t, serverCfg, clientCfg, lossy, live, 0)
+}
+
+func openLossyPairLoss(t *testing.T, serverCfg, clientCfg *config.Config, lossy string, live Options, loss float64) (*held, *held, testkit.Transport) {
+	t.Helper()
 	sreg := metrics.New()
 	creg := metrics.New()
 	sopt := live
@@ -391,12 +491,15 @@ func openImpairedPairOpt(t *testing.T, serverCfg, clientCfg *config.Config, loss
 	copt.Registry = creg
 	copt.NodeID = [16]byte{1}
 	copt.SoftwareVersion = "v0.15.0-test"
+	var shim testkit.Transport
 	if lossy != "" {
 		copt.WrapTransport = func(name string, tr path.Transport) (path.Transport, error) {
 			if name != lossy {
 				return tr, nil
 			}
-			return impair.Wrap(tr, impair.Config{Seed: 1, Loss: 0.5, Family: "ipv4", Dir: "tx"})
+			wrapped, err := impair.Wrap(tr, impair.Config{Seed: 1, Loss: loss, Family: "ipv4", Dir: "tx"})
+			shim = wrapped
+			return wrapped, err
 		}
 	}
 	server, err := Open(serverCfg, sopt)
@@ -408,7 +511,7 @@ func openImpairedPairOpt(t *testing.T, serverCfg, clientCfg *config.Config, loss
 		_ = server.Close()
 		t.Fatal(err)
 	}
-	return &held{rt: server, reg: sreg}, &held{rt: client, reg: creg}
+	return &held{rt: server, reg: sreg}, &held{rt: client, reg: creg}, shim
 }
 
 func shortLive() Options {
@@ -419,26 +522,30 @@ func shortLive() Options {
 	}
 }
 
-func bestClientPath(t *testing.T, rt *Runtime) *path.Path {
+func worstClientPath(t *testing.T, rt *Runtime) *path.Path {
 	t.Helper()
-	var best *path.Path
+	var worst *path.Path
 	for _, p := range rt.Paths() {
 		if p.Closed() || p.State() != path.StateUp {
 			continue
 		}
-		if best == nil {
-			best = p
+		if worst == nil {
+			worst = p
 			continue
 		}
-		bs, ps := best.Stats(), p.Stats()
-		if ps.HaveRTT && (!bs.HaveRTT || ps.SRTT < bs.SRTT || (ps.SRTT == bs.SRTT && p.ID() < best.ID())) {
-			best = p
+		ws, ps := worst.Stats(), p.Stats()
+		if !ps.HaveRTT && ws.HaveRTT {
+			worst = p
+			continue
+		}
+		if ps.HaveRTT == ws.HaveRTT && (ps.SRTT > ws.SRTT || (ps.SRTT == ws.SRTT && p.ID() > worst.ID())) {
+			worst = p
 		}
 	}
-	if best == nil {
+	if worst == nil {
 		t.Fatal("no up client path")
 	}
-	return best
+	return worst
 }
 
 func waitMetric(t *testing.T, ctx context.Context, reg *metrics.Registry, name string, labels metrics.Labels, want float64) {

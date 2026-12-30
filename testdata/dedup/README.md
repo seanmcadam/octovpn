@@ -1,10 +1,5 @@
 # Dedup conformance vectors
 
-Vendored from octovpn-protocol tag `v1.0.0-draft.18`
-(commit `52366a1a3f435741858c81710101779bae2de747`, tag object
-`e8db1f7d`). The rest of the octovpn protocol pin stays on
-`v1.0.0-draft.17` until the M13 release re-pin.
-
 Language-neutral vectors for the dedup window in
 [`spec/octovpn-wire-v1.md`](../../spec/octovpn-wire-v1.md#86-dedup-window).
 

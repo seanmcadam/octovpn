@@ -527,19 +527,7 @@ func (s *Site) sendPacket(ctx context.Context, pkt []byte) {
 			s.drop(reasonSend)
 			continue
 		}
-		frame := &wire.Frame{
-			Header: wire.Header{
-				Version:  wire.Version1,
-				Type:     wire.TypeData,
-				Flags:    flags,
-				PathID:   uint16(lp.p.ID()),
-				PacketID: id,
-				Session:  s.session,
-			},
-			Data:    pkt,
-			Payload: pkt,
-		}
-		err := lp.p.Send(ctx, frame)
+		err := lp.p.Send(ctx, dataCopy(s.session, id, lp.p.ID(), flags, pkt))
 		if err == nil {
 			sent++
 			continue
@@ -558,6 +546,21 @@ func (s *Site) sendPacket(ctx context.Context, pkt []byte) {
 	}
 	if sent > 0 && s.routed != nil {
 		s.routed.Inc()
+	}
+}
+
+func dataCopy(session uint32, id uint64, pathID path.ID, flags wire.Flags, pkt []byte) *wire.Frame {
+	return &wire.Frame{
+		Header: wire.Header{
+			Version:  wire.Version1,
+			Type:     wire.TypeData,
+			Flags:    flags,
+			PathID:   uint16(pathID),
+			PacketID: id,
+			Session:  session,
+		},
+		Data:    pkt,
+		Payload: pkt,
 	}
 }
 

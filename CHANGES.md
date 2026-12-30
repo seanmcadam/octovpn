@@ -7,6 +7,12 @@ tag, and a fresh Unreleased section stays at the top.
 
 ## Unreleased
 
+## v0.15.0 (M13) — 2026-12-30
+
+M13 is complete. This tag records multipath send, per-site Session and
+Packet ID, wired dedup, and the re-pin to octovpn-protocol
+`v1.0.0-draft.18`.
+
 - Wire `internal/sched` and `internal/dedup` into the site loop. Each
   configured remote site owns one random nonzero Session, one Packet ID
   counter starting at 1, one scheduler, and one dedup window. Every path
@@ -26,14 +32,21 @@ tag, and a fresh Unreleased section stays at the top.
   path changes after the first selection.
 - Add `HaveRTT` to `PathStats` and emit an RTT path event on each Pong
   sample. A path with Session 0 now gets a random nonzero Session.
-- Vendor dedup conformance vectors from octovpn-protocol
-  `v1.0.0-draft.18` (commit
-  `52366a1a3f435741858c81710101779bae2de747`, tag object `e8db1f7d`)
-  and run them in `go test`. The rest of the protocol pin stays
-  `v1.0.0-draft.17` until the M13 release re-pin.
 - Slide the dedup window by machine words so a one-ID advance stays
   cheap under the race detector and coverage instrumentation.
+- Re-pin the message catalog, config schema, config fixtures,
+  compatibility table, metrics registry, and wire, inner, scheduler,
+  dedup, and faux vectors to octovpn-protocol tag `v1.0.0-draft.18`
+  (tag object `e8db1f7d48e3050cf351fb0e01078fabf52e828e`, commit
+  `52366a1a3f435741858c81710101779bae2de747`). Draft.18 makes the
+  per-remote-site Session and Packet ID, the per-site dedup window, the
+  `{site}` labels, the failover definition, and the saturated-copy skip
+  normative.
+- Add a test that compares emitted metric label sets with
+  `registry/metrics.json`.
 - Raise the coverage baseline to the measurement of 88.5%.
+- Record M13 completion. The next tag is `v0.15.0`. Next implementation
+  work is M14, which ships as `v0.16.0`.
 
 ## v0.14.0 (fauxtun) — 2026-12-30
 
