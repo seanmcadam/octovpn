@@ -86,9 +86,14 @@ func TestFailoverAfterBestPathClose(t *testing.T) {
 		go server.rt.Run(ctx)
 		go client.rt.Run(ctx)
 		waitCounter(t, ctx, client.reg, "gen_received_total", "gen0", 10)
-		best := bestClientPath(t, client.rt)
-		if err := best.Close(); err != nil {
-			t.Fatal(err)
+		keep := worstClientPath(t, client.rt)
+		for _, p := range client.rt.Paths() {
+			if p == keep || p.Closed() {
+				continue
+			}
+			if err := p.Close(); err != nil {
+				t.Fatal(err)
+			}
 		}
 		before := sumEndpoint(client.reg.Snapshot(), "gen_received_total", "gen0")
 		budget := opt.PongTimeout + time.Duration(opt.LostLimit)*opt.PingInterval
@@ -419,26 +424,30 @@ func shortLive() Options {
 	}
 }
 
-func bestClientPath(t *testing.T, rt *Runtime) *path.Path {
+func worstClientPath(t *testing.T, rt *Runtime) *path.Path {
 	t.Helper()
-	var best *path.Path
+	var worst *path.Path
 	for _, p := range rt.Paths() {
 		if p.Closed() || p.State() != path.StateUp {
 			continue
 		}
-		if best == nil {
-			best = p
+		if worst == nil {
+			worst = p
 			continue
 		}
-		bs, ps := best.Stats(), p.Stats()
-		if ps.HaveRTT && (!bs.HaveRTT || ps.SRTT < bs.SRTT || (ps.SRTT == bs.SRTT && p.ID() < best.ID())) {
-			best = p
+		ws, ps := worst.Stats(), p.Stats()
+		if !ps.HaveRTT && ws.HaveRTT {
+			worst = p
+			continue
+		}
+		if ps.HaveRTT == ws.HaveRTT && (ps.SRTT > ws.SRTT || (ps.SRTT == ws.SRTT && p.ID() > worst.ID())) {
+			worst = p
 		}
 	}
-	if best == nil {
+	if worst == nil {
 		t.Fatal("no up client path")
 	}
-	return best
+	return worst
 }
 
 func waitMetric(t *testing.T, ctx context.Context, reg *metrics.Registry, name string, labels metrics.Labels, want float64) {
