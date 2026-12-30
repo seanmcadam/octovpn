@@ -29,8 +29,24 @@ func Load(path string) (*Config, error) {
 	return parse(raw, base)
 }
 
+// LoadWithBase reads path and resolves relative faux paths against base.
+// Production Load uses the config file directory. Tests use this to
+// validate pinned fixtures whose inject paths are relative to the
+// protocol repository root.
+func LoadWithBase(path, base string) (*Config, error) {
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		return nil, Issues{issue(msgcode.InvalidConfig, path, err.Error())}
+	}
+	abs, err := filepath.Abs(base)
+	if err != nil {
+		return nil, Issues{issue(msgcode.InvalidConfig, base, err.Error())}
+	}
+	return parse(raw, abs)
+}
+
 // Parse validates raw JSON and returns the decoded document without defaults.
-// Relative faux paths resolve against the process working directory.
+// Relative faux paths stay relative; callers that load a file should use Load.
 func Parse(raw []byte) (*Config, error) {
 	return parse(raw, "")
 }

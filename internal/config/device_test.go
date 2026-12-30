@@ -12,17 +12,7 @@ import (
 
 func TestFauxDeviceFixtures(t *testing.T) {
 	for _, name := range []string{"valid-fauxtun.json", "valid-fauxtap.json"} {
-		wd, err := os.Getwd()
-		if err != nil {
-			t.Fatal(err)
-		}
-		if err := os.Chdir(filepath.Join("..", "..")); err != nil {
-			t.Fatal(err)
-		}
-		cfg, err := Load(filepath.Join("testdata", "config", "examples", name))
-		if chdirErr := os.Chdir(wd); chdirErr != nil {
-			t.Fatal(chdirErr)
-		}
+		cfg, err := LoadWithBase(filepath.Join(examplesDir(t), name), filepath.Join("..", ".."))
 		if err != nil {
 			t.Fatalf("%s: %v", name, err)
 		}
@@ -50,6 +40,38 @@ func TestFauxPathResolutionAndHex(t *testing.T) {
 	resolveFauxPaths(cfg, dir)
 	if cfg.Endpoints[0].Device.Faux.Inject != inject {
 		t.Fatalf("inject = %q", cfg.Endpoints[0].Device.Faux.Inject)
+	}
+
+	cwdOnly := t.TempDir()
+	if err := os.WriteFile(filepath.Join(cwdOnly, "cwd-only.jsonl"), []byte("{\"t_us\":0,\"hex\":\"00\"}\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	wd, err := os.Getwd()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chdir(cwdOnly); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chdir(wd) })
+	missingBase := t.TempDir()
+	cfgPath := filepath.Join(missingBase, "octovpn.json")
+	doc := `{
+  "site_id": 100,
+  "endpoints": [{
+    "name": "ft0",
+    "type": "tun",
+    "device": {"type": "fauxtun", "inject": "cwd-only.jsonl", "capture": "capture.jsonl"}
+  }]
+}`
+	if err := os.WriteFile(cfgPath, []byte(doc), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Load(cfgPath); err == nil || !strings.Contains(err.Error(), "OVPN-E2001") {
+		t.Fatalf("cwd-only inject accepted: %v", err)
+	}
+	if err := os.Chdir(wd); err != nil {
+		t.Fatal(err)
 	}
 	upper := filepath.Join(dir, "upper.jsonl")
 	if err := os.WriteFile(upper, []byte("{\"t_us\":0,\"hex\":\"0A\"}\n"), 0o644); err != nil {

@@ -67,8 +67,12 @@ jobs:
       - name: octovpncfg validate fixtures
         run: |
           for f in testdata/config/examples/valid-*.json; do
+            case "$f" in
+              */valid-fauxtun.json|*/valid-fauxtap.json) continue ;;
+            esac
             ./octovpncfg validate "$f"
           done
+          go test ./internal/config -run 'TestProtocolFixtures|TestFauxDeviceFixtures'
 
       - name: libcap for preflight setcap check
         run: sudo apt-get update && sudo apt-get install -y libcap2-bin

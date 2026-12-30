@@ -6,7 +6,6 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
-	"os"
 	"path/filepath"
 )
 
@@ -71,10 +70,8 @@ func (d *Device) UnmarshalJSON(raw []byte) error {
 }
 
 // resolveFauxPaths rewrites relative inject, capture, and expect paths.
-// Absolute paths stay as-is. A relative path joins the config directory.
-// If that file is absent and the path exists relative to the working
-// directory, the working-directory path is kept so the pinned fixtures,
-// whose inject paths are repo-root relative, still validate.
+// Absolute paths stay as-is. A relative path joins base, which Load sets
+// to the config file directory. The process working directory is not used.
 func resolveFauxPaths(cfg *Config, base string) {
 	if cfg == nil {
 		return
@@ -85,9 +82,9 @@ func resolveFauxPaths(cfg *Config, base string) {
 			if faux == nil {
 				continue
 			}
-			faux.Inject = resolveFauxPath(base, faux.Inject, true)
-			faux.Capture = resolveFauxPath(base, faux.Capture, false)
-			faux.Expect = resolveFauxPath(base, faux.Expect, true)
+			faux.Inject = resolveFauxPath(base, faux.Inject)
+			faux.Capture = resolveFauxPath(base, faux.Capture)
+			faux.Expect = resolveFauxPath(base, faux.Expect)
 		}
 	}
 	resolve(cfg.Endpoints)
@@ -96,31 +93,11 @@ func resolveFauxPaths(cfg *Config, base string) {
 	}
 }
 
-func resolveFauxPath(base, p string, mustExist bool) string {
-	if p == "" || filepath.IsAbs(p) {
+func resolveFauxPath(base, p string) string {
+	if p == "" || filepath.IsAbs(p) || base == "" {
 		return p
 	}
-	if base != "" {
-		joined := filepath.Join(base, p)
-		if !mustExist || fileExists(joined) {
-			return joined
-		}
-	}
-	if mustExist && fileExists(p) {
-		if abs, err := filepath.Abs(p); err == nil {
-			return abs
-		}
-		return p
-	}
-	if base != "" {
-		return filepath.Join(base, p)
-	}
-	return p
-}
-
-func fileExists(path string) bool {
-	_, err := os.Stat(path)
-	return err == nil
+	return filepath.Join(base, p)
 }
 
 // MarshalJSON writes a device name string or a faux device object.

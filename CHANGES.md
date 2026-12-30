@@ -12,7 +12,8 @@ tag, and a fresh Unreleased section stays at the top.
   checks an optional expect file. Invalid inject frames are dropped,
   counted in `fauxtun_invalid_total{reason}`, and logged as
   `OVPN-W9004`. A decrease in inject `t_us` is `OVPN-E2013`. A missing
-  inject file is `OVPN-E2001`. `ApplyDefaults` fills faux `mtu` 1500.
+  inject file is `OVPN-E2001`. Relative faux paths resolve against the
+  config file directory. `ApplyDefaults` fills faux `mtu` 1500.
   Faux vectors are vendored from octovpn-protocol tag
   `v1.0.0-draft.16` (tag object
   `54c947e03cdef9248d5670141327d485b643df95`, commit
