@@ -7,6 +7,10 @@ tag, and a fresh Unreleased section stays at the top.
 
 ## Unreleased
 
+- Add `internal/sched`, the M12 path scheduler. It ranks Up paths by
+  SRTT, selects `1+m` paths, and replaces a sampled incumbent only after
+  a challenger is faster by `max(10% of the incumbent SRTT, 2 ms)` for 3
+  consecutive samples. The package is not wired into the site loop.
 - Make the impair shim read loss, duplicate, and MTU under its lock.
   `SetLoss` could race `Send` on the path write loop.
 - Cover impair corner cases: invalid config, close, delay wake, and
