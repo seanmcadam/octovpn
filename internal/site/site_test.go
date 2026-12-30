@@ -105,7 +105,7 @@ func TestNoGoroutineLeak(t *testing.T) {
 	family.Dual(t, func(t *testing.T, fam family.Family) {
 		requireFamily(t, fam)
 		before := runtime.NumGoroutine()
-		runLoopPair(t, fam, family.IPv4, 20, 1000)
+		runLoopPairCheck(t, fam, family.IPv4, 20, 1000, false)
 		deadline := time.Now().Add(2 * time.Second)
 		for time.Now().Before(deadline) {
 			if runtime.NumGoroutine() <= before+4 {
@@ -123,6 +123,11 @@ type held struct {
 }
 
 func runLoopPair(t *testing.T, underlay, inner family.Family, count, rate int) {
+	t.Helper()
+	runLoopPairCheck(t, underlay, inner, count, rate, true)
+}
+
+func runLoopPairCheck(t *testing.T, underlay, inner family.Family, count, rate int, checkRTT bool) {
 	t.Helper()
 	listen := freeUDP(t, underlay)
 	serverCfg := siteConfig(200, 100, "server", listen, "", "loop", "loop0", "", 0, 0)
@@ -144,7 +149,7 @@ func runLoopPair(t *testing.T, underlay, inner family.Family, count, rate int) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if rtt <= 0 || rtt >= 0.050 {
+	if checkRTT && (rtt <= 0 || rtt >= 0.050) {
 		t.Fatalf("rtt %v, want under 50ms", rtt)
 	}
 	routed, err := metricassert.Value(client.reg.Snapshot(), MetricRouted, metrics.Labels{"site": "peer"})

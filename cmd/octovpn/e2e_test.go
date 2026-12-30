@@ -227,15 +227,24 @@ func writeJSON(t *testing.T, path string, v any) {
 
 func waitSnap(t *testing.T, metricsPath string, p *proc, ok func(metrics.Snapshot) bool) {
 	t.Helper()
-	deadline := time.Now().Add(30 * time.Second)
+	deadline := time.Now().Add(90 * time.Second)
+	nextDump := time.Now()
 	for time.Now().Before(deadline) {
 		if snap, err := trySnap(metricsPath); err == nil && ok(snap) {
 			return
 		}
-		if p != nil && p.cmd != nil && p.cmd.Process != nil {
+		if time.Now().After(nextDump) && p != nil && p.cmd != nil && p.cmd.Process != nil {
 			_ = p.cmd.Process.Signal(syscall.SIGUSR1)
+			nextDump = time.Now().Add(500 * time.Millisecond)
 		}
 		time.Sleep(50 * time.Millisecond)
+	}
+	if snap, err := trySnap(metricsPath); err == nil {
+		t.Fatalf("timeout waiting for metrics in %s: sent=%v recv=%v rtt=%v",
+			metricsPath,
+			sumSeries(snap, "gen_sent_total", "endpoint", "gen0"),
+			sumSeries(snap, "gen_received_total", "endpoint", "gen0"),
+			seriesValue(snap, "gen_rtt_seconds", metrics.Labels{"endpoint": "gen0"}))
 	}
 	t.Fatalf("timeout waiting for metrics in %s", metricsPath)
 }

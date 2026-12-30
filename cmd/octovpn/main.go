@@ -326,7 +326,7 @@ func (c *cli) cmdRun(args []string) int {
 
 	sig := c.sigCh
 	if sig == nil {
-		sig = make(chan os.Signal, 4)
+		sig = make(chan os.Signal, 16)
 		signal.Notify(sig, syscall.SIGHUP, syscall.SIGTERM, syscall.SIGINT, syscall.SIGUSR1)
 		defer signal.Stop(sig)
 	}
