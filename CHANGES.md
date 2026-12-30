@@ -16,6 +16,8 @@ tag, and a fresh Unreleased section stays at the top.
   all-zero draw can be tested. Path bandwidth sampling now updates
   the rate fields under the same lock `Stats()` uses.
 - Raise the coverage baseline to the CI measurement of 84.9%.
+- Cover handshake, write, and ping branches that previously depended on
+  timing, so repeated CI coverage runs stay stable.
 - Report total test coverage on every CI run, comment the numbers on
   pull requests, and fail a pull request when coverage falls more than
   0.2 percentage points below the committed baseline or rises by more

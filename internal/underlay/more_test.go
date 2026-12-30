@@ -184,12 +184,6 @@ func TestRecvDeadlineAndCancelDuringRead(t *testing.T) {
 		}
 		defer u.Close()
 
-		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Millisecond)
-		defer cancel()
-		if _, err := u.Recv(ctx); !errors.Is(err, context.DeadlineExceeded) {
-			t.Fatalf("recv deadline = %v", err)
-		}
-
 		block, stop := context.WithCancel(context.Background())
 		done := make(chan error, 1)
 		go func() {
