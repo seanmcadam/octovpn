@@ -6,6 +6,10 @@ on:
   pull_request:
     branches: [dev, main]
 
+permissions:
+  contents: read
+  pull-requests: write
+
 jobs:
   test:
     runs-on: ubuntu-latest
@@ -67,7 +71,198 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y libcap2-bin
 
       - name: go test -race
-        run: go test -race ./...
+        run: go test -race -covermode=atomic -coverpkg=./... -coverprofile=coverage.out ./...
+
+      - name: coverage
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          import subprocess
+          from collections import defaultdict
+          from pathlib import Path
+
+          def round1(value):
+              return float(f"{value:.1f}")
+
+          def load_baseline(text):
+              data = json.loads(text)
+              return {
+                  "total_percent": round1(float(data["total_percent"])),
+                  "tolerance_pct": float(data["tolerance_pct"]),
+              }
+
+          func_out = subprocess.check_output(
+              ["go", "tool", "cover", "-func=coverage.out"], text=True
+          )
+          total_line = [line for line in func_out.splitlines() if line.startswith("total:")][-1]
+          measured = round1(float(total_line.split()[-1].rstrip("%")))
+
+          blocks = {}
+          for line in Path("coverage.out").read_text(encoding="utf-8").splitlines():
+              if not line or line.startswith("mode:"):
+                  continue
+              loc, nstmt, count = line.rsplit(" ", 2)
+              nstmt = int(nstmt)
+              count = int(count)
+              prev = blocks.get(loc)
+              if prev is None:
+                  blocks[loc] = [nstmt, count]
+              elif count > prev[1]:
+                  prev[1] = count
+
+          stmts = defaultdict(int)
+          hit = defaultdict(int)
+          for loc, (nstmt, count) in blocks.items():
+              pkg = loc.split(":")[0].rsplit("/", 1)[0]
+              stmts[pkg] += nstmt
+              if count > 0:
+                  hit[pkg] += nstmt
+          packages = []
+          for pkg, nstmt in stmts.items():
+              pct = 0.0 if nstmt == 0 else round1(100.0 * hit[pkg] / nstmt)
+              packages.append((pct, pkg, hit[pkg], nstmt))
+          packages.sort()
+
+          event = os.environ.get("EVENT_NAME", "")
+          base_ref = os.environ.get("BASE_REF", "")
+          baseline = None
+          tolerance = None
+          if event == "pull_request" and base_ref:
+              subprocess.check_call(["git", "fetch", "origin", base_ref])
+              shown = subprocess.run(
+                  ["git", "show", f"origin/{base_ref}:coverage-baseline.json"],
+                  capture_output=True,
+                  text=True,
+              )
+              if shown.returncode == 0:
+                  loaded = load_baseline(shown.stdout)
+                  baseline = loaded["total_percent"]
+                  tolerance = loaded["tolerance_pct"]
+
+          pr_baseline = None
+          pr_tolerance = None
+          pr_path = Path("coverage-baseline.json")
+          if pr_path.exists():
+              loaded = load_baseline(pr_path.read_text(encoding="utf-8"))
+              pr_baseline = loaded["total_percent"]
+              pr_tolerance = loaded["tolerance_pct"]
+
+          gate_baseline = baseline if baseline is not None else pr_baseline
+          gate_tolerance = tolerance if tolerance is not None else pr_tolerance
+          noise = False
+          if gate_baseline is not None and gate_tolerance is not None:
+              floor = round1(gate_baseline - gate_tolerance)
+              ceil = round1(gate_baseline + gate_tolerance)
+              noise = floor <= measured < gate_baseline or gate_baseline < measured <= ceil
+
+          if baseline is None:
+              baseline_cell = "none"
+              delta_cell = "n/a"
+          else:
+              baseline_cell = f"{baseline:.1f}%"
+              delta = round1(measured - baseline)
+              delta_cell = f"{delta:+.1f}%"
+
+          lines = [
+              "## Coverage",
+              "",
+              "| | |",
+              "| --- | --- |",
+              f"| Measured | {measured:.1f}% |",
+              f"| Baseline | {baseline_cell} |",
+              f"| Delta | {delta_cell} |",
+          ]
+          if noise:
+              lines.append("| Status | within noise tolerance |")
+          lines.extend([
+              "",
+              "### Lowest packages",
+              "",
+              "| Package | Coverage |",
+              "| --- | --- |",
+          ])
+          module = "github.com/seanmcadam/octovpn/"
+          for pct, pkg, _hit, _nstmt in packages[:10]:
+              short = pkg[len(module):] if pkg.startswith(module) else pkg
+              lines.append(f"| `{short}` | {pct:.1f}% |")
+          summary = "\n".join(lines) + "\n"
+          Path("coverage-summary.md").write_text(summary, encoding="utf-8")
+          step_summary = os.environ.get("GITHUB_STEP_SUMMARY")
+          if step_summary:
+              with open(step_summary, "a", encoding="utf-8") as fh:
+                  fh.write(summary)
+          print(summary, end="", flush=True)
+
+          if event != "pull_request":
+              raise SystemExit(0)
+
+          failures = []
+          if gate_baseline is None or gate_tolerance is None:
+              failures.append(
+                  "coverage-baseline.json must set total_percent and tolerance_pct"
+              )
+          else:
+              floor = round1(gate_baseline - gate_tolerance)
+              ceil = round1(gate_baseline + gate_tolerance)
+              if measured < floor:
+                  failures.append(
+                      f"coverage {measured:.1f}% is below baseline {gate_baseline:.1f}% "
+                      f"minus tolerance {gate_tolerance:.1f}"
+                  )
+              elif measured > ceil and pr_baseline != measured:
+                  failures.append(
+                      f"coverage rose to {measured:.1f}%; "
+                      f"set coverage-baseline.json total_percent to {measured:.1f}"
+                  )
+          if failures:
+              raise SystemExit("\n".join(failures))
+          PY
+
+      - name: upload coverage
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: coverage
+          path: coverage.out
+          if-no-files-found: ignore
+
+      - name: coverage comment
+        if: github.event_name == 'pull_request' && always()
+        uses: actions/github-script@v9
+        with:
+          script: |
+            const fs = require('fs');
+            const marker = '<!-- octovpn-coverage -->';
+            if (!fs.existsSync('coverage-summary.md')) {
+              return;
+            }
+            const body = marker + '\n' + fs.readFileSync('coverage-summary.md', 'utf8');
+            const comments = await github.paginate(github.rest.issues.listComments, {
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: context.issue.number,
+              per_page: 100,
+            });
+            const existing = comments.find((comment) => comment.body && comment.body.includes(marker));
+            if (existing) {
+              await github.rest.issues.updateComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                comment_id: existing.id,
+                body,
+              });
+            } else {
+              await github.rest.issues.createComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: context.issue.number,
+                body,
+              });
+            }
 
       - name: staticcheck
         run: |

@@ -26,6 +26,12 @@ tag, and a fresh Unreleased section stays at the top.
   `site_drops_total{site,reason}`.
 - Loopback accept covers IPv4 and IPv6 underlay with IPv4 and IPv6 inner
   packets, daemon-to-daemon and daemon-to-peer.
+- Report total test coverage on every CI run, comment the numbers on
+  pull requests, and fail a pull request when coverage falls more than
+  0.2 percentage points below the committed baseline or rises by more
+  than 0.2 without raising that baseline. The 0.2-point tolerance is
+  there because identical trees measured 75.1% and 75.2% on separate CI
+  runs, from timing-dependent paths.
 
 ## v0.10.0 (M9) — 2026-12-29
 
