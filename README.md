@@ -26,6 +26,7 @@ rules. This tree vendors `registry/messages.json`,
 `v1.0.0-draft.13`, and the wire and inner vectors and manifests from that
 tag.
 The codec API is in [`docs/WIRE.md`](docs/WIRE.md).
+The dedup window is in [`docs/DEDUP.md`](docs/DEDUP.md).
 
 Validate a config with `octovpn check-config -config FILE` or
 `octovpncfg validate FILE`. `octovpncfg init [--site-id N]` writes a
