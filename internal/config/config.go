@@ -5,7 +5,11 @@
 // pinned octovpn-protocol tag.
 package config
 
-import "github.com/seanmcadam/octovpn/internal/msgcode"
+import (
+	"fmt"
+
+	"github.com/seanmcadam/octovpn/internal/msgcode"
+)
 
 // ProtocolTag is the octovpn-protocol tag this package is pinned to.
 const ProtocolTag = msgcode.ProtocolTag
@@ -79,6 +83,31 @@ type Scheduler struct {
 	Redundancy string `json:"redundancy"`
 	M          *int   `json:"m"`
 	Adaptive   *bool  `json:"adaptive"`
+}
+
+// MExtra maps scheduler.redundancy to the extra-copy count. n is 0,
+// n+1 is 1, and n+m is m. An omitted redundancy is n. The scheduler
+// selects 1+MExtra paths.
+func (s *Scheduler) MExtra() (int, error) {
+	if s == nil {
+		return 0, nil
+	}
+	switch s.Redundancy {
+	case "", "n":
+		return 0, nil
+	case "n+1":
+		return 1, nil
+	case "n+m":
+		if s.M == nil {
+			return 0, fmt.Errorf("config: redundancy n+m requires m")
+		}
+		if *s.M < 2 {
+			return 0, fmt.Errorf("config: redundancy n+m requires m >= 2")
+		}
+		return *s.M, nil
+	default:
+		return 0, fmt.Errorf("config: unknown redundancy %q", s.Redundancy)
+	}
 }
 
 // MTU holds path and interface MTU limits.

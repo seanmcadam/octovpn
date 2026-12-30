@@ -12,7 +12,7 @@ const (
 	DefaultDemoteLossRatio  = 0.05
 	DefaultRecoverLossRatio = 0.02
 	DefaultAdaptHold        = "30s"
-	DefaultRankHysteresis   = "5ms"
+	DefaultRankHysteresis   = "max(10% of incumbent SRTT, 2 ms) for 3 consecutive samples"
 	DefaultTargetLossRatio  = 0.01
 	DefaultRouteTable       = "main"
 )

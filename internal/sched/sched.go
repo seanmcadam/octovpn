@@ -14,19 +14,21 @@ import (
 	"github.com/seanmcadam/octovpn/internal/metrics"
 )
 
-// Path states match path_state. Probing is reported as Up.
+// Path states. Up and Probing are eligible. Probing is not a path_state
+// number; the scheduler accepts it as its own state.
 const (
 	StateDown       = 0
 	StateConnecting = 1
 	StateHello      = 2
 	StateUp         = 3
 	StateClosing    = 4
+	StateProbing    = 5
 )
 
 const (
 	// MetricShortfall counts selections that had fewer eligible paths than 1+m.
 	MetricShortfall = "sched_shortfall_total"
-	// MetricReselect counts changes to the selected path set.
+	// MetricReselect counts selected-set changes after the first selection.
 	MetricReselect = "sched_reselect_total"
 	// MetricSelected is the number of paths currently selected.
 	MetricSelected = "sched_selected_paths"
@@ -56,13 +58,15 @@ type Scheduler struct {
 	m        int
 	paths    map[uint32]pathRec
 	selected []uint32
-	streak   map[uint32]int
-	against  uint32
-	haveVs   bool
 
-	shortfall *metrics.Counter
-	reselect  *metrics.Counter
-	selectedG *metrics.Gauge
+	shortfall  *metrics.Counter
+	reselect   *metrics.Counter
+	selectedG  *metrics.Gauge
+	started    bool
+	streak     int
+	challenger uint32
+	incumbent  uint32
+	havePair   bool
 }
 
 // New returns a scheduler that selects 1+m paths. m must be >= 0.
@@ -72,9 +76,8 @@ func New(m int, reg *metrics.Registry) (*Scheduler, error) {
 		return nil, fmt.Errorf("sched: redundancy m %d is negative", m)
 	}
 	s := &Scheduler{
-		m:      m,
-		paths:  make(map[uint32]pathRec),
-		streak: make(map[uint32]int),
+		m:     m,
+		paths: make(map[uint32]pathRec),
 	}
 	if reg == nil {
 		return s, nil
@@ -100,6 +103,18 @@ func (s *Scheduler) Observe(sample Sample) []uint32 {
 	return s.Selected()
 }
 
+// ObserveAll records a path set and performs the first selection once.
+// Later calls re-rank the replacement set. ObserveAll is not safe for
+// concurrent use.
+func (s *Scheduler) ObserveAll(samples []Sample) []uint32 {
+	s.paths = make(map[uint32]pathRec, len(samples))
+	for _, sample := range samples {
+		s.paths[sample.ID] = pathRec{sample: sample}
+	}
+	s.recompute()
+	return s.Selected()
+}
+
 // Selected returns the current selection in rank order.
 func (s *Scheduler) Selected() []uint32 {
 	out := make([]uint32, len(s.selected))
@@ -120,9 +135,10 @@ func (s *Scheduler) recompute() {
 	next = s.challenge(next, eligible)
 	s.selected = s.order(next, eligible)
 
-	if !sameSet(prev, s.selected) {
+	if s.started && !sameSet(prev, s.selected) {
 		inc(s.reselect)
 	}
+	s.started = true
 	if len(s.selected) < s.Want() {
 		inc(s.shortfall)
 	}
@@ -134,7 +150,7 @@ func (s *Scheduler) recompute() {
 func (s *Scheduler) eligible() []Sample {
 	out := make([]Sample, 0, len(s.paths))
 	for _, rec := range s.paths {
-		if rec.sample.State == StateUp {
+		if eligibleState(rec.sample.State) {
 			out = append(out, rec.sample)
 		}
 	}
@@ -172,53 +188,55 @@ func (s *Scheduler) fill(selected []uint32, eligible []Sample) []uint32 {
 
 func (s *Scheduler) challenge(selected []uint32, eligible []Sample) []uint32 {
 	if len(selected) < s.Want() || len(selected) == 0 {
-		s.resetStreaks()
+		s.resetStreak()
 		return selected
 	}
-	worst := s.worst(selected)
-	if !s.haveVs || s.against != worst {
-		s.resetStreaks()
-		s.against = worst
-		s.haveVs = true
-	}
-	incumbent := s.paths[worst].sample
 	have := idSet(selected)
-	var ready []Sample
+	var remaining []Sample
 	for _, p := range eligible {
-		if have[p.ID] {
-			continue
-		}
-		if !p.HaveRTT || !incumbent.HaveRTT {
-			// Hysteresis compares SRTT. A missing sample ranks by the
-			// sampled-before-unsampled rule and then by path ID, and
-			// that order applies on this sample.
-			if better(p, incumbent) {
-				ready = append(ready, p)
-			}
-			continue
-		}
-		if fasterByMargin(p, incumbent) {
-			s.streak[p.ID]++
-			if s.streak[p.ID] >= hysteresisSamples {
-				ready = append(ready, p)
-			}
-		} else {
-			s.streak[p.ID] = 0
+		if !have[p.ID] {
+			remaining = append(remaining, p)
 		}
 	}
-	if len(ready) == 0 {
+	if len(remaining) == 0 {
+		s.resetStreak()
 		return selected
 	}
-	sort.Slice(ready, func(i, j int) bool { return better(ready[i], ready[j]) })
-	winner := ready[0].ID
+	sort.Slice(remaining, func(i, j int) bool { return better(remaining[i], remaining[j]) })
+	challenger := remaining[0]
+	incumbent := s.paths[s.worst(selected)].sample
+	if challenger.HaveRTT && !incumbent.HaveRTT {
+		return s.replace(selected, incumbent.ID, challenger.ID)
+	}
+	if !challenger.HaveRTT || !incumbent.HaveRTT {
+		s.resetStreak()
+		return selected
+	}
+	if !fasterByMargin(challenger, incumbent) {
+		s.resetStreak()
+		return selected
+	}
+	if !s.havePair || s.challenger != challenger.ID || s.incumbent != incumbent.ID {
+		s.streak = 0
+		s.challenger = challenger.ID
+		s.incumbent = incumbent.ID
+		s.havePair = true
+	}
+	s.streak++
+	if s.streak >= hysteresisSamples {
+		return s.replace(selected, incumbent.ID, challenger.ID)
+	}
+	return selected
+}
+
+func (s *Scheduler) replace(selected []uint32, incumbent, challenger uint32) []uint32 {
 	for i, id := range selected {
-		if id == worst {
-			selected[i] = winner
+		if id == incumbent {
+			selected[i] = challenger
 			break
 		}
 	}
-	s.resetStreaks()
-	s.against = s.worst(selected)
+	s.resetStreak()
 	return selected
 }
 
@@ -242,8 +260,13 @@ func (s *Scheduler) order(selected []uint32, eligible []Sample) []uint32 {
 	return selected
 }
 
-func (s *Scheduler) resetStreaks() {
-	s.streak = make(map[uint32]int)
+func (s *Scheduler) resetStreak() {
+	s.streak = 0
+	s.havePair = false
+}
+
+func eligibleState(state int) bool {
+	return state == StateUp || state == StateProbing
 }
 
 func better(a, b Sample) bool {
@@ -257,7 +280,10 @@ func better(a, b Sample) bool {
 }
 
 func margin(incumbent time.Duration) time.Duration {
-	pct := incumbent / 10
+	// Compare in microseconds so a vector SRTT such as 18.1 ms matches
+	// the protocol checker, which rounds milliseconds to microseconds.
+	us := incumbent.Microseconds()
+	pct := time.Duration(us/10) * time.Microsecond
 	if pct < hysteresisFloor {
 		return hysteresisFloor
 	}
@@ -265,7 +291,8 @@ func margin(incumbent time.Duration) time.Duration {
 }
 
 func fasterByMargin(challenger, incumbent Sample) bool {
-	return incumbent.SRTT-challenger.SRTT >= margin(incumbent.SRTT)
+	delta := incumbent.SRTT.Microseconds() - challenger.SRTT.Microseconds()
+	return delta >= margin(incumbent.SRTT).Microseconds()
 }
 
 func idSet(ids []uint32) map[uint32]bool {

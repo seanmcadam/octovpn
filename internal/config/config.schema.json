@@ -523,7 +523,7 @@
       ]
     },
     "scheduler": {
-      "description": "N sends on the lowest-latency usable path (m=0). N+1 sends on the two lowest (m=1). N+m sends on the m+1 lowest. First complete copy wins. m is allowed only with redundancy n+m. A per-site block replaces the global block as a whole.",
+      "description": "N sends on the lowest-latency usable path (m_extra=0). N+1 sends on the two lowest (m_extra=1). N+m sends on the m+1 lowest (m_extra=m). First complete copy wins. m is allowed only with redundancy n+m. A per-site block replaces the global block as a whole.",
       "type": "object",
       "additionalProperties": false,
       "properties": {
@@ -542,7 +542,7 @@
           "minimum": 2
         },
         "adaptive": {
-          "description": "When true, demote lossy paths and raise m automatically, with a hold time. Shared defaults: demote_loss_ratio 0.05, recover_loss_ratio 0.02, adapt_hold 30s, rank_hysteresis 5ms, target_loss_ratio 0.01. Those keys are reserved and MUST be rejected in this Draft.",
+          "description": "When true, demote lossy paths and raise m automatically, with a hold time. Shared defaults: demote_loss_ratio 0.05, recover_loss_ratio 0.02, adapt_hold 30s, rank_hysteresis the scheduler selection margin max(10% of incumbent SRTT, 2 ms) for 3 consecutive samples, target_loss_ratio 0.01. Those keys are reserved and MUST be rejected in this Draft.",
           "type": "boolean",
           "default": true
         }

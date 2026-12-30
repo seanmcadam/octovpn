@@ -350,7 +350,7 @@ func TestWriteSelfSigned(t *testing.T) {
 }
 
 func TestSchemaPinMatchesVendoredFile(t *testing.T) {
-	if ProtocolTag != "v1.0.0-draft.13" {
+	if ProtocolTag != "v1.0.0-draft.15" {
 		t.Fatalf("ProtocolTag = %q", ProtocolTag)
 	}
 	if !bytes.Contains(schemaJSON, []byte(`"$schema"`)) {
@@ -379,7 +379,7 @@ func TestAdaptiveDefaultsAreConstants(t *testing.T) {
 	if DefaultRecoverLossRatio >= DefaultDemoteLossRatio {
 		t.Fatal("recover_loss_ratio must be less than demote_loss_ratio")
 	}
-	if DefaultAdaptHold != "30s" || DefaultRankHysteresis != "5ms" || DefaultTargetLossRatio != 0.01 {
+	if DefaultAdaptHold != "30s" || DefaultRankHysteresis != "max(10% of incumbent SRTT, 2 ms) for 3 consecutive samples" || DefaultTargetLossRatio != 0.01 {
 		t.Fatalf("adaptive defaults = %s %s %v", DefaultAdaptHold, DefaultRankHysteresis, DefaultTargetLossRatio)
 	}
 }

@@ -1,0 +1,570 @@
+{
+  "protocol": "v1.0.0-draft.15",
+  "vectors": [
+    {
+      "name": "enum-n",
+      "protocol": "v1.0.0-draft.15",
+      "description": "redundancy n maps to m_extra 0 and selects one path.",
+      "redundancy": "n",
+      "paths": [
+        {
+          "id": 2,
+          "state": "Up",
+          "srtt_ms": 10
+        },
+        {
+          "id": 1,
+          "state": "Up",
+          "srtt_ms": 20
+        }
+      ],
+      "expect": {
+        "m_extra": 0,
+        "selected": [
+          2
+        ],
+        "selected_paths": 1,
+        "shortfall": 0,
+        "reselect": 0
+      }
+    },
+    {
+      "name": "enum-n1",
+      "protocol": "v1.0.0-draft.15",
+      "description": "redundancy n+1 maps to m_extra 1 and selects two paths.",
+      "redundancy": "n+1",
+      "paths": [
+        {
+          "id": 3,
+          "state": "Up",
+          "srtt_ms": 30
+        },
+        {
+          "id": 1,
+          "state": "Up",
+          "srtt_ms": 10
+        },
+        {
+          "id": 2,
+          "state": "Up",
+          "srtt_ms": 20
+        }
+      ],
+      "expect": {
+        "m_extra": 1,
+        "selected": [
+          1,
+          2
+        ],
+        "selected_paths": 2,
+        "shortfall": 0,
+        "reselect": 0
+      }
+    },
+    {
+      "name": "enum-nm",
+      "protocol": "v1.0.0-draft.15",
+      "description": "redundancy n+m maps to m_extra m and selects 1+m paths.",
+      "redundancy": "n+m",
+      "m": 2,
+      "paths": [
+        {
+          "id": 1,
+          "state": "Up",
+          "srtt_ms": 10
+        },
+        {
+          "id": 2,
+          "state": "Up",
+          "srtt_ms": 20
+        },
+        {
+          "id": 3,
+          "state": "Up",
+          "srtt_ms": 30
+        },
+        {
+          "id": 4,
+          "state": "Up",
+          "srtt_ms": 40
+        }
+      ],
+      "expect": {
+        "m_extra": 2,
+        "selected": [
+          1,
+          2,
+          3
+        ],
+        "selected_paths": 3,
+        "shortfall": 0,
+        "reselect": 0
+      }
+    },
+    {
+      "name": "tie-lower-path-id",
+      "protocol": "v1.0.0-draft.15",
+      "description": "Equal SRTT ranks the lower path id first. A later equal sample does not replace the incumbent.",
+      "redundancy": "n",
+      "paths": [
+        {
+          "id": 2,
+          "state": "Up",
+          "srtt_ms": 20
+        },
+        {
+          "id": 1,
+          "state": "Up",
+          "srtt_ms": 20
+        }
+      ],
+      "steps": [
+        {
+          "sample": {
+            "id": 2,
+            "srtt_ms": 20
+          },
+          "expect": {
+            "m_extra": 0,
+            "selected": [
+              1
+            ],
+            "selected_paths": 1,
+            "shortfall": 0,
+            "reselect": 0
+          }
+        },
+        {
+          "sample": {
+            "id": 2,
+            "srtt_ms": 20
+          },
+          "expect": {
+            "m_extra": 0,
+            "selected": [
+              1
+            ],
+            "selected_paths": 1,
+            "shortfall": 0,
+            "reselect": 0
+          }
+        },
+        {
+          "sample": {
+            "id": 2,
+            "srtt_ms": 20
+          },
+          "expect": {
+            "m_extra": 0,
+            "selected": [
+              1
+            ],
+            "selected_paths": 1,
+            "shortfall": 0,
+            "reselect": 0
+          }
+        }
+      ],
+      "expect": {
+        "m_extra": 0,
+        "selected": [
+          1
+        ],
+        "selected_paths": 1,
+        "shortfall": 0,
+        "reselect": 0
+      }
+    },
+    {
+      "name": "unsampled-after-sampled",
+      "protocol": "v1.0.0-draft.15",
+      "description": "An unsampled Up path ranks after every sampled path.",
+      "redundancy": "n",
+      "paths": [
+        {
+          "id": 1,
+          "state": "Up",
+          "srtt_ms": null
+        },
+        {
+          "id": 2,
+          "state": "Up",
+          "srtt_ms": 40
+        }
+      ],
+      "expect": {
+        "m_extra": 0,
+        "selected": [
+          2
+        ],
+        "selected_paths": 1,
+        "shortfall": 0,
+        "reselect": 0
+      }
+    },
+    {
+      "name": "unsampled-incumbent-replaced",
+      "protocol": "v1.0.0-draft.15",
+      "description": "A sampled path replaces an unsampled incumbent immediately.",
+      "redundancy": "n",
+      "paths": [
+        {
+          "id": 1,
+          "state": "Up",
+          "srtt_ms": null
+        },
+        {
+          "id": 2,
+          "state": "Up",
+          "srtt_ms": null
+        }
+      ],
+      "steps": [
+        {
+          "sample": {
+            "id": 2,
+            "srtt_ms": 25
+          },
+          "expect": {
+            "m_extra": 0,
+            "selected": [
+              2
+            ],
+            "selected_paths": 1,
+            "shortfall": 0,
+            "reselect": 1
+          }
+        }
+      ],
+      "expect": {
+        "m_extra": 0,
+        "selected": [
+          1
+        ],
+        "selected_paths": 1,
+        "shortfall": 0,
+        "reselect": 0
+      }
+    },
+    {
+      "name": "hysteresis-equal-margin",
+      "protocol": "v1.0.0-draft.15",
+      "description": "A difference equal to max(10% of incumbent SRTT, 2 ms) replaces after 3 consecutive samples.",
+      "redundancy": "n",
+      "paths": [
+        {
+          "id": 1,
+          "state": "Up",
+          "srtt_ms": 20
+        },
+        {
+          "id": 2,
+          "state": "Up",
+          "srtt_ms": 30
+        }
+      ],
+      "steps": [
+        {
+          "sample": {
+            "id": 2,
+            "srtt_ms": 18
+          },
+          "expect": {
+            "m_extra": 0,
+            "selected": [
+              1
+            ],
+            "selected_paths": 1,
+            "shortfall": 0,
+            "reselect": 0
+          }
+        },
+        {
+          "sample": {
+            "id": 2,
+            "srtt_ms": 18
+          },
+          "expect": {
+            "m_extra": 0,
+            "selected": [
+              1
+            ],
+            "selected_paths": 1,
+            "shortfall": 0,
+            "reselect": 0
+          }
+        },
+        {
+          "sample": {
+            "id": 2,
+            "srtt_ms": 18
+          },
+          "expect": {
+            "m_extra": 0,
+            "selected": [
+              2
+            ],
+            "selected_paths": 1,
+            "shortfall": 0,
+            "reselect": 1
+          }
+        }
+      ],
+      "expect": {
+        "m_extra": 0,
+        "selected": [
+          1
+        ],
+        "selected_paths": 1,
+        "shortfall": 0,
+        "reselect": 0
+      }
+    },
+    {
+      "name": "hysteresis-below-margin",
+      "protocol": "v1.0.0-draft.15",
+      "description": "A difference smaller than the margin does not replace, even after 3 samples.",
+      "redundancy": "n",
+      "paths": [
+        {
+          "id": 1,
+          "state": "Up",
+          "srtt_ms": 20
+        },
+        {
+          "id": 2,
+          "state": "Up",
+          "srtt_ms": 30
+        }
+      ],
+      "steps": [
+        {
+          "sample": {
+            "id": 2,
+            "srtt_ms": 18.1
+          },
+          "expect": {
+            "m_extra": 0,
+            "selected": [
+              1
+            ],
+            "selected_paths": 1,
+            "shortfall": 0,
+            "reselect": 0
+          }
+        },
+        {
+          "sample": {
+            "id": 2,
+            "srtt_ms": 18.1
+          },
+          "expect": {
+            "m_extra": 0,
+            "selected": [
+              1
+            ],
+            "selected_paths": 1,
+            "shortfall": 0,
+            "reselect": 0
+          }
+        },
+        {
+          "sample": {
+            "id": 2,
+            "srtt_ms": 18.1
+          },
+          "expect": {
+            "m_extra": 0,
+            "selected": [
+              1
+            ],
+            "selected_paths": 1,
+            "shortfall": 0,
+            "reselect": 0
+          }
+        }
+      ],
+      "expect": {
+        "m_extra": 0,
+        "selected": [
+          1
+        ],
+        "selected_paths": 1,
+        "shortfall": 0,
+        "reselect": 0
+      }
+    },
+    {
+      "name": "hysteresis-two-samples",
+      "protocol": "v1.0.0-draft.15",
+      "description": "Two consecutive samples that meet the margin do not replace. The third does. The 2 ms floor applies because 10% of 10 ms is 1 ms.",
+      "redundancy": "n",
+      "paths": [
+        {
+          "id": 1,
+          "state": "Up",
+          "srtt_ms": 10
+        },
+        {
+          "id": 2,
+          "state": "Up",
+          "srtt_ms": 30
+        }
+      ],
+      "steps": [
+        {
+          "sample": {
+            "id": 2,
+            "srtt_ms": 8
+          },
+          "expect": {
+            "m_extra": 0,
+            "selected": [
+              1
+            ],
+            "selected_paths": 1,
+            "shortfall": 0,
+            "reselect": 0
+          }
+        },
+        {
+          "sample": {
+            "id": 2,
+            "srtt_ms": 8
+          },
+          "expect": {
+            "m_extra": 0,
+            "selected": [
+              1
+            ],
+            "selected_paths": 1,
+            "shortfall": 0,
+            "reselect": 0
+          }
+        },
+        {
+          "sample": {
+            "id": 2,
+            "srtt_ms": 8
+          },
+          "expect": {
+            "m_extra": 0,
+            "selected": [
+              2
+            ],
+            "selected_paths": 1,
+            "shortfall": 0,
+            "reselect": 1
+          }
+        }
+      ],
+      "expect": {
+        "m_extra": 0,
+        "selected": [
+          1
+        ],
+        "selected_paths": 1,
+        "shortfall": 0,
+        "reselect": 0
+      }
+    },
+    {
+      "name": "shortfall",
+      "protocol": "v1.0.0-draft.15",
+      "description": "When eligible paths are fewer than 1+m_extra, select all eligible and count a shortfall.",
+      "redundancy": "n+1",
+      "paths": [
+        {
+          "id": 1,
+          "state": "Up",
+          "srtt_ms": 12
+        },
+        {
+          "id": 2,
+          "state": "Hello",
+          "srtt_ms": 8
+        }
+      ],
+      "expect": {
+        "m_extra": 1,
+        "selected": [
+          1
+        ],
+        "selected_paths": 1,
+        "shortfall": 1,
+        "reselect": 0
+      }
+    },
+    {
+      "name": "probing-counts-as-up",
+      "protocol": "v1.0.0-draft.15",
+      "description": "Probing is eligible and counts as Up.",
+      "redundancy": "n",
+      "paths": [
+        {
+          "id": 1,
+          "state": "Probing",
+          "srtt_ms": 9
+        },
+        {
+          "id": 2,
+          "state": "Up",
+          "srtt_ms": 15
+        }
+      ],
+      "expect": {
+        "m_extra": 0,
+        "selected": [
+          1
+        ],
+        "selected_paths": 1,
+        "shortfall": 0,
+        "reselect": 0
+      }
+    },
+    {
+      "name": "vacancy-fills-immediately",
+      "protocol": "v1.0.0-draft.15",
+      "description": "When the selected path leaves Up, the vacancy fills immediately.",
+      "redundancy": "n",
+      "paths": [
+        {
+          "id": 1,
+          "state": "Up",
+          "srtt_ms": 10
+        },
+        {
+          "id": 2,
+          "state": "Up",
+          "srtt_ms": 20
+        }
+      ],
+      "steps": [
+        {
+          "state": {
+            "id": 1,
+            "state": "Down"
+          },
+          "expect": {
+            "m_extra": 0,
+            "selected": [
+              2
+            ],
+            "selected_paths": 1,
+            "shortfall": 0,
+            "reselect": 1
+          }
+        }
+      ],
+      "expect": {
+        "m_extra": 0,
+        "selected": [
+          1
+        ],
+        "selected_paths": 1,
+        "shortfall": 0,
+        "reselect": 0
+      }
+    }
+  ]
+}

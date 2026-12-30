@@ -267,6 +267,9 @@ func checkScheduler(path string, s *Scheduler) Issues {
 	if redundancy == "n+m" && s.M == nil {
 		out = append(out, issue(msgcode.InvalidConfig, path+".m", "redundancy n+m requires m"))
 	}
+	if redundancy == "n+m" && s.M != nil && *s.M < 2 {
+		out = append(out, issue(msgcode.InvalidConfig, path+".m", "redundancy n+m requires m >= 2"))
+	}
 	return out
 }
 
