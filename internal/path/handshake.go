@@ -459,7 +459,7 @@ func (h *handshake) finish(v hello.Verdict, peer hello.Identity) {
 		if h.p.logger != nil {
 			h.p.logger.Info(msgcode.PathUp, "path", "up", "", "path", h.p.name)
 		}
-		closeOnce(h.done)
+		h.closeDone()
 		if h.p.live != nil {
 			h.p.live.noteUp()
 		}
@@ -491,7 +491,7 @@ func (h *handshake) fail(code msgcode.Code, reason string) {
 		h.p.logger.Error(code, "path", reason, "", "path", h.p.name)
 	}
 	if !h.reconnect {
-		closeOnce(h.done)
+		h.closeDone()
 	}
 }
 
@@ -552,9 +552,14 @@ func (h *handshake) notePeer(peer hello.Identity, v hello.Verdict) {
 
 func (h *handshake) signalDown() {
 	h.mu.Lock()
-	ch := h.downCh
-	h.mu.Unlock()
-	closeOnce(ch)
+	defer h.mu.Unlock()
+	closeOnce(h.downCh)
+}
+
+func (h *handshake) closeDone() {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	closeOnce(h.done)
 }
 
 func (h *handshake) resetDone() {

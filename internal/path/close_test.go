@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"os"
 	"path/filepath"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -271,6 +272,83 @@ func TestGracefulCloseNoPeerDoesNotBlock(t *testing.T) {
 	case <-time.After(2 * time.Second):
 		t.Fatal("Close blocked waiting for a peer")
 	}
+}
+
+func TestGracefulCloseRacesReceivedClose(t *testing.T) {
+	raw := closeCode0Frame(t)
+	for _, st := range []int{StateConnecting, StateHello, StateUp} {
+		st := st
+		t.Run(stateName(st), func(t *testing.T) {
+			for i := 0; i < 100; i++ {
+				raceLocalAndReceivedClose(t, st, raw)
+			}
+		})
+	}
+}
+
+func raceLocalAndReceivedClose(t *testing.T, st int, raw []byte) {
+	t.Helper()
+	pair, err := mempath.New(mempath.Options{Family: "ipv4", LinkMTU: 1500})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer pair.Close()
+	local, peer := openRacePair(t, pair, st)
+	start := make(chan struct{})
+	var wg sync.WaitGroup
+	wg.Add(2)
+	go func() {
+		defer wg.Done()
+		<-start
+		_ = pair.B.Send(context.Background(), raw)
+	}()
+	go func() {
+		defer wg.Done()
+		<-start
+		_ = local.Close()
+	}()
+	close(start)
+	wg.Wait()
+	if peer != nil {
+		_ = peer.Close()
+	}
+}
+
+func openRacePair(t *testing.T, pair *mempath.Pair, st int) (*Path, *Path) {
+	t.Helper()
+	if st == StateUp {
+		a, b := openMemHandshake(t, pair, metrics.New(), fakeclock.New(time.Unix(0, 0).UTC()))
+		waitState(t, a, StateUp)
+		waitState(t, b, StateUp)
+		return a, b
+	}
+	p, err := Open(Options{
+		Name: "local", ID: 1, Family: "ipv4", Registry: metrics.New(), Transport: pair.A, Session: 1,
+		SiteID: 1, NodeID: [16]byte{1}, SoftwareVersion: "v0.11.2-test",
+		HelloTimeout: time.Hour, HelloRetries: 1,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	p.hs.setState(st)
+	if p.State() != st {
+		t.Fatalf("state %d, want %d", p.State(), st)
+	}
+	return p, nil
+}
+
+func closeCode0Frame(t *testing.T) []byte {
+	t.Helper()
+	frame := &wire.Frame{
+		Header: wire.Header{Version: wire.Version1, Type: wire.TypeClose, PathID: 1, Session: 1},
+		Close:  wire.Close{Code: CloseCodeGraceful},
+	}
+	buf := make([]byte, wire.MaxFrameSize)
+	n, err := wire.Encode(buf, frame)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return append([]byte(nil), buf[:n]...)
 }
 
 func TestCloseVectorsRoundTrip(t *testing.T) {

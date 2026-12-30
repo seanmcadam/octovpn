@@ -7,6 +7,11 @@ tag, and a fresh Unreleased section stays at the top.
 
 ## Unreleased
 
+## v0.11.2 — 2026-12-30
+
+This tag records the re-pin to octovpn-protocol `v1.0.0-draft.13`, atomic
+file writes, and Close code 0 on graceful shutdown.
+
 - Write metrics snapshots, debug dumps, `octovpncfg set` output, generated
   TLS certificates and keys, and `node.id` by creating a temp file in the
   same directory, syncing it, and renaming it over the destination. A
@@ -31,6 +36,10 @@ tag, and a fresh Unreleased section stays at the top.
   immediately, including during the handshake. A nonzero Close code
   keeps the previous semantics. A lost Close still falls back to the
   Pong timeout.
+- Close the handshake down channel under the handshake lock so a local
+  graceful Close and a received Close code 0 cannot close it twice.
+- Raise the coverage baseline to the CI measurement of 87.1%.
+- Record the protocol re-pin. The next tag is `v0.11.2`.
 
 ## v0.11.1 — 2026-12-30
 
