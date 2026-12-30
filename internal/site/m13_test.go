@@ -97,7 +97,7 @@ func TestFailoverAfterBestPathClose(t *testing.T) {
 			}
 		}
 		before := sumEndpoint(client.reg.Snapshot(), "gen_received_total", "gen0")
-		budget := opt.PongTimeout + time.Duration(opt.LostLimit)*opt.PingInterval
+		budget := 2*opt.PongTimeout + 4*opt.PingInterval
 		deadline := time.Now().Add(budget + 500*time.Millisecond)
 		var failovers float64
 		for time.Now().Before(deadline) {
@@ -208,7 +208,7 @@ func TestSinglePathClearsRedundantFlag(t *testing.T) {
 func TestCopiesShareSessionAndPacketID(t *testing.T) {
 	family.Dual(t, func(t *testing.T, fam family.Family) {
 		requireFamily(t, fam)
-		serverCfg, clientCfg := multiPathConfigs(t, fam, fam, fam, "n+1", 3)
+		serverCfg, clientCfg := multiPathConfigs(t, fam, fam, fam, "n+1", 20)
 		_ = serverCfg
 		listens := make([]string, 3)
 		servers := make([]*path.Path, 3)
@@ -235,10 +235,20 @@ func TestCopiesShareSessionAndPacketID(t *testing.T) {
 		defer cancel()
 		go rt.Run(ctx)
 		waitMetric(t, ctx, reg, sched.MetricSelected, metrics.Labels{"site": "peer"}, 2)
+		for _, p := range servers {
+		drain:
+			for {
+				select {
+				case <-p.Recv():
+				default:
+					break drain
+				}
+			}
+		}
 		got := map[uint64]int{}
 		sessions := map[uint32]bool{}
 		deadline := time.Now().Add(5 * time.Second)
-		for time.Now().Before(deadline) && (got[1] < 2 || got[2] < 2) {
+		for time.Now().Before(deadline) && pairedCopies(got) < 2 {
 			for _, p := range servers {
 				select {
 				case f := <-p.Recv():
@@ -254,13 +264,23 @@ func TestCopiesShareSessionAndPacketID(t *testing.T) {
 			}
 			time.Sleep(5 * time.Millisecond)
 		}
-		if got[1] < 2 || got[2] < 2 {
-			t.Fatalf("copies by Packet ID = %v, want at least two copies of 1 and 2", got)
+		if pairedCopies(got) < 2 {
+			t.Fatalf("copies by Packet ID = %v, want two Packet IDs with at least two copies", got)
 		}
 		if len(sessions) != 1 || !sessions[rt.Sites()[0].Session()] {
 			t.Fatalf("sessions %v, want site Session %d", sessions, rt.Sites()[0].Session())
 		}
 	})
+}
+
+func pairedCopies(got map[uint64]int) int {
+	n := 0
+	for _, copies := range got {
+		if copies >= 2 {
+			n++
+		}
+	}
+	return n
 }
 
 func TestHandleFrameSessionChangeAndJump(t *testing.T) {

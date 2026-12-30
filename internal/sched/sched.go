@@ -43,14 +43,26 @@ const (
 	hysteresisFloor   = 2 * time.Millisecond
 )
 
+// Quality bands. Values match path.Quality* and path_quality.
+const (
+	QualityUP        = 0
+	QualityMinorLoss = 1
+	QualityDegraded  = 2
+	QualityMajorLoss = 3
+	QualityDown      = 4
+)
+
 // Sample is one path observation. Family is recorded for the caller and
 // does not affect ranking. HaveRTT false means the path has no sample yet.
+// Quality is the path quality band. Completed is the sliding-window count.
 type Sample struct {
-	ID      uint32
-	State   int
-	SRTT    time.Duration
-	HaveRTT bool
-	Family  string
+	ID        uint32
+	State     int
+	SRTT      time.Duration
+	HaveRTT   bool
+	Family    string
+	Quality   int
+	Completed int
 }
 
 type pathRec struct {
@@ -72,6 +84,7 @@ type Scheduler struct {
 	challenger uint32
 	incumbent  uint32
 	havePair   bool
+	adaptive   bool
 }
 
 // New returns a scheduler that selects 1+m paths. m must be >= 0.
@@ -88,8 +101,9 @@ func NewLabels(m int, reg *metrics.Registry, labels metrics.Labels) (*Scheduler,
 		return nil, fmt.Errorf("sched: redundancy m %d is negative", m)
 	}
 	s := &Scheduler{
-		m:     m,
-		paths: make(map[uint32]pathRec),
+		m:        m,
+		paths:    make(map[uint32]pathRec),
+		adaptive: true,
 	}
 	if reg == nil {
 		return s, nil
@@ -140,9 +154,16 @@ func (s *Scheduler) Selected() []uint32 {
 // Want is the target selection size, 1+m.
 func (s *Scheduler) Want() int { return 1 + s.m }
 
+// SetAdaptive selects quality-aware ranking when true and draft.18
+// SRTT ranking when false. The default is true.
+func (s *Scheduler) SetAdaptive(v bool) { s.adaptive = v }
+
+// Adaptive reports whether quality bands affect selection.
+func (s *Scheduler) Adaptive() bool { return s.adaptive }
+
 func (s *Scheduler) recompute() {
 	eligible := s.eligible()
-	sort.Slice(eligible, func(i, j int) bool { return better(eligible[i], eligible[j]) })
+	sort.Slice(eligible, func(i, j int) bool { return s.better(eligible[i], eligible[j]) })
 
 	prev := append([]uint32(nil), s.selected...)
 	next := s.keepEligible(eligible)
@@ -168,7 +189,7 @@ func (s *Scheduler) recompute() {
 func (s *Scheduler) eligible() []Sample {
 	out := make([]Sample, 0, len(s.paths))
 	for _, rec := range s.paths {
-		if eligibleState(rec.sample.State) {
+		if s.eligibleSample(rec.sample) {
 			out = append(out, rec.sample)
 		}
 	}
@@ -220,13 +241,20 @@ func (s *Scheduler) challenge(selected []uint32, eligible []Sample) []uint32 {
 		s.resetStreak()
 		return selected
 	}
-	sort.Slice(remaining, func(i, j int) bool { return better(remaining[i], remaining[j]) })
+	sort.Slice(remaining, func(i, j int) bool { return s.better(remaining[i], remaining[j]) })
 	challenger := remaining[0]
 	incumbent := s.paths[s.worst(selected)].sample
-	if challenger.HaveRTT && !incumbent.HaveRTT {
+	if s.adaptive && challenger.Quality < incumbent.Quality {
 		return s.replace(selected, incumbent.ID, challenger.ID)
 	}
-	if !challenger.HaveRTT || !incumbent.HaveRTT {
+	if s.adaptive && challenger.Quality > incumbent.Quality {
+		s.resetStreak()
+		return selected
+	}
+	if sampled(challenger) && !sampled(incumbent) {
+		return s.replace(selected, incumbent.ID, challenger.ID)
+	}
+	if !sampled(challenger) || !sampled(incumbent) {
 		s.resetStreak()
 		return selected
 	}
@@ -262,7 +290,7 @@ func (s *Scheduler) worst(selected []uint32) uint32 {
 	worst := s.paths[selected[0]].sample
 	for _, id := range selected[1:] {
 		cand := s.paths[id].sample
-		if better(worst, cand) {
+		if s.better(worst, cand) {
 			worst = cand
 		}
 	}
@@ -287,11 +315,32 @@ func eligibleState(state int) bool {
 	return state == StateUp || state == StateProbing
 }
 
-func better(a, b Sample) bool {
-	if a.HaveRTT != b.HaveRTT {
-		return a.HaveRTT
+func usableQuality(band int) bool {
+	return band == QualityUP || band == QualityMinorLoss || band == QualityDegraded
+}
+
+func (s *Scheduler) eligibleSample(sample Sample) bool {
+	if !eligibleState(sample.State) {
+		return false
 	}
-	if a.HaveRTT && a.SRTT != b.SRTT {
+	if s.adaptive && !usableQuality(sample.Quality) {
+		return false
+	}
+	return true
+}
+
+func sampled(s Sample) bool {
+	return s.HaveRTT || s.Completed > 0
+}
+
+func (s *Scheduler) better(a, b Sample) bool {
+	if s.adaptive && a.Quality != b.Quality {
+		return a.Quality < b.Quality
+	}
+	if sampled(a) != sampled(b) {
+		return sampled(a)
+	}
+	if sampled(a) && a.SRTT != b.SRTT {
 		return a.SRTT < b.SRTT
 	}
 	return a.ID < b.ID

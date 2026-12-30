@@ -542,7 +542,7 @@
           "minimum": 2
         },
         "adaptive": {
-          "description": "When true, demote lossy paths and raise m automatically, with a hold time. Shared defaults: demote_loss_ratio 0.05, recover_loss_ratio 0.02, adapt_hold 30s, rank_hysteresis the scheduler selection margin max(10% of incumbent SRTT, 2 ms) for 3 consecutive samples, target_loss_ratio 0.01. Those keys are reserved and MUST be rejected in this Draft.",
+          "description": "When true, path quality bands affect selection. When false, bands are still measured and reported, eligibility is lifecycle Up only, and ranking is SRTT order. Default true. m stays fixed in this Draft. Reserved keys demote_loss_ratio, recover_loss_ratio, target_loss_ratio, adapt_hold, and rank_hysteresis MUST be rejected.",
           "type": "boolean",
           "default": true
         }

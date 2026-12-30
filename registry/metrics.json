@@ -1,7 +1,7 @@
 {
   "registry": "metrics",
   "append_only": true,
-  "protocol": "v1.0.0-draft.18",
+  "protocol": "v1.0.0-draft.19",
   "notes": "Append-only metric registry shared by octovpn and octorsvpn. A name, once published, never changes type, unit, labels, or meaning and is never reused. Names that the design plan described without a snake_case identifier are listed with proposed names in the description where needed. Implementations MUST export every metric in this registry once the corresponding function exists.",
   "entries": [
     {
@@ -302,7 +302,7 @@
         "path",
         "family"
       ],
-      "description": "Smoothed ping loss ratio of the path, from 0 to 1.",
+      "description": "Ping loss ratio of the path over the last 1000 completed pings, from 0 to 1.",
       "introduced_in": "v1.0.0-draft.1"
     },
     {
@@ -1392,6 +1392,38 @@
       ],
       "description": "Number of paths currently selected for the site. Label site matches sched_shortfall_total.",
       "introduced_in": "v1.0.0-draft.15"
+    },
+    {
+      "name": "path_quality",
+      "type": "gauge",
+      "unit": "1",
+      "labels": [
+        "path"
+      ],
+      "description": "Path quality band. UP=0, MINOR_LOSS=1, DEGRADED=2, MAJOR_LOSS=3, DOWN=4.",
+      "introduced_in": "v1.0.0-draft.19"
+    },
+    {
+      "name": "path_quality_changes_total",
+      "type": "counter",
+      "unit": "1",
+      "labels": [
+        "path",
+        "from",
+        "to"
+      ],
+      "description": "Path quality band transitions. Labels from and to are band names.",
+      "introduced_in": "v1.0.0-draft.19"
+    },
+    {
+      "name": "site_state",
+      "type": "gauge",
+      "unit": "1",
+      "labels": [
+        "site"
+      ],
+      "description": "Site state. OK=0, DEGRADED=1, DOWN=2.",
+      "introduced_in": "v1.0.0-draft.19"
     }
   ]
 }

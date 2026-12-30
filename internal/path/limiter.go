@@ -5,7 +5,7 @@ package path
 import "sync"
 
 const (
-	defaultInFlightCap = 32
+	defaultInFlightCap = 64
 	minInFlightCap     = 3
 )
 

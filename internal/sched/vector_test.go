@@ -67,7 +67,7 @@ func TestSchedVectors(t *testing.T) {
 	if err := json.Unmarshal(raw, &man); err != nil {
 		t.Fatal(err)
 	}
-	if man.Protocol != "v1.0.0-draft.18" {
+	if man.Protocol != "v1.0.0-draft.19" {
 		t.Fatalf("sched manifest protocol %q", man.Protocol)
 	}
 	if len(man.Vectors) == 0 {
@@ -95,6 +95,7 @@ func runSchedVector(t *testing.T, vec schedVector, family string) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	s.SetAdaptive(false)
 	paths := make(map[uint32]Sample, len(vec.Paths))
 	initial := make([]Sample, 0, len(vec.Paths))
 	for _, p := range vec.Paths {

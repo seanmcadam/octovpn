@@ -61,6 +61,7 @@ jobs:
           diff -u testdata/inner /tmp/octovpn-protocol/testdata/inner
           diff -u testdata/sched /tmp/octovpn-protocol/testdata/sched
           diff -u testdata/dedup /tmp/octovpn-protocol/testdata/dedup
+          diff -u testdata/quality /tmp/octovpn-protocol/testdata/quality
           diff -u registry/metrics.json /tmp/octovpn-protocol/registry/metrics.json
           diff -u internal/hello/compatibility.json /tmp/octovpn-protocol/registry/compatibility.json
           diff -u vectors/faux /tmp/octovpn-protocol/vectors/faux

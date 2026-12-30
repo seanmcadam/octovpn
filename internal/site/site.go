@@ -21,6 +21,7 @@ import (
 	"github.com/seanmcadam/octovpn/internal/hello"
 	"github.com/seanmcadam/octovpn/internal/log"
 	"github.com/seanmcadam/octovpn/internal/metrics"
+	"github.com/seanmcadam/octovpn/internal/msgcode"
 	"github.com/seanmcadam/octovpn/internal/path"
 	"github.com/seanmcadam/octovpn/internal/sched"
 	"github.com/seanmcadam/octovpn/internal/wire"
@@ -31,6 +32,13 @@ const (
 	MetricRouted = "site_packets_routed_total"
 	// MetricDrops is site_drops_total{site,reason}.
 	MetricDrops = "site_drops_total"
+	// MetricSiteState is site_state{site}.
+	MetricSiteState = "site_state"
+
+	// SiteOK, SiteDegraded, and SiteDown are site_state values.
+	SiteOK       = 0
+	SiteDegraded = 1
+	SiteDown     = 2
 
 	reasonNoPath    = "no_path"
 	reasonSend      = "send"
@@ -72,21 +80,25 @@ type Runtime struct {
 
 // Site joins one remote site's paths and endpoints.
 type Site struct {
-	name     string
-	id       uint32
-	session  uint32
-	nextID   atomic.Uint64
-	paths    []*livePath
-	byID     map[uint32]*livePath
-	eps      []endpoint.Endpoint
-	sched    *sched.Scheduler
-	window   *dedup.Window
-	routed   *metrics.Counter
-	wasted   *metrics.Counter
-	drops    map[string]*metrics.Counter
-	reg      *metrics.Registry
-	logger   *log.Logger
-	endpoint endpoint.Options
+	name      string
+	id        uint32
+	session   uint32
+	nextID    atomic.Uint64
+	paths     []*livePath
+	byID      map[uint32]*livePath
+	eps       []endpoint.Endpoint
+	sched     *sched.Scheduler
+	window    *dedup.Window
+	routed    *metrics.Counter
+	wasted    *metrics.Counter
+	drops     map[string]*metrics.Counter
+	reg       *metrics.Registry
+	logger    *log.Logger
+	endpoint  endpoint.Options
+	siteState *metrics.Gauge
+	state     int
+	haveState bool
+	adaptive  bool
 }
 
 type livePath struct {
@@ -173,6 +185,11 @@ func openSite(cfg *config.Config, sc config.Site, opt Options, pathID *path.ID) 
 	if err != nil {
 		return nil, err
 	}
+	s.adaptive = true
+	if block := siteScheduler(cfg, sc); block != nil && block.Adaptive != nil {
+		s.adaptive = *block.Adaptive
+	}
+	s.sched.SetAdaptive(s.adaptive)
 	s.window, err = dedup.NewWindowLabels(opt.Registry, labels)
 	if err != nil {
 		return nil, err
@@ -188,6 +205,14 @@ func openSite(cfg *config.Config, sc config.Site, opt Options, pathID *path.ID) 
 			return nil, err
 		}
 		s.wasted = w
+		g, err := opt.Registry.Gauge(MetricSiteState, labels)
+		if err != nil {
+			return nil, err
+		}
+		s.siteState = g
+		s.state = SiteDown
+		s.haveState = true
+		g.Set(float64(SiteDown))
 		for _, reason := range []string{reasonNoPath, reasonSend, reasonEndpoint, reasonNotData, reasonSaturated, reasonNotReady} {
 			d, err := opt.Registry.Counter(MetricDrops, metrics.Labels{"site": sc.Name, "reason": reason})
 			if err != nil {
@@ -491,6 +516,7 @@ func (s *Site) observeAll() {
 		samples = append(samples, sampleOf(lp))
 	}
 	s.sched.ObserveAll(samples)
+	s.noteSiteState()
 }
 
 func sampleOf(lp *livePath) sched.Sample {
@@ -499,12 +525,74 @@ func sampleOf(lp *livePath) sched.Sample {
 	if lp.p.Closed() {
 		state = sched.StateDown
 	}
+	quality := st.Quality
+	if state != path.StateUp {
+		quality = path.QualityDown
+	}
 	return sched.Sample{
-		ID:      uint32(lp.p.ID()),
-		State:   state,
-		SRTT:    st.SRTT,
-		HaveRTT: st.HaveRTT,
-		Family:  lp.p.Family(),
+		ID:        uint32(lp.p.ID()),
+		State:     state,
+		SRTT:      st.SRTT,
+		HaveRTT:   st.HaveRTT,
+		Family:    lp.p.Family(),
+		Quality:   quality,
+		Completed: st.Completed,
+	}
+}
+
+// SiteState maps usable path count and 1+m_extra to site_state.
+func SiteState(usable, want int) int {
+	if usable <= 0 {
+		return SiteDown
+	}
+	if usable < want {
+		return SiteDegraded
+	}
+	return SiteOK
+}
+
+func siteStateName(state int) string {
+	switch state {
+	case SiteOK:
+		return "OK"
+	case SiteDegraded:
+		return "DEGRADED"
+	default:
+		return "DOWN"
+	}
+}
+
+func (s *Site) noteSiteState() {
+	usable := 0
+	for _, lp := range s.paths {
+		st := lp.p.Stats()
+		if lp.p.Closed() || st.State != path.StateUp {
+			continue
+		}
+		if s.adaptive {
+			if path.UsableBand(st.Quality) {
+				usable++
+			}
+			continue
+		}
+		usable++
+	}
+	next := SiteState(usable, s.sched.Want())
+	if s.siteState != nil {
+		s.siteState.Set(float64(next))
+	}
+	if !s.haveState {
+		s.state = next
+		s.haveState = true
+		return
+	}
+	if next == s.state {
+		return
+	}
+	from := s.state
+	s.state = next
+	if s.logger != nil {
+		s.logger.Warning(msgcode.SiteStateChange, "sched", "", "", "site", s.name, "from", siteStateName(from), "to", siteStateName(next))
 	}
 }
 

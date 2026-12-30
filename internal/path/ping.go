@@ -22,21 +22,31 @@ const (
 	MetricInFlightCap = "path_inflight_cap"
 	MetricLimiterRej  = "path_limiter_rejects_total"
 	MetricEvents      = "path_events_total"
+	MetricQuality     = "path_quality"
+	MetricQualityChg  = "path_quality_changes_total"
 
-	defaultPingInterval = time.Second
+	defaultPingInterval = usablePingInterval
 	defaultPongTimeout  = 3 * time.Second
 	defaultLostLimit    = 3
 	bandwidthWindow     = time.Second
 
-	rttAlpha  = 0.125
-	rttBeta   = 0.25
-	lossAlpha = 0.125
+	rttAlpha = 0.125
+	rttBeta  = 0.25
 )
 
 type pendingPing struct {
 	seq      uint32
 	ts       uint64
+	sent     time.Time
 	deadline time.Time
+}
+
+type pingHist struct {
+	sent     time.Time
+	pong     time.Time
+	havePong bool
+	lost     bool
+	done     bool
 }
 
 type liveness struct {
@@ -44,13 +54,16 @@ type liveness struct {
 	mu        sync.Mutex
 	seq       uint32
 	pending   map[uint32]pendingPing
+	hist      []pingHist
+	window    lossWindow
 	srtt      time.Duration
 	rttvar    time.Duration
 	haveRTT   bool
 	loss      float64
-	haveLoss  bool
+	band      int
 	consec    int
 	interval  time.Duration
+	fixedRate bool
 	timeout   time.Duration
 	lostLimit int
 	up        chan struct{}
@@ -60,15 +73,17 @@ type liveness struct {
 	lastRx    uint64
 	lastRate  time.Time
 
-	rttG   *metrics.Gauge
-	lossG  *metrics.Gauge
-	txBitG *metrics.Gauge
-	rxBitG *metrics.Gauge
-	sentC  *metrics.Counter
-	lostC  *metrics.Counter
-	inG    *metrics.Gauge
-	capG   *metrics.Gauge
-	rejC   *metrics.Counter
+	rttG    *metrics.Gauge
+	lossG   *metrics.Gauge
+	txBitG  *metrics.Gauge
+	rxBitG  *metrics.Gauge
+	sentC   *metrics.Counter
+	lostC   *metrics.Counter
+	inG     *metrics.Gauge
+	capG    *metrics.Gauge
+	rejC    *metrics.Counter
+	qualG   *metrics.Gauge
+	qualChg map[string]*metrics.Counter
 }
 
 func (p *Path) prepareLiveness(opt Options) error {
@@ -80,6 +95,7 @@ func (p *Path) prepareLiveness(opt Options) error {
 		return errCapTooSmall
 	}
 	interval := opt.PingInterval
+	fixed := interval > 0
 	if interval <= 0 {
 		interval = defaultPingInterval
 	}
@@ -103,10 +119,13 @@ func (p *Path) prepareLiveness(opt Options) error {
 		p:         p,
 		pending:   make(map[uint32]pendingPing),
 		interval:  interval,
+		fixedRate: fixed,
 		timeout:   timeout,
 		lostLimit: lost,
 		up:        make(chan struct{}, 1),
 		lastRate:  clock.Now(),
+		band:      QualityDown,
+		qualChg:   make(map[string]*metrics.Counter),
 	}
 	if err := live.register(opt.Registry, p.name, p.family, cap); err != nil {
 		return err
@@ -149,7 +168,11 @@ func (l *liveness) register(r *metrics.Registry, path, family string, cap int) e
 	if l.rejC, err = r.Counter(MetricLimiterRej, plain); err != nil {
 		return err
 	}
+	if l.qualG, err = r.Gauge(MetricQuality, plain); err != nil {
+		return err
+	}
 	l.capG.Set(float64(cap))
+	l.qualG.Set(float64(QualityDown))
 	return nil
 }
 
@@ -169,6 +192,7 @@ func (p *Path) liveLoop() {
 }
 
 func (l *liveness) noteUp() {
+	l.setQuality(QualityUP)
 	select {
 	case l.up <- struct{}{}:
 	default:
@@ -179,32 +203,44 @@ func (l *liveness) noteUp() {
 func (l *liveness) session() {
 	l.mu.Lock()
 	l.pending = make(map[uint32]pendingPing)
+	l.hist = nil
+	l.window.reset()
+	l.loss = 0
 	l.consec = 0
+	l.haveRTT = false
+	l.srtt = 0
+	l.rttvar = 0
 	l.mu.Unlock()
+	l.setQuality(QualityUP)
 	nextPing := l.p.clock.Now()
 	nextRate := l.p.clock.Now().Add(bandwidthWindow)
 	for {
 		if l.p.isClosed() || l.p.State() != StateUp {
+			l.setQuality(QualityDown)
 			return
 		}
 		now := l.p.clock.Now()
 		l.expire(now)
 		if l.p.State() != StateUp {
+			l.setQuality(QualityDown)
 			return
 		}
 		if !now.Before(nextPing) {
 			l.sendPing()
-			nextPing = now.Add(l.interval)
+			nextPing = now.Add(l.currentInterval())
 		}
 		if !now.Before(nextRate) {
 			l.sampleRate(now)
 			nextRate = now.Add(bandwidthWindow)
 		}
-		wait := l.interval
+		wait := l.currentInterval()
 		if d := nextPing.Sub(now); d > 0 && d < wait {
 			wait = d
 		}
 		if d := nextRate.Sub(now); d > 0 && d < wait {
+			wait = d
+		}
+		if d := l.nextDeadline(now); d > 0 && d < wait {
 			wait = d
 		}
 		if wait <= 0 {
@@ -212,10 +248,38 @@ func (l *liveness) session() {
 		}
 		select {
 		case <-l.p.closed:
+			l.setQuality(QualityDown)
 			return
 		case <-l.p.clock.After(wait):
 		}
 	}
+}
+
+func (l *liveness) currentInterval() time.Duration {
+	if l.fixedRate {
+		return l.interval
+	}
+	l.mu.Lock()
+	band := l.band
+	l.mu.Unlock()
+	return pingIntervalFor(band)
+}
+
+func (l *liveness) nextDeadline(now time.Time) time.Duration {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	var wait time.Duration
+	for _, pend := range l.pending {
+		// Expire strictly after the timeout so a Pong at exactly 3 s is on time.
+		d := pend.deadline.Add(time.Nanosecond).Sub(now)
+		if d <= 0 {
+			return time.Nanosecond
+		}
+		if wait == 0 || d < wait {
+			wait = d
+		}
+	}
+	return wait
 }
 
 func (l *liveness) sendPing() {
@@ -227,7 +291,9 @@ func (l *liveness) sendPing() {
 	l.seq++
 	seq := l.seq
 	ts := l.p.timestamp()
-	l.pending[seq] = pendingPing{seq: seq, ts: ts, deadline: l.p.clock.Now().Add(l.timeout)}
+	now := l.p.clock.Now()
+	l.pending[seq] = pendingPing{seq: seq, ts: ts, sent: now, deadline: now.Add(l.timeout)}
+	l.hist = append(l.hist, pingHist{sent: now})
 	l.mu.Unlock()
 	f := &wire.Frame{
 		Header: wire.Header{
@@ -250,6 +316,9 @@ func (l *liveness) sendPing() {
 	default:
 		l.mu.Lock()
 		delete(l.pending, seq)
+		if n := len(l.hist); n > 0 && l.hist[n-1].sent.Equal(now) && !l.hist[n-1].done {
+			l.hist = l.hist[:n-1]
+		}
 		l.mu.Unlock()
 		l.p.lim.Release()
 		l.p.noteSaturated()
@@ -290,14 +359,23 @@ func (l *liveness) reply(f *wire.Frame) {
 }
 
 func (l *liveness) onPong(f *wire.Frame) {
+	now := l.p.clock.Now()
 	l.mu.Lock()
 	pend, ok := l.pending[f.Ping.Sequence]
 	if !ok || pend.ts != f.Timestamp {
 		l.mu.Unlock()
 		return
 	}
+	if now.After(pend.deadline) {
+		l.mu.Unlock()
+		return
+	}
 	delete(l.pending, f.Ping.Sequence)
+	l.markPongLocked(pend.sent, now)
 	l.consec = 0
+	l.window.add(false)
+	completed, lost := l.window.completed(), l.window.lostCount()
+	l.loss = LossRatio(completed, lost)
 	l.mu.Unlock()
 	l.p.lim.Release()
 	l.noteInflight()
@@ -306,18 +384,27 @@ func (l *liveness) onPong(f *wire.Frame) {
 		rtt = 0
 	}
 	l.noteRTT(rtt)
-	l.noteLoss(0)
+	l.publishLoss()
+	l.refreshQuality()
 }
 
 func (l *liveness) expire(now time.Time) {
 	l.mu.Lock()
 	var lost []pendingPing
 	for seq, pend := range l.pending {
-		if !now.Before(pend.deadline) {
+		if now.After(pend.deadline) {
 			lost = append(lost, pend)
 			delete(l.pending, seq)
 		}
 	}
+	for _, pend := range lost {
+		l.markLostLocked(pend.sent)
+		l.window.add(true)
+		l.consec++
+	}
+	completed, lostN := l.window.completed(), l.window.lostCount()
+	l.loss = LossRatio(completed, lostN)
+	down := l.shouldDownLocked(now)
 	l.mu.Unlock()
 	for range lost {
 		l.p.lim.Release()
@@ -325,24 +412,109 @@ func (l *liveness) expire(now time.Time) {
 		if l.lostC != nil {
 			l.lostC.Inc()
 		}
-		l.noteLoss(1)
-		l.mu.Lock()
-		l.consec++
-		consec := l.consec
-		limit := l.lostLimit
-		l.mu.Unlock()
 		l.p.emit(EventLoss)
 		if l.p.logger != nil {
 			l.p.logger.Warning(msgcode.PathLoss, "path", "loss", "", "path", l.p.name)
 		}
-		if consec >= limit {
-			l.p.goDown("ping timeout")
+	}
+	if len(lost) > 0 {
+		l.publishLoss()
+		l.refreshQuality()
+	}
+	if down {
+		l.p.goDown("ping timeout")
+	}
+}
+
+func (l *liveness) shouldDownLocked(now time.Time) bool {
+	rate := livenessRate(l.band, 0, l.timeout)
+	if l.fixedRate {
+		rate = livenessRate(l.band, l.interval, l.timeout)
+	}
+	recs := make([]PingRecord, 0, len(l.hist))
+	origin := l.p.origin
+	for _, h := range l.hist {
+		rec := PingRecord{Sent: h.sent.Sub(origin)}
+		if h.havePong {
+			pong := h.pong.Sub(origin)
+			rec.Pong = &pong
+		}
+		recs = append(recs, rec)
+	}
+	if rate == "down" {
+		return l.consec >= l.lostLimit
+	}
+	return LifecycleDown(recs, now.Sub(origin), l.timeout, rate)
+}
+
+func (l *liveness) markPongLocked(sent, now time.Time) {
+	for i := range l.hist {
+		if l.hist[i].sent.Equal(sent) && !l.hist[i].done {
+			l.hist[i].havePong = true
+			l.hist[i].pong = now
+			l.hist[i].done = true
 			return
 		}
 	}
 }
 
+func (l *liveness) markLostLocked(sent time.Time) {
+	for i := range l.hist {
+		if l.hist[i].sent.Equal(sent) && !l.hist[i].done {
+			l.hist[i].lost = true
+			l.hist[i].done = true
+			return
+		}
+	}
+}
+
+func (l *liveness) refreshQuality() {
+	if l.p.State() != StateUp {
+		l.setQuality(QualityDown)
+		return
+	}
+	l.mu.Lock()
+	band := Classify(true, l.window.completed(), l.window.lostCount())
+	l.mu.Unlock()
+	l.setQuality(band)
+}
+
+func (l *liveness) setQuality(band int) {
+	l.mu.Lock()
+	prev := l.band
+	l.band = band
+	l.mu.Unlock()
+	if l.qualG != nil {
+		l.qualG.Set(float64(band))
+	}
+	if prev == band {
+		return
+	}
+	if l.p.reg != nil {
+		key := BandName(prev) + ">" + BandName(band)
+		c := l.qualChg[key]
+		if c == nil {
+			var err error
+			c, err = l.p.reg.Counter(MetricQualityChg, metrics.Labels{
+				"path": l.p.name,
+				"from": BandName(prev),
+				"to":   BandName(band),
+			})
+			if err == nil {
+				l.qualChg[key] = c
+			}
+		}
+		if c != nil {
+			c.Inc()
+		}
+	}
+	l.p.emit(EventQuality)
+}
+
 func (p *Path) goDown(reason string) {
+	if p.live != nil {
+		p.live.setQuality(QualityDown)
+	}
 	if p.hs != nil {
 		p.hs.setState(StateClosing)
 		p.hs.setState(StateDown)
@@ -376,14 +548,8 @@ func (l *liveness) noteRTT(sample time.Duration) {
 	l.p.emit(EventRTT)
 }
 
-func (l *liveness) noteLoss(sample float64) {
+func (l *liveness) publishLoss() {
 	l.mu.Lock()
-	if !l.haveLoss {
-		l.loss = sample
-		l.haveLoss = true
-	} else {
-		l.loss = (1-lossAlpha)*l.loss + lossAlpha*sample
-	}
 	loss := l.loss
 	l.mu.Unlock()
 	if l.lossG != nil {
@@ -466,6 +632,7 @@ func (p *Path) Stats() PathStats {
 		ID:      p.id,
 		State:   PathState(p.State()),
 		Updated: time.Now(),
+		Quality: QualityDown,
 	}
 	if p.clock != nil {
 		st.Updated = p.clock.Now()
@@ -486,7 +653,14 @@ func (p *Path) Stats() PathStats {
 		st.LossRatio = p.live.loss
 		st.TxBitsPerS = p.live.txBits
 		st.RxBitsPerS = p.live.rxBits
+		st.Quality = p.live.band
+		st.Completed = p.live.window.completed()
 		p.live.mu.Unlock()
+	} else if p.State() == StateUp {
+		st.Quality = QualityUP
+	}
+	if p.State() != StateUp {
+		st.Quality = QualityDown
 	}
 	return st
 }

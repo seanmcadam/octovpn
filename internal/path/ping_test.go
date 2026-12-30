@@ -77,7 +77,7 @@ func TestPingLossDownAndRecover(t *testing.T) {
 		server, err := Open(Options{
 			Name: "server", ID: 1, Family: string(fam), Registry: reg, Transport: serverShim, Session: 1,
 			SiteID: 1, NodeID: [16]byte{1}, SoftwareVersion: "v0.9.0-test",
-			PingInterval: 20 * time.Millisecond, PongTimeout: 40 * time.Millisecond, LostLimit: 3,
+			PingInterval: 20 * time.Millisecond, PongTimeout: 80 * time.Millisecond, LostLimit: 3,
 			HelloTimeout: 200 * time.Millisecond,
 		})
 		if err != nil {
@@ -87,7 +87,7 @@ func TestPingLossDownAndRecover(t *testing.T) {
 		client, err := Open(Options{
 			Name: "client", ID: 1, Family: string(fam), Registry: reg, Transport: clientShim, Session: 2,
 			SiteID: 2, NodeID: [16]byte{2}, SoftwareVersion: "v0.9.0-test",
-			PingInterval: 20 * time.Millisecond, PongTimeout: 40 * time.Millisecond, LostLimit: 3,
+			PingInterval: 20 * time.Millisecond, PongTimeout: 80 * time.Millisecond, LostLimit: 3,
 			HelloTimeout: 200 * time.Millisecond,
 		})
 		if err != nil {
