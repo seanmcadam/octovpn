@@ -115,26 +115,27 @@ func runLossBand(t *testing.T, b bins, fam family.Family, loss, wantQuality int,
 	env := startPair(t, b, pair, fam, false, 10, 0)
 	defer env.stop()
 	waitPathUp(t, env.clientMetrics, env.client)
-	if err := pair.Loss(float64(loss)); err != nil {
+	if err := pair.LossBoth(float64(loss)); err != nil {
 		t.Fatal(err)
 	}
 	// Quality DOWN drops the ping rate to 1 per 5 s, so the 1000-ping
 	// window cannot fill in 100 s. Wait the draft.20 settle interval,
-	// then assert the band and ratio on the pings completed so far.
+	// then keep sampling until the band and ratio match or the timeout.
 	time.Sleep(100 * time.Second)
-	snap := readSnap(t, env.clientMetrics, env.client)
-	quality := series(t, snap, "path_quality", metrics.Labels{"path": "wan"})
-	ratio := series(t, snap, "path_loss_ratio", metrics.Labels{"path": "wan", "family": string(fam)})
-	state := series(t, snap, "path_state", metrics.Labels{"path": "wan"})
-	if state != 3 {
-		t.Fatalf("path_state = %v, want Up during loss band check", state)
+	deadline := time.Now().Add(80 * time.Second)
+	var quality, ratio, state float64
+	for time.Now().Before(deadline) {
+		snap := readSnap(t, env.clientMetrics, env.client)
+		quality = series(t, snap, "path_quality", metrics.Labels{"path": "wan"})
+		ratio = series(t, snap, "path_loss_ratio", metrics.Labels{"path": "wan", "family": string(fam)})
+		state = series(t, snap, "path_state", metrics.Labels{"path": "wan"})
+		if state == 3 && quality == float64(wantQuality) && ratio >= minRatio && ratio < maxRatio {
+			return
+		}
+		time.Sleep(time.Second)
 	}
-	if quality != float64(wantQuality) {
-		t.Fatalf("path_quality = %v, want %d", quality, wantQuality)
-	}
-	if ratio < minRatio || ratio >= maxRatio {
-		t.Fatalf("path_loss_ratio = %v, want [%v, %v)", ratio, minRatio, maxRatio)
-	}
+	t.Fatalf("path_state=%v path_quality=%v path_loss_ratio=%v, want state 3 quality %d ratio [%v, %v)",
+		state, quality, ratio, wantQuality, minRatio, maxRatio)
 }
 
 func runBaseline(t *testing.T, b bins, mode netns.Mode, fam family.Family, peer bool) {

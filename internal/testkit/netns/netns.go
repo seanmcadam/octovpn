@@ -164,12 +164,20 @@ func (p *Pair) ListenAddr(family string, port int) string {
 
 // Delay adds one-way netem delay on the client veth egress.
 func (p *Pair) Delay(ms int) error {
-	return p.replaceNetem("delay", fmt.Sprintf("%dms", ms))
+	return p.replaceNetem(p.ClientNS, p.ClientVeth, "delay", fmt.Sprintf("%dms", ms))
 }
 
 // Loss adds one-way netem loss on the client veth egress. percent is 0-100.
 func (p *Pair) Loss(percent float64) error {
-	return p.replaceNetem("loss", fmt.Sprintf("%g%%", percent))
+	return p.replaceNetem(p.ClientNS, p.ClientVeth, "loss", fmt.Sprintf("%g%%", percent))
+}
+
+// LossBoth applies the same netem loss on both veth ends.
+func (p *Pair) LossBoth(percent float64) error {
+	if err := p.Loss(percent); err != nil {
+		return err
+	}
+	return p.replaceNetem(p.ServerNS, p.ServerVeth, "loss", fmt.Sprintf("%g%%", percent))
 }
 
 // ClearNetem deletes the client veth root qdisc.
@@ -177,9 +185,9 @@ func (p *Pair) ClearNetem() error {
 	return p.run.Run("ip", "netns", "exec", p.ClientNS, "tc", "qdisc", "del", "dev", p.ClientVeth, "root")
 }
 
-func (p *Pair) replaceNetem(kind, value string) error {
-	_ = p.ClearNetem()
-	return p.run.Run("ip", "netns", "exec", p.ClientNS, "tc", "qdisc", "add", "dev", p.ClientVeth, "root", "netem", kind, value)
+func (p *Pair) replaceNetem(ns, dev, kind, value string) error {
+	_ = p.run.Run("ip", "netns", "exec", ns, "tc", "qdisc", "del", "dev", dev, "root")
+	return p.run.Run("ip", "netns", "exec", ns, "tc", "qdisc", "add", "dev", dev, "root", "netem", kind, value)
 }
 
 // Command returns argv that runs name inside ns.

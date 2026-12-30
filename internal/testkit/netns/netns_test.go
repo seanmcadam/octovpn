@@ -102,7 +102,7 @@ func TestNetemAndExecCommand(t *testing.T) {
 	if err := p.Delay(80); err != nil {
 		t.Fatal(err)
 	}
-	if err := p.Loss(10); err != nil {
+	if err := p.LossBoth(10); err != nil {
 		t.Fatal(err)
 	}
 	text := strings.Join(run.cmds, "\n")
