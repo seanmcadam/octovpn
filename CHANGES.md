@@ -7,16 +7,33 @@ tag, and a fresh Unreleased section stays at the top.
 
 ## Unreleased
 
-- Add `internal/sched`, the M12 path scheduler. It ranks Up paths by
-  SRTT, selects `1+m` paths, and replaces a sampled incumbent only after
-  a challenger is faster by `max(10% of the incumbent SRTT, 2 ms)` for 3
-  consecutive samples. The package is not wired into the site loop.
+## v0.13.0 (M12) — 2026-12-30
+
+M12 is complete. This tag records the path scheduler and the re-pin to
+octovpn-protocol `v1.0.0-draft.15`.
+
+- Add `internal/sched`, the M12 path scheduler. It ranks Up and Probing
+  paths by SRTT, selects `1+m_extra` paths, and replaces a sampled
+  incumbent only after a challenger is faster by
+  `max(10% of the incumbent SRTT, 2 ms)` for 3 consecutive samples. A
+  sampled path replaces an unsampled incumbent immediately. The package
+  is not wired into the site loop.
+- Map `scheduler.redundancy` to `m_extra`: `n` is 0, `n+1` is 1, and
+  `n+m` is `m`. Invalid combinations keep the existing `OVPN-E2001`
+  errors.
+- Re-pin the message catalog, config schema, config fixtures,
+  compatibility table, and wire, inner, and scheduler vectors to
+  octovpn-protocol tag `v1.0.0-draft.15` (tag object
+  `00d336a50d20939c37d7fa82490f0bbcb3022ec5`, commit
+  `71a18e6829cba8ce495f2fdc4625d00fca66de1e`).
 - Raise the coverage baseline to the CI measurement of 88.2%.
 - Make the impair shim read loss, duplicate, and MTU under its lock.
   `SetLoss` could race `Send` on the path write loop.
 - Cover impair corner cases: invalid config, close, delay wake, and
   address accessors.
 - Raise the coverage baseline to the CI measurement of 87.9%.
+- Record M12 completion. The next tag is `v0.13.0`. Next implementation
+  work is M13.
 
 ## v0.12.0 (M11) — 2026-12-30
 

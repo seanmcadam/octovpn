@@ -22,7 +22,7 @@ var messagesJSON []byte
 var protocolTagFile string
 
 // ProtocolTag is the octovpn-protocol tag this catalog is pinned to.
-const ProtocolTag = "v1.0.0-draft.13"
+const ProtocolTag = "v1.0.0-draft.15"
 
 // Code is a catalog identifier such as OVPN-E6001.
 type Code string

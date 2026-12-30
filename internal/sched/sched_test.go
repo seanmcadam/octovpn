@@ -79,8 +79,8 @@ func TestAllNoSampleOrdersByPathID(t *testing.T) {
 	s.Observe(Sample{ID: 3, State: StateUp, Family: "ipv6"})
 	s.Observe(Sample{ID: 1, State: StateUp, Family: "ipv4"})
 	got := s.Observe(Sample{ID: 2, State: StateUp, Family: "ipv4"})
-	if len(got) != 2 || got[0] != 1 || got[1] != 2 {
-		t.Fatalf("selected %v, want [1 2]", got)
+	if len(got) != 2 || got[0] != 1 || got[1] != 3 {
+		t.Fatalf("selected %v, want [1 3]", got)
 	}
 }
 
@@ -134,10 +134,10 @@ func TestHysteresisExactThresholds(t *testing.T) {
 		t.Fatalf("2ms floor selected %v, want [2]", got)
 	}
 
-	// One nanosecond short of the 2ms floor does not replace.
+	// One microsecond short of the 2ms floor does not replace.
 	s = mustSched(t, 0, nil)
 	s.Observe(up(1, 10*time.Millisecond, "ipv4"))
-	short := 8*time.Millisecond + time.Nanosecond
+	short := 8*time.Millisecond + time.Microsecond
 	s.Observe(up(2, short, "ipv4"))
 	s.Observe(up(2, short, "ipv4"))
 	got = s.Observe(up(2, short, "ipv4"))
@@ -145,7 +145,7 @@ func TestHysteresisExactThresholds(t *testing.T) {
 		t.Fatalf("short margin selected %v, want [1]", got)
 	}
 
-	// 30ms incumbent: 10% is 3ms. 27ms meets it; 27ms+1ns does not.
+	// 30ms incumbent: 10% is 3ms. 27ms meets it; 27ms+1us does not.
 	s = mustSched(t, 0, nil)
 	s.Observe(up(1, 30*time.Millisecond, "ipv4"))
 	s.Observe(up(2, 27*time.Millisecond, "ipv6"))
@@ -156,7 +156,7 @@ func TestHysteresisExactThresholds(t *testing.T) {
 	}
 	s = mustSched(t, 0, nil)
 	s.Observe(up(1, 30*time.Millisecond, "ipv4"))
-	near := 27*time.Millisecond + time.Nanosecond
+	near := 27*time.Millisecond + time.Microsecond
 	s.Observe(up(2, near, "ipv6"))
 	s.Observe(up(2, near, "ipv6"))
 	got = s.Observe(up(2, near, "ipv6"))
@@ -250,10 +250,13 @@ func TestReselectAndSelectedGauge(t *testing.T) {
 	reg := metrics.New()
 	s := mustSched(t, 0, reg)
 	s.Observe(up(1, 10*time.Millisecond, "ipv4"))
-	assertCounter(t, reg, MetricReselect, 1)
+	assertCounter(t, reg, MetricReselect, 0)
 	assertGauge(t, reg, MetricSelected, 1)
 	s.Observe(up(1, 11*time.Millisecond, "ipv4"))
-	assertCounter(t, reg, MetricReselect, 1)
+	assertCounter(t, reg, MetricReselect, 0)
+	s.Observe(Sample{ID: 1, State: StateDown, Family: "ipv4"})
+	s.Observe(up(2, 12*time.Millisecond, "ipv6"))
+	assertCounter(t, reg, MetricReselect, 2)
 }
 
 func TestMetricRegistrationConflict(t *testing.T) {

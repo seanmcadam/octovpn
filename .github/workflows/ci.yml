@@ -59,6 +59,7 @@ jobs:
           diff -u testdata/config/config-invalid-codes.json /tmp/octovpn-protocol/schema/config-invalid-codes.json
           diff -u testdata/wire /tmp/octovpn-protocol/testdata/wire
           diff -u testdata/inner /tmp/octovpn-protocol/testdata/inner
+          diff -u testdata/sched /tmp/octovpn-protocol/testdata/sched
           diff -u internal/hello/compatibility.json /tmp/octovpn-protocol/registry/compatibility.json
 
       - name: octovpncfg validate fixtures
