@@ -80,6 +80,10 @@ func TestGracefulCloseLogsPathDown(t *testing.T) {
 		t.Fatal(err)
 	}
 	waitState(t, server, StateDown)
+	deadline := time.Now().Add(time.Second)
+	for time.Now().Before(deadline) && !cap.HasCode(msgcode.PathDown) {
+		time.Sleep(5 * time.Millisecond)
+	}
 	if !cap.HasCode(msgcode.PathDown) {
 		t.Fatalf("missing path-down log: %s", cap.Output())
 	}
