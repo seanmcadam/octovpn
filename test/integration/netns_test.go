@@ -115,7 +115,7 @@ func runLossBand(t *testing.T, b bins, fam family.Family, loss, wantQuality int,
 	env := startPair(t, b, pair, fam, false, 10, 0)
 	defer env.stop()
 	waitPathUp(t, env.clientMetrics, env.client)
-	if err := pair.LossBoth(float64(loss)); err != nil {
+	if err := pair.Loss(float64(loss)); err != nil {
 		t.Fatal(err)
 	}
 	// Quality DOWN drops the ping rate to 1 per 5 s, so the 1000-ping
