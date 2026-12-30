@@ -18,6 +18,8 @@ tag, and a fresh Unreleased section stays at the top.
   draft.18 selection and still report bands.
 - Export `path_quality{path}`, `path_quality_changes_total{path,from,to}`,
   and `site_state{site}`. Log `OVPN-W5006` on every site-state change.
+  `site_state` counts quality-usable paths when `adaptive` is true and
+  lifecycle-Up paths when `adaptive` is false.
 - Raise the default in-flight cap from 32 to 64 so a 20/s path can keep
   3 s of Pings in flight.
 - Re-pin the message catalog, config schema, metrics registry, and

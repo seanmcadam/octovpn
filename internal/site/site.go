@@ -569,9 +569,13 @@ func (s *Site) noteSiteState() {
 		if lp.p.Closed() || st.State != path.StateUp {
 			continue
 		}
-		if path.UsableBand(st.Quality) {
-			usable++
+		if s.adaptive {
+			if path.UsableBand(st.Quality) {
+				usable++
+			}
+			continue
 		}
+		usable++
 	}
 	next := SiteState(usable, s.sched.Want())
 	if s.siteState != nil {

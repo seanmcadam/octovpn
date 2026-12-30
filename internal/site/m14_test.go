@@ -96,6 +96,93 @@ func TestAdaptiveFalseSelectsLossyPath(t *testing.T) {
 	})
 }
 
+func TestAdaptiveFalseSiteState(t *testing.T) {
+	family.Dual(t, func(t *testing.T, underlay family.Family) {
+		requireFamily(t, underlay)
+		adaptive := false
+		serverCfg, clientCfg := multiPathConfigs(t, underlay, underlay, underlay, "n+1", 0)
+		serverCfg.Scheduler.Adaptive = &adaptive
+		clientCfg.Scheduler.Adaptive = &adaptive
+		serverCfg.Sites[0].Scheduler.Adaptive = &adaptive
+		clientCfg.Sites[0].Scheduler.Adaptive = &adaptive
+		clientCfg.Sites[0].Endpoints[0].Count = nil
+		var buf bytes.Buffer
+		lg, err := log.New(log.Options{Level: log.LevelWarning, Format: log.FormatText, Output: &buf, Version: "v0.16.0-test", Registry: metrics.New(), RingSize: 32})
+		if err != nil {
+			t.Fatal(err)
+		}
+		opt := shortLive()
+		opt.InFlightCap = 256
+		opt.Logger = lg
+		server, client, shim := openLossyPairLoss(t, serverCfg, clientCfg, "wan0", opt, 0)
+		defer closePair(server, client)
+		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+		defer cancel()
+		go server.rt.Run(ctx)
+		go client.rt.Run(ctx)
+		waitSiteState(t, ctx, client.reg, SiteOK)
+		if err := impair.SetLoss(shim, 0.04); err != nil {
+			t.Fatal(err)
+		}
+		waitPathQuality(t, ctx, client, "wan0", path.QualityMajorLoss)
+		waitSiteState(t, ctx, client.reg, SiteOK)
+		closed := 0
+		for _, p := range client.rt.Paths() {
+			if pathName(p) == "wan0" {
+				continue
+			}
+			if err := p.Close(); err != nil {
+				t.Fatal(err)
+			}
+			closed++
+			if closed == 1 {
+				break
+			}
+		}
+		waitSiteState(t, ctx, client.reg, SiteOK)
+		for _, p := range client.rt.Paths() {
+			if p.Closed() || pathName(p) == "wan0" {
+				continue
+			}
+			if err := p.Close(); err != nil {
+				t.Fatal(err)
+			}
+			break
+		}
+		waitSiteState(t, ctx, client.reg, SiteDegraded)
+		for _, p := range client.rt.Paths() {
+			if !p.Closed() {
+				if err := p.Close(); err != nil {
+					t.Fatal(err)
+				}
+			}
+		}
+		waitSiteState(t, ctx, client.reg, SiteDown)
+		logText := buf.String()
+		if !strings.Contains(logText, "OVPN-W5006") {
+			t.Fatalf("missing site-state-change log:\n%s", logText)
+		}
+		if !strings.Contains(logText, "DEGRADED") || !strings.Contains(logText, "DOWN") {
+			t.Fatalf("site-state log missing transitions:\n%s", logText)
+		}
+	})
+}
+
+func waitSiteState(t *testing.T, ctx context.Context, reg *metrics.Registry, want int) {
+	t.Helper()
+	for {
+		got, err := metricassert.Value(reg.Snapshot(), MetricSiteState, metrics.Labels{"site": "peer"})
+		if err == nil && got == float64(want) {
+			return
+		}
+		select {
+		case <-ctx.Done():
+			t.Fatalf("site_state = %v, want %d", got, want)
+		case <-time.After(10 * time.Millisecond):
+		}
+	}
+}
+
 func TestMajorLossExcludedThenReadmitted(t *testing.T) {
 	family.Dual(t, func(t *testing.T, underlay family.Family) {
 		requireFamily(t, underlay)

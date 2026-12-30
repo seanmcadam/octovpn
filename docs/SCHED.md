@@ -61,10 +61,13 @@ every eligible path and increments `sched_shortfall_total`.
 
 ## Site state
 
-`site_state{site}` is OK=0 when usable paths are at least `1+m_extra`,
-DEGRADED=1 when at least one usable path remains but fewer than
-`1+m_extra`, and DOWN=2 when no usable path remains. Each transition
-logs `OVPN-W5006` with `site`, `from`, and `to`.
+`site_state{site}` counts the paths that are eligible under the active
+selection rule. When `adaptive` is true, that is quality-usable paths.
+When `adaptive` is false, bands are report-only and the count is
+lifecycle-Up paths. OK=0 when that count is at least `1+m_extra`,
+DEGRADED=1 when the count is at least one but fewer than `1+m_extra`,
+and DOWN=2 when the count is zero. Each transition logs `OVPN-W5006`
+with `site`, `from`, and `to`.
 
 ## Metrics
 
