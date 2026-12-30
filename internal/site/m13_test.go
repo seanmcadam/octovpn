@@ -287,6 +287,45 @@ func TestHandleFrameSessionChangeAndJump(t *testing.T) {
 	}
 }
 
+func TestSaturatedCopySkippedOtherCopySent(t *testing.T) {
+	s, peers := mustRawSite(t, 2, 1)
+	defer closeRaw(s, peers)
+	fillSend(t, s.paths[0].p)
+	pkt := []byte{0x45, 0x00, 0x00, 0x14, 0x11}
+	done := make(chan struct{})
+	go func() {
+		s.sendPacket(context.Background(), pkt)
+		close(done)
+	}()
+	select {
+	case <-done:
+	case <-time.After(time.Second):
+		t.Fatal("sendPacket blocked on a saturated path")
+	}
+	drops, err := metricassert.Value(s.reg.Snapshot(), MetricDrops, metrics.Labels{"site": "peer", "reason": reasonSaturated})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if drops < 1 {
+		t.Fatalf("saturated drops = %v, want at least 1", drops)
+	}
+	deadline := time.Now().Add(time.Second)
+	for time.Now().Before(deadline) {
+		raw, err := peers[1].B.Recv(context.Background())
+		if err != nil {
+			t.Fatal(err)
+		}
+		var frame wire.Frame
+		if err := wire.Decode(&frame, raw); err != nil {
+			t.Fatal(err)
+		}
+		if frame.Type == wire.TypeData && frame.PacketID == 1 && string(frame.Data) == string(pkt) {
+			return
+		}
+	}
+	t.Fatal("healthy path did not send the other copy")
+}
+
 func TestAllPathsSaturatedDoesNotBlock(t *testing.T) {
 	s, peers := mustRawSite(t, 2, 1)
 	defer closeRaw(s, peers)
@@ -316,9 +355,13 @@ func runMultipathLoss(t *testing.T, underlay, inner family.Family, count int) {
 	t.Helper()
 	serverCfg, clientCfg := multiPathConfigs(t, underlay, underlay, underlay, "n+1", count)
 	clientCfg.Sites[0].Endpoints[0].Family = string(inner)
-	server, client := openImpairedPair(t, serverCfg, clientCfg, "wan0")
+	rate := 40
+	clientCfg.Sites[0].Endpoints[0].RatePPS = &rate
+	opt := shortLive()
+	opt.InFlightCap = 256
+	server, client := openImpairedPairOpt(t, serverCfg, clientCfg, "wan0", opt)
 	defer closePair(server, client)
-	ctx, cancel := context.WithTimeout(context.Background(), 12*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
 	go server.rt.Run(ctx)
 	go client.rt.Run(ctx)

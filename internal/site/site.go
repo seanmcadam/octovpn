@@ -521,55 +521,25 @@ func (s *Site) sendPacket(ctx context.Context, pkt []byte) {
 		flags = wire.FlagRedundantCopy
 	}
 	sent := 0
-	pending := append([]uint32(nil), selected...)
-	for attempt := 0; attempt < 50 && len(pending) > 0; attempt++ {
-		var retry []uint32
-		for _, pathID := range pending {
-			lp := s.byID[pathID]
-			if lp == nil || lp.p.Closed() {
-				s.drop(reasonSend)
-				continue
-			}
-			err := lp.p.Send(ctx, dataCopy(s.session, id, lp.p.ID(), flags, pkt))
-			if err == nil {
-				sent++
-				continue
-			}
-			if errors.Is(err, context.Canceled) {
-				return
-			}
-			if errors.Is(err, path.ErrSaturated) || errors.Is(err, path.ErrNotReady) {
-				retry = append(retry, pathID)
-				continue
-			}
-			s.drop(reasonSend)
-		}
-		pending = retry
-		if len(pending) == 0 {
-			break
-		}
-		select {
-		case <-ctx.Done():
-			return
-		case <-time.After(time.Millisecond):
-		}
-	}
-	for _, pathID := range pending {
+	for _, pathID := range selected {
 		lp := s.byID[pathID]
 		if lp == nil || lp.p.Closed() {
 			s.drop(reasonSend)
 			continue
 		}
 		err := lp.p.Send(ctx, dataCopy(s.session, id, lp.p.ID(), flags, pkt))
-		switch {
-		case err == nil:
+		if err == nil {
 			sent++
+			continue
+		}
+		if errors.Is(err, context.Canceled) {
+			return
+		}
+		switch {
 		case errors.Is(err, path.ErrSaturated):
 			s.drop(reasonSaturated)
 		case errors.Is(err, path.ErrNotReady):
 			s.drop(reasonNotReady)
-		case errors.Is(err, context.Canceled):
-			return
 		default:
 			s.drop(reasonSend)
 		}

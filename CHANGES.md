@@ -44,9 +44,6 @@ Packet ID, wired dedup, and the re-pin to octovpn-protocol
   normative.
 - Add a test that compares emitted metric label sets with
   `registry/metrics.json`.
-- Retry a saturated or not-ready copy for up to 50 ms before counting
-  the drop, so a brief full queue does not lose the packet when the
-  other selected path is impaired.
 - Raise the coverage baseline to the measurement of 88.5%.
 - Record M13 completion. The next tag is `v0.15.0`. Next implementation
   work is M14, which ships as `v0.16.0`.
