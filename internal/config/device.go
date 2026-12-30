@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"path/filepath"
 )
 
 // Device is an OS tun/tap name or a faux device object.
@@ -66,6 +67,37 @@ func (d *Device) UnmarshalJSON(raw []byte) error {
 		return nil
 	}
 	return fmt.Errorf("device must be a string or a faux device object")
+}
+
+// resolveFauxPaths rewrites relative inject, capture, and expect paths.
+// Absolute paths stay as-is. A relative path joins base, which Load sets
+// to the config file directory. The process working directory is not used.
+func resolveFauxPaths(cfg *Config, base string) {
+	if cfg == nil {
+		return
+	}
+	resolve := func(eps []Endpoint) {
+		for i := range eps {
+			faux := eps[i].Device.Faux
+			if faux == nil {
+				continue
+			}
+			faux.Inject = resolveFauxPath(base, faux.Inject)
+			faux.Capture = resolveFauxPath(base, faux.Capture)
+			faux.Expect = resolveFauxPath(base, faux.Expect)
+		}
+	}
+	resolve(cfg.Endpoints)
+	for i := range cfg.Sites {
+		resolve(cfg.Sites[i].Endpoints)
+	}
+}
+
+func resolveFauxPath(base, p string) string {
+	if p == "" || filepath.IsAbs(p) || base == "" {
+		return p
+	}
+	return filepath.Join(base, p)
 }
 
 // MarshalJSON writes a device name string or a faux device object.

@@ -61,12 +61,18 @@ jobs:
           diff -u testdata/inner /tmp/octovpn-protocol/testdata/inner
           diff -u testdata/sched /tmp/octovpn-protocol/testdata/sched
           diff -u internal/hello/compatibility.json /tmp/octovpn-protocol/registry/compatibility.json
+          git clone --depth 1 --branch v1.0.0-draft.16 https://github.com/seanmcadam/octovpn-protocol.git /tmp/octovpn-protocol-faux
+          diff -u vectors/faux /tmp/octovpn-protocol-faux/vectors/faux
 
       - name: octovpncfg validate fixtures
         run: |
           for f in testdata/config/examples/valid-*.json; do
+            case "$f" in
+              */valid-fauxtun.json|*/valid-fauxtap.json) continue ;;
+            esac
             ./octovpncfg validate "$f"
           done
+          go test ./internal/config -run 'TestProtocolFixtures|TestFauxDeviceFixtures'
 
       - name: libcap for preflight setcap check
         run: sudo apt-get update && sudo apt-get install -y libcap2-bin

@@ -1,8 +1,20 @@
 # Endpoints
 
-`internal/endpoint` is the M6 L4 layer: loop, sink, and generator. The
-same types run in the daemon from config and in `octovpn-peer`. The
-package opens no sockets. UDP belongs to M7. TCP belongs to M17.
+`internal/endpoint` is the L4 layer: loop, sink, generator, and
+`fauxtun`. The same types run in the daemon from config and in
+`octovpn-peer`. The package opens no sockets. UDP belongs to M7. TCP
+belongs to M17. OS TUN lands later. A `tun` endpoint with
+`device.type` `fauxtun` opens the unprivileged stand-in.
+
+Faux inject and capture are JSON lines `{"t_us","hex"}`. `hex` is
+lowercase with no `0x` prefix. Equal consecutive `t_us` values are
+allowed. A decrease is `OVPN-E2013`. Relative inject, capture, and
+expect paths resolve against the config file directory. An accepted
+inject frame is a device read. An invalid inject frame is dropped and
+not captured. Loopback capture `t_us` is the inject offset of the frame
+that produced the write. A live capture uses microseconds since device
+start. `ordered` match compares `t_us` and `hex`. `set` match compares
+the multiset of `hex` values.
 
 ## Shapes
 

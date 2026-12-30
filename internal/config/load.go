@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"path/filepath"
 
 	"github.com/santhosh-tekuri/jsonschema/v6"
 	"github.com/seanmcadam/octovpn/internal/msgcode"
@@ -21,11 +22,36 @@ func Load(path string) (*Config, error) {
 	if err != nil {
 		return nil, Issues{issue(msgcode.InvalidConfig, path, err.Error())}
 	}
-	return Parse(raw)
+	base, err := filepath.Abs(filepath.Dir(path))
+	if err != nil {
+		return nil, Issues{issue(msgcode.InvalidConfig, path, err.Error())}
+	}
+	return parse(raw, base)
+}
+
+// LoadWithBase reads path and resolves relative faux paths against base.
+// Production Load uses the config file directory. Tests use this to
+// validate pinned fixtures whose inject paths are relative to the
+// protocol repository root.
+func LoadWithBase(path, base string) (*Config, error) {
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		return nil, Issues{issue(msgcode.InvalidConfig, path, err.Error())}
+	}
+	abs, err := filepath.Abs(base)
+	if err != nil {
+		return nil, Issues{issue(msgcode.InvalidConfig, base, err.Error())}
+	}
+	return parse(raw, abs)
 }
 
 // Parse validates raw JSON and returns the decoded document without defaults.
+// Relative faux paths stay relative; callers that load a file should use Load.
 func Parse(raw []byte) (*Config, error) {
+	return parse(raw, "")
+}
+
+func parse(raw []byte, base string) (*Config, error) {
 	inst, err := jsonschema.UnmarshalJSON(bytes.NewReader(raw))
 	if err != nil {
 		return nil, Issues{issue(msgcode.InvalidConfig, "$", "invalid JSON: "+err.Error())}
@@ -42,6 +68,7 @@ func Parse(raw []byte) (*Config, error) {
 	if err := dec.Decode(&cfg); err != nil {
 		return nil, Issues{issue(msgcode.InvalidConfig, "$", err.Error())}
 	}
+	resolveFauxPaths(&cfg, base)
 	if issues := semantic(&cfg); len(issues) > 0 {
 		return nil, issues
 	}

@@ -7,6 +7,19 @@ tag, and a fresh Unreleased section stays at the top.
 
 ## Unreleased
 
+- Add `fauxtun` in `internal/endpoint`. A `tun` endpoint whose device
+  type is `fauxtun` injects JSON-lines frames, captures site writes, and
+  checks an optional expect file. Invalid inject frames are dropped,
+  counted in `fauxtun_invalid_total{reason}`, and logged as
+  `OVPN-W9004`. A decrease in inject `t_us` is `OVPN-E2013`. A missing
+  inject file is `OVPN-E2001`. Relative faux paths resolve against the
+  config file directory. `ApplyDefaults` fills faux `mtu` 1500.
+  Faux vectors are vendored from octovpn-protocol tag
+  `v1.0.0-draft.16` (tag object
+  `54c947e03cdef9248d5670141327d485b643df95`, commit
+  `edd876cd5e51f474b0c40530fb5babb371ec64e2`). The rest of the protocol
+  pin stays `v1.0.0-draft.15`.
+
 ## v0.13.0 (M12) — 2026-12-30
 
 M12 is complete. This tag records the path scheduler and the re-pin to

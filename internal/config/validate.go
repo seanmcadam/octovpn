@@ -181,15 +181,17 @@ func checkFauxDevice(path string, ep Endpoint) Issues {
 	if faux.Inject != "" {
 		out = append(out, checkFauxInjectOrder(path+".device.inject", faux.Inject)...)
 	}
+	if faux.Expect != "" {
+		if _, err := os.Stat(faux.Expect); err != nil {
+			out = append(out, issue(msgcode.InvalidConfig, path+".device.expect", err.Error()))
+		}
+	}
 	return out
 }
 
 func checkFauxInjectOrder(path, file string) Issues {
 	f, err := os.Open(file)
 	if err != nil {
-		if os.IsNotExist(err) {
-			return nil
-		}
 		return Issues{issue(msgcode.InvalidConfig, path, err.Error())}
 	}
 	defer f.Close()
@@ -205,9 +207,13 @@ func checkFauxInjectOrder(path, file string) Issues {
 		}
 		var rec struct {
 			TUs uint64 `json:"t_us"`
+			Hex string `json:"hex"`
 		}
 		if err := json.Unmarshal(line, &rec); err != nil {
 			return Issues{issue(msgcode.InvalidConfig, path, err.Error())}
+		}
+		if !lowercaseHex(rec.Hex) {
+			return Issues{issue(msgcode.InvalidConfig, path, fmt.Sprintf("hex must be lowercase hexadecimal at line %d", lineNo))}
 		}
 		if have && rec.TUs < prev {
 			return Issues{issue(msgcode.FauxScriptOrder, path, fmt.Sprintf("t_us decreases at line %d", lineNo))}
@@ -219,6 +225,20 @@ func checkFauxInjectOrder(path, file string) Issues {
 		return Issues{issue(msgcode.InvalidConfig, path, err.Error())}
 	}
 	return nil
+}
+
+func lowercaseHex(s string) bool {
+	if len(s)%2 != 0 {
+		return false
+	}
+	for i := 0; i < len(s); i++ {
+		c := s[i]
+		if c >= '0' && c <= '9' || c >= 'a' && c <= 'f' {
+			continue
+		}
+		return false
+	}
+	return true
 }
 
 func checkGenerator(path string, ep Endpoint) Issues {

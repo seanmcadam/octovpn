@@ -23,12 +23,12 @@ func examplesDir(t *testing.T) string {
 }
 
 func TestProtocolFixtures(t *testing.T) {
+	codes := invalidCodes(t)
 	dir := examplesDir(t)
 	entries, err := os.ReadDir(dir)
 	if err != nil {
 		t.Fatal(err)
 	}
-	codes := invalidCodes(t)
 	var sawValid, sawInvalid bool
 	for _, e := range entries {
 		name := e.Name()
@@ -37,7 +37,12 @@ func TestProtocolFixtures(t *testing.T) {
 		}
 		t.Run(name, func(t *testing.T) {
 			path := filepath.Join(dir, name)
-			_, err := Load(path)
+			var err error
+			if name == "valid-fauxtun.json" || name == "valid-fauxtap.json" {
+				_, err = LoadWithBase(path, filepath.Join("..", ".."))
+			} else {
+				_, err = Load(path)
+			}
 			switch {
 			case strings.HasPrefix(name, "valid-"):
 				sawValid = true
