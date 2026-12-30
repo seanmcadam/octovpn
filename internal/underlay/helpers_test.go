@@ -7,6 +7,7 @@ import (
 	"errors"
 	"net"
 	"os"
+	"runtime"
 	"syscall"
 	"testing"
 	"time"
@@ -184,16 +185,13 @@ func TestConcurrentRecvAndCancel(t *testing.T) {
 		}()
 		<-started
 		deadline := time.Now().Add(2 * time.Second)
-		var concurrent error
-		for time.Now().Before(deadline) {
-			_, concurrent = u.Recv(context.Background())
-			if concurrent != nil && concurrent.Error() == "underlay: concurrent Recv" {
-				break
-			}
-			if concurrent == nil {
-				t.Fatal("second Recv returned a datagram")
-			}
+		for !u.reading.Load() && time.Now().Before(deadline) {
+			runtime.Gosched()
 		}
+		if !u.reading.Load() {
+			t.Fatal("first Recv did not start")
+		}
+		_, concurrent := u.Recv(context.Background())
 		if concurrent == nil || concurrent.Error() != "underlay: concurrent Recv" {
 			t.Fatalf("concurrent Recv err = %v", concurrent)
 		}
