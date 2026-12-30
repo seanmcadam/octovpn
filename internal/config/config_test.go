@@ -331,6 +331,22 @@ func TestWriteSelfSigned(t *testing.T) {
 	if err := parsed.CheckSignature(parsed.SignatureAlgorithm, parsed.RawTBSCertificate, parsed.Signature); err != nil {
 		t.Fatal(err)
 	}
+	if err := WriteSelfSigned("", key, nil); err == nil {
+		t.Fatal("empty cert path accepted")
+	}
+	if err := WriteSelfSigned(cert, "", nil); err == nil {
+		t.Fatal("empty key path accepted")
+	}
+	if err := WriteSelfSigned(cert, key, nil); err != nil {
+		t.Fatal(err)
+	}
+	missing := filepath.Join(dir, "missing")
+	if err := WriteSelfSigned(filepath.Join(missing, "api.crt"), key, nil); err == nil {
+		t.Fatal("missing cert directory accepted")
+	}
+	if err := WriteSelfSigned(cert, filepath.Join(missing, "api.key"), nil); err == nil {
+		t.Fatal("missing key directory accepted")
+	}
 }
 
 func TestSchemaPinMatchesVendoredFile(t *testing.T) {

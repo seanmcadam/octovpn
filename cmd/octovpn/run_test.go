@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"sync"
 	"syscall"
 	"testing"
 	"time"
@@ -188,6 +189,88 @@ func TestDebugDumpRedactsKey(t *testing.T) {
 	}
 	if !bytes.Contains(stdout.Bytes(), []byte("redacted")) {
 		t.Fatalf("dump missing redaction:\n%s", stdout.String())
+	}
+}
+
+func TestWriteMetricsErrors(t *testing.T) {
+	c := &cli{reg: metrics.New()}
+	if err := metrics.RegisterProcess(c.reg, version.String(), version.Commit, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	if err := c.writeMetrics(); err != nil {
+		t.Fatal(err)
+	}
+	c.metricsPath = filepath.Join(t.TempDir(), "missing", "metrics.json")
+	if err := c.writeMetrics(); err == nil {
+		t.Fatal("missing metrics directory accepted")
+	}
+}
+
+func TestDebugDumpOutErrors(t *testing.T) {
+	var stdout, stderr bytes.Buffer
+	out := filepath.Join(t.TempDir(), "missing", "dump.json")
+	if code := run([]string{"debug-dump", "-out", out}, &stdout, &stderr); code != 1 {
+		t.Fatalf("debug-dump exit %d stderr %q", code, stderr.String())
+	}
+}
+
+func TestWriteMetricsConcurrentReadersSeeValidJSON(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "metrics.json")
+	c := &cli{reg: metrics.New(), metricsPath: path}
+	if err := metrics.RegisterProcess(c.reg, version.String(), version.Commit, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	if err := c.writeMetrics(); err != nil {
+		t.Fatal(err)
+	}
+
+	errCh := make(chan error, 1)
+	done := make(chan struct{})
+	var wg sync.WaitGroup
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		defer close(done)
+		for i := 0; i < 100; i++ {
+			if err := c.writeMetrics(); err != nil {
+				errCh <- err
+				return
+			}
+		}
+	}()
+
+	for {
+		raw, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(raw) == 0 {
+			t.Fatal("reader saw an empty metrics snapshot")
+		}
+		var snap struct {
+			Version string `json:"version"`
+			Series  []any  `json:"series"`
+		}
+		if err := json.Unmarshal(raw, &snap); err != nil {
+			t.Fatalf("reader saw invalid JSON %q: %v", raw, err)
+		}
+		if snap.Version == "" || len(snap.Series) == 0 {
+			t.Fatalf("snapshot = %#v", snap)
+		}
+		select {
+		case err := <-errCh:
+			t.Fatal(err)
+		case <-done:
+			wg.Wait()
+			select {
+			case err := <-errCh:
+				t.Fatal(err)
+			default:
+			}
+			return
+		default:
+		}
 	}
 }
 

@@ -13,6 +13,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/seanmcadam/octovpn/internal/atomicfile"
 	"github.com/seanmcadam/octovpn/internal/config"
 	"github.com/seanmcadam/octovpn/internal/priv"
 )
@@ -182,7 +183,7 @@ func cmdSet(args []string, stderr io.Writer) int {
 		fmt.Fprintf(stderr, "octovpncfg: %v\n", err)
 		return 1
 	}
-	if err := os.WriteFile(args[0], out, 0o644); err != nil {
+	if err := atomicfile.Write(args[0], out, 0o644); err != nil {
 		fmt.Fprintf(stderr, "octovpncfg: %v\n", err)
 		return 1
 	}

@@ -48,7 +48,8 @@ octovpn-peer --mode loop|sink|generator [--stdio] [--metrics FILE]
 
 `--stdio` exchanges 2-byte length-prefixed packets on stdin and stdout so
 tests can drive the peer without sockets. `--metrics FILE` writes the
-pretty JSON registry snapshot.
+pretty JSON registry snapshot. The file is replaced atomically: a temp
+file in the same directory is synced and renamed over `FILE`.
 
 ## Metrics
 
