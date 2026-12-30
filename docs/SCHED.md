@@ -4,6 +4,14 @@
 family-independent. The site loop owns one scheduler per remote site
 and sends copies on the current selection.
 
+## Config
+
+`scheduler.adaptive` defaults to true. Quality thresholds, the 1000-ping
+window, and ping rates are fixed spec constants. The reserved keys
+`demote_loss_ratio`, `recover_loss_ratio`, `target_loss_ratio`,
+`adapt_hold`, and `rank_hysteresis` stay rejected (`OVPN-E2007`).
+Adaptive raise and lower of `m` is deferred.
+
 ## Redundancy
 
 `scheduler.redundancy` maps to `m_extra`:

@@ -23,8 +23,9 @@ are in M9.
   Overhead is 28 bytes on IPv4 and 48 bytes on IPv6.
 
 `path.Open` runs the M8 Hello exchange by default, including the
-`OVPN-W3003` Data-before-Hello gate. After Up, the path runs M9 ping
-and the shared in-flight limiter. `Options.Raw` keeps the M7 raw-frame
+`OVPN-W3003` Data-before-Hello gate. After Up, the path runs ping,
+quality bands, and the shared in-flight limiter. Quality, ping rates,
+and the 3 s liveness rule are in [`docs/PING.md`](PING.md). `Options.Raw` keeps the M7 raw-frame
 behavior for framing tests. `Close` sends Close code 0 once, best-effort,
 when the path is Up, Hello, or Connecting, then closes the transport. A
 received Close code 0 takes the path Down immediately, including during

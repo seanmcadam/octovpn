@@ -62,12 +62,19 @@ func TestMultipathFauxTun(t *testing.T) {
 						Type: "fauxtun", Inject: inject, Capture: capture, MTU: &mtu,
 					}},
 				}
-				server, client := openImpairedPair(t, serverCfg, clientCfg, "wan0")
+				opt := shortLive()
+				opt.InFlightCap = 256
+				server, client, shim := openLossyPair(t, serverCfg, clientCfg, "wan0", opt)
 				defer closePair(server, client)
-				ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+				ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 				defer cancel()
 				go server.rt.Run(ctx)
 				go client.rt.Run(ctx)
+				waitMetric(t, ctx, client.reg, sched.MetricSelected, metrics.Labels{"site": "peer"}, 2)
+				waitMetric(t, ctx, server.reg, sched.MetricSelected, metrics.Labels{"site": "peer"}, 2)
+				if err := impair.SetLoss(shim, 0.5); err != nil {
+					t.Fatal(err)
+				}
 				waitMetric(t, ctx, client.reg, "fauxtun_captured_total", nil, 8)
 			})
 		}
@@ -162,7 +169,7 @@ func TestSinglePathClearsRedundantFlag(t *testing.T) {
 		listen := freeUDP(t, fam)
 		serverPath, err := path.Open(path.Options{
 			Name: "server", ID: 1, Role: "server", Listen: listen,
-			SiteID: 200, NodeID: [16]byte{2}, SoftwareVersion: "v0.15.0-test",
+			SiteID: 200, NodeID: [16]byte{2}, SoftwareVersion: "v0.16.0-test",
 			Session: 9,
 		})
 		if err != nil {
@@ -171,7 +178,7 @@ func TestSinglePathClearsRedundantFlag(t *testing.T) {
 		defer serverPath.Close()
 		clientCfg := siteConfig(100, 200, "client", "", listen, "generator", "gen0", string(fam), 1000, 3)
 		reg := metrics.New()
-		rt, err := Open(clientCfg, Options{Registry: reg, NodeID: [16]byte{1}, SoftwareVersion: "v0.15.0-test"})
+		rt, err := Open(clientCfg, Options{Registry: reg, NodeID: [16]byte{1}, SoftwareVersion: "v0.16.0-test"})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -216,7 +223,7 @@ func TestCopiesShareSessionAndPacketID(t *testing.T) {
 			listens[i] = freeUDP(t, fam)
 			p, err := path.Open(path.Options{
 				Name: "server", ID: path.ID(i + 1), Role: "server", Listen: listens[i],
-				SiteID: 200, NodeID: [16]byte{2}, SoftwareVersion: "v0.15.0-test", Session: 9,
+				SiteID: 200, NodeID: [16]byte{2}, SoftwareVersion: "v0.16.0-test", Session: 9,
 			})
 			if err != nil {
 				t.Fatal(err)
@@ -226,7 +233,7 @@ func TestCopiesShareSessionAndPacketID(t *testing.T) {
 			clientCfg.Sites[0].Paths[i].Remote = listens[i]
 		}
 		reg := metrics.New()
-		rt, err := Open(clientCfg, Options{Registry: reg, NodeID: [16]byte{1}, SoftwareVersion: "v0.15.0-test"})
+		rt, err := Open(clientCfg, Options{Registry: reg, NodeID: [16]byte{1}, SoftwareVersion: "v0.16.0-test"})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -506,11 +513,11 @@ func openLossyPairLoss(t *testing.T, serverCfg, clientCfg *config.Config, lossy 
 	sopt := live
 	sopt.Registry = sreg
 	sopt.NodeID = [16]byte{2}
-	sopt.SoftwareVersion = "v0.15.0-test"
+	sopt.SoftwareVersion = "v0.16.0-test"
 	copt := live
 	copt.Registry = creg
 	copt.NodeID = [16]byte{1}
-	copt.SoftwareVersion = "v0.15.0-test"
+	copt.SoftwareVersion = "v0.16.0-test"
 	var shim testkit.Transport
 	if lossy != "" {
 		copt.WrapTransport = func(name string, tr path.Transport) (path.Transport, error) {
