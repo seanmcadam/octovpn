@@ -1,0 +1,14 @@
+{
+  "site_id": 100,
+  "endpoints": [
+    {
+      "name": "bad0",
+      "type": "tap",
+      "device": {
+        "type": "fauxtun",
+        "inject": "inject.jsonl",
+        "capture": "capture.jsonl"
+      }
+    }
+  ]
+}

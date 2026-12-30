@@ -1,6 +1,6 @@
 # Message catalog
 
-Generated from `internal/msgcode/messages.json`, vendored from [octovpn-protocol](https://github.com/seanmcadam/octovpn-protocol) tag `v1.0.0-draft.10`. Do not edit by hand; run `go generate ./internal/msgcode`.
+Generated from `internal/msgcode/messages.json`, vendored from [octovpn-protocol](https://github.com/seanmcadam/octovpn-protocol) tag `v1.0.0-draft.13`. Do not edit by hand; run `go generate ./internal/msgcode`.
 
 Codes are append-only. A code never changes number or meaning and is never reused.
 
@@ -61,6 +61,9 @@ Codes are append-only. A code never changes number or meaning and is never reuse
 | `OVPN-E7008` | `site-id-loop` | error | hello | site id loop | path, site_id | v1.0.0-draft.8 |
 | `OVPN-E2011` | `local-site-id-conflict` | error | config | local site id conflict | site_id, site | v1.0.0-draft.9 |
 | `OVPN-E2012` | `state-dir-required` | error | config | state_dir required | state_dir | v1.0.0-draft.10 |
+| `OVPN-E2013` | `faux-script-order` | error | config | faux script order | path, index | v1.0.0-draft.11 |
+| `OVPN-W9004` | `fauxtun-invalid-frame` | warning | endpoint | fauxtun invalid frame | endpoint, reason | v1.0.0-draft.11 |
+| `OVPN-W9005` | `fauxtap-invalid-frame` | warning | endpoint | fauxtap invalid frame | endpoint, reason | v1.0.0-draft.11 |
 
 ## `OVPN-N1001`
 
@@ -281,4 +284,16 @@ A sites[].id equals the local site_id. The local site id and every remote site i
 ## `OVPN-E2012`
 
 state_dir is unset while the process is running as a non-root user outside systemd.
+
+## `OVPN-E2013`
+
+A faux inject script has a t_us value that decreases.
+
+## `OVPN-W9004`
+
+fauxtun dropped an invalid injected frame. The drop is counted and is not fatal.
+
+## `OVPN-W9005`
+
+fauxtap dropped an invalid injected frame. The drop is counted and is not fatal.
 

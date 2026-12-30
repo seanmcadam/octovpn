@@ -47,7 +47,7 @@ func tunCfg(precreated bool, device string) *config.Config {
 		Endpoints: []config.Endpoint{{
 			Name:       "octo0",
 			Type:       "tun",
-			Device:     device,
+			Device:     config.Device{OS: device},
 			Precreated: precreated,
 		}},
 	}
@@ -197,6 +197,25 @@ func TestCheckDegradedPrecreated(t *testing.T) {
 		t.Fatalf("create hint missing:\n%s", err.Error())
 	}
 	assertSnapshot(t, res, 0, 1, []string{"cap_net_admin"}, nil)
+}
+
+func TestCheckFauxEndpointSkipsDevice(t *testing.T) {
+	cfg := &config.Config{
+		Endpoints: []config.Endpoint{{
+			Name: "ft0",
+			Type: "tun",
+			Device: config.Device{Faux: &config.FauxDevice{
+				Type: "fauxtun", Inject: "in.jsonl", Capture: "out.jsonl",
+			}},
+		}},
+	}
+	res, err := Check(cfg, testOpts(Set{}, nil))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !res.OK || len(res.Missing) != 0 {
+		t.Fatalf("faux endpoint required caps: %+v", res)
+	}
 }
 
 func TestCheckPortBelow1024Only(t *testing.T) {

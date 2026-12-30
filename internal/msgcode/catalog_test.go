@@ -135,7 +135,7 @@ func TestFormatIncludesContext(t *testing.T) {
 }
 
 func TestProtocolTagPin(t *testing.T) {
-	if ProtocolTag != "v1.0.0-draft.10" {
+	if ProtocolTag != "v1.0.0-draft.13" {
 		t.Fatalf("ProtocolTag = %q", ProtocolTag)
 	}
 	raw, err := os.ReadFile("messages.json")

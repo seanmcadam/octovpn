@@ -373,6 +373,14 @@ func cloneEndpoints(in []Endpoint) []Endpoint {
 	for i, ep := range in {
 		out[i] = ep
 		out[i].Addresses = append([]string(nil), ep.Addresses...)
+		if ep.Device.Faux != nil {
+			faux := *ep.Device.Faux
+			if ep.Device.Faux.MTU != nil {
+				mtu := *ep.Device.Faux.MTU
+				faux.MTU = &mtu
+			}
+			out[i].Device.Faux = &faux
+		}
 		if ep.RouteTable != nil {
 			rt := *ep.RouteTable
 			if ep.RouteTable.number != nil {

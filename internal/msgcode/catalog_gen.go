@@ -61,6 +61,9 @@ const (
 	SiteIdLoop                  Code = "OVPN-E7008"
 	LocalSiteIdConflict         Code = "OVPN-E2011"
 	StateDirRequired            Code = "OVPN-E2012"
+	FauxScriptOrder             Code = "OVPN-E2013"
+	FauxtunInvalidFrame         Code = "OVPN-W9004"
+	FauxtapInvalidFrame         Code = "OVPN-W9005"
 )
 
 var generated = []Entry{
@@ -668,5 +671,38 @@ var generated = []Entry{
 		IntroducedIn: "v1.0.0-draft.10",
 		DeprecatedIn: "",
 		Description:  "state_dir is unset while the process is running as a non-root user outside systemd.",
+	},
+	{
+		Code:         FauxScriptOrder,
+		Name:         "faux-script-order",
+		Severity:     "error",
+		Subsystem:    "config",
+		Message:      "faux script order",
+		Context:      []string{"path", "index"},
+		IntroducedIn: "v1.0.0-draft.11",
+		DeprecatedIn: "",
+		Description:  "A faux inject script has a t_us value that decreases.",
+	},
+	{
+		Code:         FauxtunInvalidFrame,
+		Name:         "fauxtun-invalid-frame",
+		Severity:     "warning",
+		Subsystem:    "endpoint",
+		Message:      "fauxtun invalid frame",
+		Context:      []string{"endpoint", "reason"},
+		IntroducedIn: "v1.0.0-draft.11",
+		DeprecatedIn: "",
+		Description:  "fauxtun dropped an invalid injected frame. The drop is counted and is not fatal.",
+	},
+	{
+		Code:         FauxtapInvalidFrame,
+		Name:         "fauxtap-invalid-frame",
+		Severity:     "warning",
+		Subsystem:    "endpoint",
+		Message:      "fauxtap invalid frame",
+		Context:      []string{"endpoint", "reason"},
+		IntroducedIn: "v1.0.0-draft.11",
+		DeprecatedIn: "",
+		Description:  "fauxtap dropped an invalid injected frame. The drop is counted and is not fatal.",
 	},
 }

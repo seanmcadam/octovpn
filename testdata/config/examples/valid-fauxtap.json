@@ -1,0 +1,18 @@
+{
+  "site_id": 100,
+  "endpoints": [
+    {
+      "name": "fp0",
+      "type": "tap",
+      "device": {
+        "type": "fauxtap",
+        "inject": "vectors/faux/fauxtap-arp-request.jsonl",
+        "capture": "capture.jsonl",
+        "expect": "vectors/faux/fauxtap-arp-request.expect.jsonl",
+        "match": "ordered",
+        "mtu": 1500,
+        "mac": "02:11:22:33:44:55"
+      }
+    }
+  ]
+}
