@@ -11,6 +11,7 @@ tag, and a fresh Unreleased section stays at the top.
   `SetLoss` could race `Send` on the path write loop.
 - Cover impair corner cases: invalid config, close, delay wake, and
   address accessors.
+- Raise the coverage baseline to the CI measurement of 87.9%.
 
 ## v0.12.0 (M11) — 2026-12-30
 
