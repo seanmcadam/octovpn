@@ -171,6 +171,17 @@ func TestMetricsAndVerdictStrings(t *testing.T) {
 	if _, err := NewWindow(reg); err != nil {
 		t.Fatal(err)
 	}
+	labeled := metrics.New()
+	w2, err := NewWindowLabels(labeled, metrics.Labels{"site": "peer"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	w2.Check(1, 1)
+	snap, _, err := metricassert.SnapshotJSON(labeled, version.String())
+	if err != nil {
+		t.Fatal(err)
+	}
+	metricassert.Equal(t, snap, MetricAccepted, metrics.Labels{"site": "peer"}, 1)
 }
 
 func TestNewWindowMetricConflict(t *testing.T) {

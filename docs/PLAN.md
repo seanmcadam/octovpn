@@ -1607,4 +1607,5 @@ encoding, are listed in
   they land.
 - Fauxtun is complete. The next tag is `v0.14.0`. Next implementation work
   is M13 (multi-path in process with redundancy and dedup). The current
-  vendored protocol pin is `v1.0.0-draft.17`.
+  vendored protocol pin is `v1.0.0-draft.17`. Dedup vectors are vendored
+  from `v1.0.0-draft.18`.

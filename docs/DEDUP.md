@@ -1,13 +1,17 @@
 # Dedup window
 
-`internal/dedup` is the M11 receive window from protocol tag
-`v1.0.0-draft.17`, section 8.6. It is family-independent. M13 wires it
-into the site receive path. Until then the site loop does not call it.
+`internal/dedup` is the receive window from protocol section 8.6. It is
+family-independent. The site loop owns one window per configured remote
+site. The window tracks that peer's current Session. It is not keyed by
+Hello Node ID.
+
+Dedup vectors from protocol tag `v1.0.0-draft.18` live in
+`testdata/dedup/`. The rest of the octovpn protocol pin remains
+`v1.0.0-draft.17` until the M13 release re-pin.
 
 ## Window
 
-One `Window` tracks one Session. The per-peer table keyed by Node ID and
-Session comes in M13.
+One `Window` tracks one Session.
 
 The window is a sliding bitmap of 4096 Packet IDs. It covers the highest
 accepted ID and the 4095 IDs below it. `Check` returns one verdict:
@@ -35,13 +39,13 @@ safe for concurrent use.
 
 ## Metrics
 
-The series are unlabeled until M13, matching `registry/metrics.json`:
+Site wiring labels each series with the config site name:
 
-- `dedup_accepted_total`
-- `dedup_duplicates_total`
-- `dedup_too_old_total`
-- `dedup_session_resets_total`
-- `dedup_invalid_total`
+- `dedup_accepted_total{site}`
+- `dedup_duplicates_total{site}`
+- `dedup_too_old_total{site}`
+- `dedup_session_resets_total{site}`
+- `dedup_invalid_total{site}`
 
 ## API
 
@@ -61,5 +65,6 @@ const (
 )
 
 func NewWindow(reg *metrics.Registry) (*Window, error)
+func NewWindowLabels(reg *metrics.Registry, labels metrics.Labels) (*Window, error)
 func (w *Window) Check(session uint32, packetID uint64) Verdict
 ```

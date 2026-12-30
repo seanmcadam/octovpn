@@ -1,0 +1,68 @@
+{
+  "protocol": "v1.0.0-draft.18",
+  "vectors": [
+    {
+      "name": "same-id-two-paths",
+      "protocol": "v1.0.0-draft.18",
+      "description": "Two paths to one remote site share Session and Packet ID. The first complete copy wins.",
+      "steps": [
+        {
+          "path": "wan",
+          "session": 7,
+          "packet_id": 1,
+          "expect": "New"
+        },
+        {
+          "path": "lte",
+          "session": 7,
+          "packet_id": 1,
+          "expect": "Duplicate"
+        },
+        {
+          "path": "wan",
+          "session": 7,
+          "packet_id": 2,
+          "expect": "New"
+        }
+      ]
+    },
+    {
+      "name": "session-change-resets",
+      "protocol": "v1.0.0-draft.18",
+      "description": "A Session change from the same peer resets the window, so Packet ID 1 is accepted again.",
+      "steps": [
+        {
+          "path": "wan",
+          "session": 7,
+          "packet_id": 1,
+          "expect": "New"
+        },
+        {
+          "path": "lte",
+          "session": 9,
+          "packet_id": 1,
+          "expect": "SessionReset"
+        }
+      ]
+    },
+    {
+      "name": "packet-id-zero",
+      "protocol": "v1.0.0-draft.18",
+      "description": "Packet ID 0 is invalid and does not enter the window.",
+      "steps": [
+        {
+          "path": "wan",
+          "session": 7,
+          "packet_id": 0,
+          "expect": "Invalid"
+        },
+        {
+          "path": "wan",
+          "session": 7,
+          "packet_id": 1,
+          "expect": "New"
+        }
+      ]
+    }
+  ]
+}

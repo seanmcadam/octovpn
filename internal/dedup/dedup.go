@@ -1,9 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 
-// Package dedup is the M11 receive window. One Window tracks one Session.
-// The site loop owns the window: Window is not safe for concurrent use.
-// The per-peer table keyed by Node ID and Session lands in M13. This
-// package is not wired into the site receive path.
+// Package dedup is the receive window. One Window tracks one peer
+// Session. The site loop owns one Window per configured Site. Window is
+// not safe for concurrent use.
 package dedup
 
 import (
@@ -15,8 +14,8 @@ const Size = 4096
 
 const words = Size / 64
 
-// Metric names from octovpn-protocol registry/metrics.json. The series
-// are unlabeled until M13.
+// Metric names from octovpn-protocol registry/metrics.json. Site wiring
+// labels each series with the config site name.
 const (
 	MetricAccepted      = "dedup_accepted_total"
 	MetricDuplicates    = "dedup_duplicates_total"
@@ -75,26 +74,32 @@ type Window struct {
 }
 
 // NewWindow returns an empty window. reg may be nil, in which case Check
-// does not count metrics.
+// does not count metrics. Series are unlabeled.
 func NewWindow(reg *metrics.Registry) (*Window, error) {
+	return NewWindowLabels(reg, nil)
+}
+
+// NewWindowLabels returns an empty window whose metrics carry labels.
+// Site wiring passes {"site": name}.
+func NewWindowLabels(reg *metrics.Registry, labels metrics.Labels) (*Window, error) {
 	w := &Window{}
 	if reg == nil {
 		return w, nil
 	}
 	var err error
-	if w.accepted, err = reg.Counter(MetricAccepted, nil); err != nil {
+	if w.accepted, err = reg.Counter(MetricAccepted, labels); err != nil {
 		return nil, err
 	}
-	if w.duplicates, err = reg.Counter(MetricDuplicates, nil); err != nil {
+	if w.duplicates, err = reg.Counter(MetricDuplicates, labels); err != nil {
 		return nil, err
 	}
-	if w.tooOld, err = reg.Counter(MetricTooOld, nil); err != nil {
+	if w.tooOld, err = reg.Counter(MetricTooOld, labels); err != nil {
 		return nil, err
 	}
-	if w.resets, err = reg.Counter(MetricSessionResets, nil); err != nil {
+	if w.resets, err = reg.Counter(MetricSessionResets, labels); err != nil {
 		return nil, err
 	}
-	if w.invalid, err = reg.Counter(MetricInvalid, nil); err != nil {
+	if w.invalid, err = reg.Counter(MetricInvalid, labels); err != nil {
 		return nil, err
 	}
 	return w, nil
@@ -165,15 +170,18 @@ func (w *Window) slide(delta uint64) {
 		w.bits = [words]uint64{}
 		return
 	}
-	for off := uint64(Size - 1); off >= delta; off-- {
-		if w.get(off - delta) {
-			w.set(off)
-		} else {
-			w.unset(off)
+	wordShift := int(delta / 64)
+	bitShift := delta % 64
+	for i := words - 1; i >= 0; i-- {
+		src := i - wordShift
+		var v uint64
+		if src >= 0 {
+			v = w.bits[src] << bitShift
+			if bitShift > 0 && src > 0 {
+				v |= w.bits[src-1] >> (64 - bitShift)
+			}
 		}
-	}
-	for off := uint64(0); off < delta; off++ {
-		w.unset(off)
+		w.bits[i] = v
 	}
 }
 
@@ -183,10 +191,6 @@ func (w *Window) get(off uint64) bool {
 
 func (w *Window) set(off uint64) {
 	w.bits[off/64] |= 1 << (off % 64)
-}
-
-func (w *Window) unset(off uint64) {
-	w.bits[off/64] &^= 1 << (off % 64)
 }
 
 func inc(c *metrics.Counter) {

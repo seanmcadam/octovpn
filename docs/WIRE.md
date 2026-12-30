@@ -10,7 +10,7 @@ protocol tag `v1.0.0-draft.17`. Hello offset 12 and HelloAck offset 20
 carry the site id. Site id 0, an all-zero Node ID, software version `+`,
 a header Version that disagrees with the payload Wire version, and
 Packet ID 0 on a Data or Fragment frame are malformed (`OVPN-W3001`).
-Data Packet ID is assigned by the site loop from a per-Session counter
+Data Packet ID is assigned by the site loop from a per-site counter
 starting at 1.
 
 ## Shapes

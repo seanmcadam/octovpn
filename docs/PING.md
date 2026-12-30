@@ -4,9 +4,9 @@
 
 ## Shapes
 
-- `PathStats`: state, SRTT, RTTVar, loss ratio, in-flight, cap, frames,
-  bits/s.
-- `PathEvent`: Up, Down, Loss, Saturated. Latency events wait for M12.
+- `PathStats`: state, SRTT, HaveRTT, RTTVar, loss ratio, in-flight, cap,
+  frames, bits/s.
+- `PathEvent`: Up, Down, Loss, Saturated, RTT.
 - `Limiter`: one shared cap for pings and data.
 
 ## Defaults

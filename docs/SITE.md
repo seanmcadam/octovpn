@@ -1,20 +1,39 @@
 # Site loop
 
-`internal/site` is the M10 L3 layer. It opens every configured path and
-endpoint, waits until a path is Up, and moves inner packets between the
-local endpoint and that path.
+`internal/site` is the L3 layer. It opens every configured path and
+endpoint, waits until the scheduler has a selected path, and moves inner
+packets between the local endpoints and that remote site.
 
 ## Shapes
 
 - `Runtime`: every site loop opened from one config document.
 - `Site`: one remote site, its paths, and its endpoints.
-- Scheduler stub: the first path whose state is Up.
+- One scheduler, one dedup window, one Session, and one Packet ID
+  counter per configured remote site.
 
-## Packet ID
+## Session and Packet ID
 
-Each path keeps a per-Session counter that starts at 1. Every Data frame
-from that path takes the next value, for every endpoint type. The counter
-is never reused within the Session.
+Each site chooses one random nonzero Session at Open. Every path of that
+site uses that Session. The Packet ID counter starts at 1 and increases
+by 1 for each new inner packet sent to the site. Every copy of an inner
+packet carries the same Session and Packet ID. A process restart chooses
+a new Session.
+
+## Send
+
+The site observes path state and RTT, then sends on the scheduler's
+current `1+m_extra` selection in rank order. Flags bit 2 is set on every
+copy when the packet is sent on more than one path, and clear when it is
+sent on one path. If a selected path returns `ErrSaturated` or
+`ErrNotReady`, that copy is skipped and counted. The remaining copies
+still go out. The endpoint reader is not blocked on a full path queue.
+
+## Receive
+
+Every path of the site is received. After `Path.Recv` delivers a decoded
+Data frame, the site window checks Session and Packet ID. Only `New` and
+`SessionReset` are delivered. A duplicate increments
+`dedup_duplicates_total{site}` and `sched_wasted_copies_total{site}`.
 
 ## Handshake identity
 
@@ -25,8 +44,22 @@ that value is `OVPN-E2011`.
 
 - `site_packets_routed_total{site}`
 - `site_drops_total{site,reason}`
+- `dedup_accepted_total{site}`
+- `dedup_duplicates_total{site}`
+- `dedup_too_old_total{site}`
+- `dedup_session_resets_total{site}`
+- `dedup_invalid_total{site}`
+- `sched_shortfall_total{site}`
+- `sched_reselect_total{site}`
+- `sched_selected_paths{site}`
+- `sched_failovers_total{site}`
+- `sched_wasted_copies_total{site}`
 
-Drop reasons are `no_path`, `send`, `endpoint`, and `not_data`.
+Drop reasons are `no_path`, `send`, `endpoint`, `not_data`, `saturated`,
+and `not_ready`.
+
+`sched_failovers_total{site}` increments when the rank-0 selected path
+changes after the first selection.
 
 ## Daemon and peer
 

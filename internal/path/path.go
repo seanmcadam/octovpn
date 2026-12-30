@@ -8,6 +8,8 @@ package path
 
 import (
 	"context"
+	"crypto/rand"
+	"encoding/binary"
 	"errors"
 	"fmt"
 	"net"
@@ -83,6 +85,9 @@ type Options struct {
 	Registry  *metrics.Registry
 	Logger    *log.Logger
 	Transport Transport
+	// WrapTransport, when set, wraps the underlay after Open. Tests use
+	// it to insert the impair shim on an in-process UDP path.
+	WrapTransport func(Transport) (Transport, error)
 
 	Raw             bool
 	SiteID          uint32
@@ -144,7 +149,11 @@ func Open(opt Options) (*Path, error) {
 		return nil, fmt.Errorf("path: empty name")
 	}
 	if opt.Session == 0 {
-		opt.Session = 1
+		session, err := randomSession()
+		if err != nil {
+			return nil, err
+		}
+		opt.Session = session
 	}
 	if opt.MaxMTU <= 0 {
 		opt.MaxMTU = defaultMaxMTU
@@ -167,6 +176,14 @@ func Open(opt Options) (*Path, error) {
 		}
 		tr = u
 		family = u.Family()
+	}
+	if opt.WrapTransport != nil {
+		wrapped, err := opt.WrapTransport(tr)
+		if err != nil {
+			_ = tr.Close()
+			return nil, err
+		}
+		tr = wrapped
 	}
 	if family == "" {
 		family = familyOf(tr)
@@ -285,6 +302,9 @@ func (p *Path) Family() string { return p.family }
 
 // Session is the nonzero sender session written into frames.
 func (p *Path) Session() uint32 { return p.session }
+
+// Closed reports whether Close has been called.
+func (p *Path) Closed() bool { return p.isClosed() }
 
 // LinkMTU is the local interface MTU.
 func (p *Path) LinkMTU() int { return p.linkMTU }
@@ -533,6 +553,19 @@ func (p *Path) isClosed() bool {
 		return true
 	default:
 		return false
+	}
+}
+
+func randomSession() (uint32, error) {
+	var b [4]byte
+	for {
+		if _, err := rand.Read(b[:]); err != nil {
+			return 0, fmt.Errorf("path: session: %w", err)
+		}
+		session := binary.BigEndian.Uint32(b[:])
+		if session != 0 {
+			return session, nil
+		}
 	}
 }
 

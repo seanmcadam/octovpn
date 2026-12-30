@@ -259,8 +259,38 @@ func TestReselectAndSelectedGauge(t *testing.T) {
 	assertCounter(t, reg, MetricReselect, 2)
 }
 
+func TestFailoverOnRank0Change(t *testing.T) {
+	reg := metrics.New()
+	s := mustSched(t, 0, reg)
+	s.Observe(up(1, 10*time.Millisecond, "ipv4"))
+	s.Observe(up(2, 20*time.Millisecond, "ipv6"))
+	assertCounter(t, reg, MetricFailovers, 0)
+	s.Observe(Sample{ID: 1, State: StateDown, Family: "ipv4"})
+	got := s.Selected()
+	if len(got) != 1 || got[0] != 2 {
+		t.Fatalf("selected %v, want [2]", got)
+	}
+	assertCounter(t, reg, MetricFailovers, 1)
+}
+
+func TestLabeledMetrics(t *testing.T) {
+	reg := metrics.New()
+	labels := metrics.Labels{"site": "peer"}
+	s, err := NewLabels(0, reg, labels)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.Observe(up(1, 10*time.Millisecond, "ipv4"))
+	snap, _, err := metricassert.SnapshotJSON(reg, version.String())
+	if err != nil {
+		t.Fatal(err)
+	}
+	metricassert.Equal(t, snap, MetricSelected, labels, 1)
+	metricassert.Equal(t, snap, MetricFailovers, labels, 0)
+}
+
 func TestMetricRegistrationConflict(t *testing.T) {
-	for _, name := range []string{MetricShortfall, MetricReselect} {
+	for _, name := range []string{MetricShortfall, MetricReselect, MetricFailovers} {
 		reg := metrics.New()
 		if _, err := reg.Gauge(name, nil); err != nil {
 			t.Fatal(err)

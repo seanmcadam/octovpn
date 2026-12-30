@@ -1,9 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 
-// Package sched is the M12 path scheduler. One Scheduler ranks eligible
+// Package sched is the path scheduler. One Scheduler ranks eligible
 // paths by SRTT and selects the 1+m lowest-latency paths. The site loop
-// owns the scheduler: Scheduler is not safe for concurrent use. M13 wires
-// it into the site loop. This package is not wired in yet.
+// owns the scheduler: Scheduler is not safe for concurrent use.
 package sched
 
 import (
@@ -32,6 +31,11 @@ const (
 	MetricReselect = "sched_reselect_total"
 	// MetricSelected is the number of paths currently selected.
 	MetricSelected = "sched_selected_paths"
+	// MetricFailovers counts rank-0 path changes after the first selection.
+	MetricFailovers = "sched_failovers_total"
+	// MetricWasted counts redundant copies that arrived after the first
+	// complete copy. The site receive path increments this series.
+	MetricWasted = "sched_wasted_copies_total"
 )
 
 const (
@@ -61,6 +65,7 @@ type Scheduler struct {
 
 	shortfall  *metrics.Counter
 	reselect   *metrics.Counter
+	failovers  *metrics.Counter
 	selectedG  *metrics.Gauge
 	started    bool
 	streak     int
@@ -71,7 +76,14 @@ type Scheduler struct {
 
 // New returns a scheduler that selects 1+m paths. m must be >= 0.
 // reg may be nil, in which case selection does not count metrics.
+// Series are unlabeled.
 func New(m int, reg *metrics.Registry) (*Scheduler, error) {
+	return NewLabels(m, reg, nil)
+}
+
+// NewLabels returns a scheduler whose metrics carry labels. Site wiring
+// passes {"site": name}.
+func NewLabels(m int, reg *metrics.Registry, labels metrics.Labels) (*Scheduler, error) {
 	if m < 0 {
 		return nil, fmt.Errorf("sched: redundancy m %d is negative", m)
 	}
@@ -83,13 +95,16 @@ func New(m int, reg *metrics.Registry) (*Scheduler, error) {
 		return s, nil
 	}
 	var err error
-	if s.shortfall, err = reg.Counter(MetricShortfall, nil); err != nil {
+	if s.shortfall, err = reg.Counter(MetricShortfall, labels); err != nil {
 		return nil, err
 	}
-	if s.reselect, err = reg.Counter(MetricReselect, nil); err != nil {
+	if s.reselect, err = reg.Counter(MetricReselect, labels); err != nil {
 		return nil, err
 	}
-	if s.selectedG, err = reg.Gauge(MetricSelected, nil); err != nil {
+	if s.failovers, err = reg.Counter(MetricFailovers, labels); err != nil {
+		return nil, err
+	}
+	if s.selectedG, err = reg.Gauge(MetricSelected, labels); err != nil {
 		return nil, err
 	}
 	return s, nil
@@ -137,6 +152,9 @@ func (s *Scheduler) recompute() {
 
 	if s.started && !sameSet(prev, s.selected) {
 		inc(s.reselect)
+	}
+	if s.started && rank0Changed(prev, s.selected) {
+		inc(s.failovers)
 	}
 	s.started = true
 	if len(s.selected) < s.Want() {
@@ -301,6 +319,13 @@ func idSet(ids []uint32) map[uint32]bool {
 		out[id] = true
 	}
 	return out
+}
+
+func rank0Changed(prev, next []uint32) bool {
+	if len(prev) == 0 || len(next) == 0 {
+		return false
+	}
+	return prev[0] != next[0]
 }
 
 func sameSet(a, b []uint32) bool {
