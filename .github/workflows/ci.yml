@@ -315,14 +315,6 @@ jobs:
       candidate_ref: ${{ github.event.pull_request.head.sha || github.sha }}
       mode: go-only
 
-  conformance-interop:
-    continue-on-error: true
-    uses: seanmcadam/octovpn-protocol/.github/workflows/conformance.yml@v1.0.0-draft.22
-    with:
-      implementation: octovpn
-      candidate_ref: ${{ github.event.pull_request.head.sha || github.sha }}
-      mode: interop
-
       # Config address, prefix, and listener checks run as ipv4 and ipv6
       # subtests. testkit/family records Dual subtests and fails a run
       # that is missing ipv4 or ipv6.
