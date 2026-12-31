@@ -7,6 +7,11 @@ tag, and a fresh Unreleased section stays at the top.
 
 ## Unreleased
 
+## v0.19.0 (C1) — 2026-12-31
+
+C1 is complete. This tag records the draft.22 command line, the
+protocol conformance gate, and the draft.22 protocol pin.
+
 - Re-pin the protocol files to octovpn-protocol tag `v1.0.0-draft.22`.
 - Adopt the draft.22 command line. `run`, `check-config`, and
   `check-privileges` take `--config FILE` and read
@@ -26,6 +31,8 @@ tag, and a fresh Unreleased section stays at the top.
   recover after detection finishes.
 - Re-read the interface MTU on each `LinkMTU` call so a mid-run link MTU
   drop starts a new probe search.
+- Record C1 completion. The next tag is `v0.19.0`. Next implementation
+  work is M17, which ships as `v0.20.0`.
 
 ## v0.18.0 (M16) — 2026-12-31
 

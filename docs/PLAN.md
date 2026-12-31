@@ -106,7 +106,7 @@ registry items is in octovpn-protocol.
 | Dual stack | Testing runs on IPv4 and IPv6 at every step: underlay, inner traffic, API and web listeners, config, MTU, and ICMP (added 2026-12-29) |
 | Linux privileges | Run without root using file or ambient capabilities; startup preflight exits non-zero with fix instructions when caps are missing (added 2026-12-29) |
 | Run modes | systemd daemon (`Type=notify`) and foreground CLI, one shared code path (added 2026-12-29) |
-| Version | Annotated `v*` tags in SemVer format. M16 is complete; the next tag is `v0.18.0`. Untagged builds fall back to `v0.0.1-dev`. ldflags from `git describe`. Hello/HelloAck is the first exchange on each path |
+| Version | Annotated `v*` tags in SemVer format. C1 is complete; the next tag is `v0.19.0`. Untagged builds fall back to `v0.0.1-dev`. ldflags from `git describe`. Hello/HelloAck is the first exchange on each path |
 | B note | QUIC is a post-1.0 optional underlay (P1) |
 | Logging | `log/slog` with syslog levels set in config, context and source location on every record, stacks at ERR and above (added 2026-12-29) |
 | Branching | Development on `dev`; numbered PR branches; standard merges after Sean's Merge (added 2026-12-29) |
@@ -150,7 +150,7 @@ which the path would read instead of probing.
 | Spec ownership | Normative wire spec, protocol versioning, registries, compatibility table, and conformance vectors live in [octovpn-protocol](https://github.com/seanmcadam/octovpn-protocol), consumed by octovpn as a git submodule pinned to a protocol tag, and by the Rust implementation octorsvpn |
 | Compatibility | Hello carries wire version, protocol release, implementation id, software version, and feature bits; compatibility uses the wire version plus the maintained table of compatible releases; the higher end decides with its backward-looking table and sends the verdict in HelloAck; the lower end accepts it |
 | Branching | All development on `dev`; PR branches `<NNNN>-<slug>` targeting `dev`; standard merges only, after Sean says Merge; old `vpn*` branches kept until M10 (first end-to-end loopback run), then tagged `archive/<branch>` and deleted after Sean confirms |
-| Version numbering | Annotated `vX.Y.Z` tags, no GitHub Releases unless asked; while X=0, Y was the main-track milestone number and Z the iteration; Y+1 and Z=0 when a milestone completes; M16 is complete and the next tag is `v0.18.0`; a conformance-harness milestone inserted after M16 ships as `v0.19.0`, and every later milestone shifts up one minor (Sean, 2026-12-31); main track ends at M22, then `v1.0.0`; X and O track work ships as Z bumps in the current Y |
+| Version numbering | Annotated `vX.Y.Z` tags, no GitHub Releases unless asked; while X=0, Y was the main-track milestone number and Z the iteration; Y+1 and Z=0 when a milestone completes; C1 is complete and the next tag is `v0.19.0`; a conformance-harness milestone inserted after M16 ships as `v0.19.0`, and every later milestone shifts up one minor (Sean, 2026-12-31); M17 ships as `v0.20.0`; main track ends at M22, then `v1.0.0`; X and O track work ships as Z bumps in the current Y |
 | Release documentation | Every tag update MUST include the matching documentation updates. Each tag's changes are recorded in an accumulating root `CHANGES.md`, newest first, with an Unreleased section at the top that is moved into a tag section at release. Applies to octovpn and octovpn-protocol |
 | Web UI content | Home page graphs network bandwidth, interface bandwidth, latency, loss; drill-down per local interface, per remote site, per network interface (path) |
 
@@ -589,11 +589,11 @@ engine. Only signal handling and log destination differ.
 
 | Command | Purpose |
 | --- | --- |
-| `octovpn run -config FILE [--foreground]` | Run from a config file. Foreground by default; under systemd it notifies readiness |
+| `octovpn run [--config FILE] [--foreground]` | Run from a config file. Omitted `--config` reads `/etc/octovpn/config.json`. Foreground by default; under systemd it notifies readiness |
 | `octovpn connect --peer ADDR [--endpoint loop, sink, generator, or tun] [--config FILE] [flags]` | One-off connection for user testing; flags override config values |
-| `octovpn check-privileges -config FILE` | Run only the capability preflight; exit 0 or non-zero |
-| `octovpn check-config -config FILE` | Load and validate config without starting |
-| `octovpn debug-dump [-config FILE] [-out FILE]` | Write a debug bundle: version, redacted config, metrics snapshot, recent log ring |
+| `octovpn check-privileges [--config FILE]` | Run only the capability preflight; exit 0 or non-zero |
+| `octovpn check-config [--config FILE]` | Load and validate config without starting |
+| `octovpn debug-dump [--config FILE] [--out FILE]` | Write a debug bundle: version, redacted config, metrics snapshot, recent log ring |
 | `octovpn version [--json]` | Print the embedded version, commit, and build info |
 | `octovpn help [COMMAND]` | Usage |
 
@@ -631,7 +631,7 @@ Wants=network-online.target
 [Service]
 Type=notify
 User=octovpn
-ExecStart=/usr/local/bin/octovpn run -config /etc/octovpn/octovpn.json
+ExecStart=/usr/local/bin/octovpn run --config /etc/octovpn/config.json
 ExecReload=/bin/kill -HUP $MAINPID
 Restart=on-failure
 WatchdogSec=30
@@ -722,7 +722,7 @@ mode per endpoint, with a `precreated` flag on the TUN endpoint (Q18 A).
   sockets. The message lists the missing caps, the exact `setcap` command
   with the path from `os.Executable()`, and the systemd
   `AmbientCapabilities` alternative.
-- `octovpn check-privileges -config FILE` runs only the preflight and
+- `octovpn check-privileges --config FILE` runs only the preflight and
   exits 0 or non-zero. `octovpncfg check-privileges FILE` reports the
   caps the config requires and, on the local host, whether the installed
   binary has them.
@@ -1000,9 +1000,9 @@ keep their numbers.
   rejected, history window plus memory cap rejected, `fmt` idempotent.
   `octovpncfg cert` writes a valid self-signed pair. Daemon loads a
   tool-written file.
-- Accept: `octovpncfg init > c.json && octovpncfg validate c.json`;
-  `octovpncfg fmt c.json | diff c.json -` empty; CI runs
-  `octovpncfg validate` on `testdata/*.json`; v4 and v6 address, prefix,
+- Accept: `octovpncfg init > c.json && octovpncfg validate --config c.json`;
+  `octovpncfg fmt --config c.json | diff c.json -` empty; CI runs
+  `octovpncfg validate --config` on `testdata/*.json`; v4 and v6 address, prefix,
   and listener fixtures accepted, invalid ones in each family rejected.
   Docs and `CHANGES.md` updated before tagging.
 - Status: complete.
@@ -1019,7 +1019,7 @@ keep their numbers.
   the message; with setcap it passes; ambient caps via `systemd-run` or
   `unshare` where available.
 - Accept: `go test -race ./internal/priv`; as an unprivileged user,
-  `octovpn check-privileges -config tun.json` exits non-zero and prints
+  `octovpn check-privileges --config tun.json` exits non-zero and prints
   the setcap command for its own path; after
   `sudo setcap 'cap_net_admin+ep'` it exits 0; `getcap` shows the caps.
   Docs and `CHANGES.md` updated before tagging.
@@ -1228,7 +1228,7 @@ keep their numbers.
 - Accept: `sudo go test -tags integration ./test/integration -run Netns`;
   `path_rtt_seconds` is within `[0.060, 0.150]`; `path_state` goes Down
   then Up; dual-stack veth links, plus v4-only and v6-only variants.
-  Assertions read the `-metrics` snapshot file. Docs and `CHANGES.md`
+  Assertions read the `--metrics` snapshot file. Docs and `CHANGES.md`
   updated before tagging.
 - Status: complete. The next tag is `v0.17.0`.
 
@@ -1259,7 +1259,10 @@ keep their numbers.
 
 - Inserted right after M16. Sean's decision, 2026-12-31.
 - Ships as `v0.19.0`. Every later milestone shifts up one minor version.
-- Scope is recorded when that milestone starts.
+- Status: complete. The next tag is `v0.19.0`.
+- Scope: draft.22 CLI, `version --json`, snapshot `labels`, and the
+  protocol go-only conformance workflow. Interop stays non-gating until
+  octorsvpn adopts draft.22.
 
 ### M17 TCP underlay and fallback
 
@@ -1571,11 +1574,11 @@ traffic as the spec requires.
 - Versions are annotated `vX.Y.Z` tags. No GitHub Releases unless Sean
   asks.
 - While X=0, Y increases by 1 when a milestone completes and Z resets
-  to 0. Through M16, Y matched the milestone number. M16 is complete.
-  The next tag is `v0.18.0`.
+  to 0. Through M16, Y matched the milestone number. C1 is complete.
+  The next tag is `v0.19.0`.
   A conformance-harness milestone inserted right after M16 ships as
   `v0.19.0`. Every later milestone shifts up one minor. That decision
-  is Sean's, 2026-12-31. After this release, the next tag is `v0.19.0`.
+  is Sean's, 2026-12-31. After this release, the next tag is `v0.20.0`.
 - X and O track work does not get its own Y; it ships as Z bumps within
   the current main-track Y.
 - The main track ends at M22. When M22 is complete, the version goes to
@@ -1625,7 +1628,7 @@ encoding, are listed in
   octovpn-protocol in parallel. Until those documents exist, Go work uses
   the decisions in this plan and switches to the protocol documents when
   they land.
-- C1 conformance is in progress against protocol `v1.0.0-draft.22`.
-  The next tag is `v0.19.0`. Later milestones keep the one-minor shift
-  recorded after M16. The current vendored protocol pin is
+- C1 is complete. The next tag is `v0.19.0`. Next implementation work
+  is M17, which ships as `v0.20.0`. Later milestones keep the one-minor
+  shift recorded after M16. The current vendored protocol pin is
   `v1.0.0-draft.22`.

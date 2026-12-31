@@ -1,8 +1,8 @@
 # Install notes
 
-The sample systemd unit loads `/etc/octovpn/octovpn.json`. Write a
-minimal file with `octovpncfg init` and check it with
-`octovpn check-config -config FILE` before starting the service.
+The sample systemd unit loads `/etc/octovpn/config.json`. Write a
+minimal file with `octovpncfg init --out FILE` and check it with
+`octovpn check-config --config FILE` before starting the service.
 
 ## User and directories
 
@@ -35,8 +35,8 @@ getcap /usr/local/bin/octovpn
 Check a config without starting the daemon:
 
 ```bash
-octovpn check-privileges -config /etc/octovpn/octovpn.json
-octovpncfg check-privileges /etc/octovpn/octovpn.json
+octovpn check-privileges --config /etc/octovpn/config.json
+octovpncfg check-privileges /etc/octovpn/config.json
 ```
 
 The sample unit uses ambient capabilities instead, which survive binary

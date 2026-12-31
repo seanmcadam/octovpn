@@ -32,7 +32,7 @@ The job fails if root, `ip`, or `tc` is missing. It does not skip.
 ## Topology
 
 Variants: dual-stack, IPv4-only, and IPv6-only. The far side is a daemon
-or `octovpn-peer`. Assertions read the daemon `-metrics` snapshot after
+or `octovpn-peer`. Assertions read the daemon `--metrics` snapshot after
 `SIGUSR1`.
 
 | Scenario | Check |
