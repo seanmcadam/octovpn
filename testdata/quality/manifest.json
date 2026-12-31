@@ -1,5 +1,5 @@
 {
-  "protocol": "v1.0.0-draft.22",
+  "protocol": "v1.0.0-draft.23",
   "vectors": [
     {
       "name": "boundary-0.002",
