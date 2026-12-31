@@ -156,11 +156,11 @@ func (m *mtuEngine) loop() {
 		}
 		if m.p.State() != StateUp {
 			// Do not arm the path clock before Up. Handshake tests wait
-			// for a single clock timer.
+			// for a single clock timer. Hello completion kicks this wait.
 			select {
 			case <-m.p.closed:
 				return
-			case <-time.After(5 * time.Millisecond):
+			case <-m.kick:
 			}
 			continue
 		}

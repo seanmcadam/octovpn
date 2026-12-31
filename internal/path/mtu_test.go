@@ -4,6 +4,7 @@ package path
 
 import (
 	"context"
+	"runtime"
 	"testing"
 	"time"
 
@@ -28,10 +29,11 @@ func TestMTUHelpersAndIgnoredProbes(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer pair.Close()
+	clock := fakeclock.New(time.Unix(1, 0).UTC())
 	a, err := Open(Options{
 		Name: "a", ID: 1, Family: "ipv4", Transport: pair.A, Session: 1, MaxMTU: 1500,
 		SiteID: 1, NodeID: [16]byte{1}, SoftwareVersion: "v0.18.0-test",
-		HelloTimeout: time.Second,
+		HelloTimeout: time.Second, Clock: clock, PingInterval: time.Second, PongTimeout: 10 * time.Minute,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -40,18 +42,15 @@ func TestMTUHelpersAndIgnoredProbes(t *testing.T) {
 	b, err := Open(Options{
 		Name: "b", ID: 1, Family: "ipv4", Transport: pair.B, Session: 2, MaxMTU: 1500,
 		SiteID: 2, NodeID: [16]byte{2}, SoftwareVersion: "v0.18.0-test",
-		HelloTimeout: time.Second, Registry: reg,
+		HelloTimeout: time.Second, Registry: reg, Clock: clock, PingInterval: time.Second, PongTimeout: 10 * time.Minute,
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer b.Close()
-	deadline := time.Now().Add(3 * time.Second)
-	for time.Now().Before(deadline) && mtuState(a, "tx") != MTUFailed {
-		time.Sleep(10 * time.Millisecond)
-	}
-	if mtuState(a, "tx") != MTUFailed || a.Selectable() {
-		t.Fatalf("upper bound below base: state %d selectable %v", mtuState(a, "tx"), a.Selectable())
+	advanceUntil(t, clock, 2*time.Second, func() bool { return mtuState(a, "tx") == MTUFailed })
+	if a.Selectable() {
+		t.Fatal("upper bound below base stayed selectable")
 	}
 	if a.TxPayloadMTU() != 0 {
 		t.Fatalf("payload mtu %d before confirm", a.TxPayloadMTU())
@@ -93,11 +92,10 @@ func TestMTUSearchLimits(t *testing.T) {
 			name           string
 			max, link      int
 			dropAB, dropBA int
-			want           int
 		}{
-			{"cap-below-link", 1400, 1500, 0, 0, 0},
-			{"link-below-cap", 1500, 1280, 0, 0, 0},
-			{"asymmetric", 1500, 1500, 1400, 1300, 0},
+			{"cap-below-link", 1400, 1500, 0, 0},
+			{"link-below-cap", 1500, 1280, 0, 0},
+			{"asymmetric", 1500, 1500, 1400, 1300},
 		}
 		for _, tc := range cases {
 			tc := tc
@@ -108,11 +106,11 @@ func TestMTUSearchLimits(t *testing.T) {
 					t.Fatal(err)
 				}
 				defer pair.Close()
-				a, b := openMTUPair(t, pair, reg, string(fam), tc.max, nil)
+				clock := fakeclock.New(time.Unix(1, 0).UTC())
+				a, b := openMTUPair(t, pair, reg, string(fam), tc.max, clock)
 				defer a.Close()
 				defer b.Close()
-				waitSelectable(t, a)
-				waitSelectable(t, b)
+				advanceUntil(t, clock, 30*time.Second, func() bool { return a.Selectable() && b.Selectable() })
 				upper := pathMTU(tc.max, tc.link, string(fam))
 				wantA, wantB := upper, upper
 				if tc.dropAB > 0 && tc.dropAB < wantA {
@@ -144,14 +142,11 @@ func TestMTUProbeLossIsNotPingLoss(t *testing.T) {
 			t.Fatal(err)
 		}
 		defer pair.Close()
-		a, b := openMTUPair(t, pair, reg, string(fam), 1500, nil)
+		clock := fakeclock.New(time.Unix(1, 0).UTC())
+		a, b := openMTUPair(t, pair, reg, string(fam), 1500, clock)
 		defer a.Close()
 		defer b.Close()
-		waitSelectable(t, a)
-		deadline := time.Now().Add(2 * time.Second)
-		for time.Now().Before(deadline) && a.Stats().Completed < 3 {
-			time.Sleep(10 * time.Millisecond)
-		}
+		advanceUntil(t, clock, 30*time.Second, func() bool { return a.Selectable() && a.Stats().Completed >= 3 })
 		if a.Stats().LossRatio != 0 {
 			t.Fatalf("loss ratio %v after probe-size failures", a.Stats().LossRatio)
 		}
@@ -202,25 +197,21 @@ func TestMTUHeartbeatRevalidation(t *testing.T) {
 			t.Fatal(err)
 		}
 		defer pair.Close()
-		a, b := openMTUPair(t, pair, reg, string(fam), 1500, nil)
+		clock := fakeclock.New(time.Unix(1, 0).UTC())
+		a, b := openMTUPair(t, pair, reg, string(fam), 1500, clock)
 		defer a.Close()
 		defer b.Close()
-		waitSelectable(t, a)
-		waitSelectable(t, b)
+		advanceUntil(t, clock, 5*time.Second, func() bool { return a.Selectable() && b.Selectable() })
 		initial := a.TxMTU()
 		pair.SetDropMTU(1300, 1500)
-		deadline := time.Now().Add(180 * time.Second)
-		for time.Now().Before(deadline) {
-			if a.TxMTU() > 0 && a.TxMTU() < initial && a.TxMTU() <= 1300 && mtuState(a, "tx") == MTUConfirmed {
-				break
-			}
-			time.Sleep(200 * time.Millisecond)
-		}
-		if !(a.TxMTU() > 0 && a.TxMTU() < initial && a.TxMTU() <= 1300 && mtuState(a, "tx") == MTUConfirmed) {
-			t.Fatalf("tx %d initial %d state %d selectable %v path %d", a.TxMTU(), initial, mtuState(a, "tx"), a.Selectable(), a.State())
-		}
+		advanceUntil(t, clock, 150*time.Second, func() bool {
+			return a.TxMTU() > 0 && a.TxMTU() < initial && a.TxMTU() <= 1300 && mtuState(a, "tx") == MTUConfirmed
+		})
 		if a.Stats().LossRatio > 0.01 {
 			t.Fatalf("heartbeat loss changed ping loss to %v", a.Stats().LossRatio)
+		}
+		if !a.Selectable() {
+			t.Fatal("revalidated path became unselectable")
 		}
 	})
 }
@@ -234,35 +225,31 @@ func TestMTUTooBigReprobe(t *testing.T) {
 			t.Fatal(err)
 		}
 		defer pair.Close()
-		a, b := openMTUPair(t, pair, reg, string(fam), 1500, nil)
+		clock := fakeclock.New(time.Unix(1, 0).UTC())
+		a, b := openMTUPair(t, pair, reg, string(fam), 1500, clock)
 		defer a.Close()
 		defer b.Close()
-		waitSelectable(t, a)
+		advanceUntil(t, clock, 5*time.Second, func() bool { return a.Selectable() })
 		pair.SetLinkMTU(1280)
 		payload := make([]byte, 1400)
 		_ = a.Send(context.Background(), dataFrame(1, payload))
-		deadline := time.Now().Add(8 * time.Second)
 		want := pathMTU(1500, 1280, string(fam))
-		for time.Now().Before(deadline) {
-			if a.TxMTU() == want && a.Selectable() {
-				return
-			}
-			time.Sleep(10 * time.Millisecond)
-		}
-		t.Fatalf("tx mtu %d, want %d after link drop, state %d selectable %v cache %d transport %d", a.TxMTU(), want, mtuState(a, "tx"), a.Selectable(), a.LinkMTU(), pair.A.LinkMTU())
+		advanceUntil(t, clock, 5*time.Second, func() bool {
+			return a.TxMTU() == want && a.Selectable()
+		})
 	})
 }
 
 func openMTUPair(t *testing.T, pair *mempath.Pair, reg *metrics.Registry, fam string, max int, clock *fakeclock.Fake) (*Path, *Path) {
 	t.Helper()
+	if clock == nil {
+		t.Fatal("MTU tests require a fake clock")
+	}
 	opt := Options{
 		ID: 1, Family: fam, Registry: reg, MaxMTU: max, Session: 1,
 		SiteID: 1, NodeID: [16]byte{1}, SoftwareVersion: "v0.18.0-test",
 		HelloTimeout: time.Second, PingInterval: 200 * time.Millisecond, PongTimeout: 10 * time.Minute,
-		ProbeInterval: time.Hour,
-	}
-	if clock != nil {
-		opt.Clock = clock
+		ProbeInterval: time.Hour, Clock: clock,
 	}
 	opt.Name = "a"
 	opt.Transport = pair.A
@@ -283,18 +270,6 @@ func openMTUPair(t *testing.T, pair *mempath.Pair, reg *metrics.Registry, fam st
 	return a, b
 }
 
-func waitSelectable(t *testing.T, p *Path) {
-	t.Helper()
-	deadline := time.Now().Add(25 * time.Second)
-	for time.Now().Before(deadline) {
-		if p.Selectable() {
-			return
-		}
-		time.Sleep(5 * time.Millisecond)
-	}
-	t.Fatalf("path %s not selectable, tx state %d", p.name, mtuState(p, "tx"))
-}
-
 func mtuState(p *Path, dir string) int {
 	if p.mtu == nil {
 		return MTUUnknown
@@ -309,24 +284,42 @@ func mtuState(p *Path, dir string) int {
 
 func advanceUntil(t *testing.T, clock *fakeclock.Fake, limit time.Duration, ok func() bool) {
 	t.Helper()
-	deadline := time.Now().Add(180 * time.Second)
 	var advanced time.Duration
-	for time.Now().Before(deadline) && advanced < limit {
+	for advanced < limit {
 		if ok() {
 			return
 		}
-		// Give the mempath ack a real-time window before the fake clock
-		// moves. Advancing through the 1 s probe timeout first makes a
-		// delivered probe look lost.
-		time.Sleep(25 * time.Millisecond)
+		settleClock(clock, ok)
 		if ok() {
 			return
 		}
-		_ = clock.BlockUntil(1)
+		if err := clock.BlockUntil(1); err != nil && ok() {
+			return
+		}
 		clock.Advance(25 * time.Millisecond)
 		advanced += 25 * time.Millisecond
 	}
 	if !ok() {
 		t.Fatal("condition not reached")
+	}
+}
+
+// settleClock lets in-flight mempath frames finish while fake time stays
+// frozen. It does not sleep.
+func settleClock(clock *fakeclock.Fake, ok func() bool) {
+	stable := 0
+	last := -1
+	for stable < 200 {
+		if ok() {
+			return
+		}
+		waiters := clock.Waiters()
+		if waiters == last {
+			stable++
+		} else {
+			stable = 0
+			last = waiters
+		}
+		runtime.Gosched()
 	}
 }
