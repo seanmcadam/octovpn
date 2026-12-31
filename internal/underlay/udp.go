@@ -4,14 +4,21 @@ package underlay
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net"
 	"sync"
 	"sync/atomic"
+	"syscall"
+	"time"
 
 	"github.com/seanmcadam/octovpn/internal/log"
 	"github.com/seanmcadam/octovpn/internal/msgcode"
 )
+
+// ipv6ListenWait is how long ListenUDP retries when the address is still
+// tentative during IPv6 duplicate address detection.
+var ipv6ListenWait = 5 * time.Second
 
 const (
 	roleServer = "server"
@@ -52,7 +59,10 @@ func ListenUDP(listen string, opt Options) (*UDP, error) {
 		noteDialError(opt.Registry, family)
 		return nil, err
 	}
-	conn, err := net.ListenUDP(network, laddr)
+	if network == "udp6" {
+		waitIPv6DAD()
+	}
+	conn, err := listenUDP(network, laddr)
 	if err != nil {
 		noteDialError(opt.Registry, family)
 		if opt.Logger != nil {
@@ -68,6 +78,20 @@ func ListenUDP(listen string, opt Options) (*UDP, error) {
 	return u, nil
 }
 
+func listenUDP(network string, laddr *net.UDPAddr) (*net.UDPConn, error) {
+	deadline := time.Now().Add(ipv6ListenWait)
+	for {
+		conn, err := net.ListenUDP(network, laddr)
+		if err == nil {
+			return conn, nil
+		}
+		if network != "udp6" || !errors.Is(err, syscall.EADDRNOTAVAIL) || time.Now().After(deadline) {
+			return nil, err
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+}
+
 // DialUDP dials remote and talks only to that peer.
 func DialUDP(remote string, opt Options) (*UDP, error) {
 	network, family, err := networkFamily(remote)
@@ -79,6 +103,9 @@ func DialUDP(remote string, opt Options) (*UDP, error) {
 	if err != nil {
 		noteDialError(opt.Registry, family)
 		return nil, err
+	}
+	if network == "udp6" {
+		waitIPv6DAD()
 	}
 	conn, err := net.DialUDP(network, nil, raddr)
 	if err != nil {

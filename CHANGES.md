@@ -21,6 +21,9 @@ tag, and a fresh Unreleased section stays at the top.
   out the caller repository, so this tree provides a `conformance`
   bootstrap that runs the pinned protocol harness.
 - Raise the coverage baseline to 89.4%.
+- Wait for IPv6 duplicate address detection before binding or dialing a
+  UDP path. A socket opened while the address is tentative does not
+  recover after detection finishes.
 
 ## v0.18.0 (M16) — 2026-12-31
 
