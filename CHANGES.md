@@ -17,7 +17,10 @@ tag, and a fresh Unreleased section stays at the top.
   `commit`. Metrics snapshots always include `labels`, using `{}` when a
   series has none.
 - Add the protocol conformance workflow in go-only mode. The interop
-  mode runs and does not gate this release.
+  mode runs and does not gate this release. The draft.22 workflow checks
+  out the caller repository, so this tree provides a `conformance`
+  bootstrap that runs the pinned protocol harness.
+- Raise the coverage baseline to 89.4%.
 
 ## v0.18.0 (M16) — 2026-12-31
 
