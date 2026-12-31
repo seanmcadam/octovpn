@@ -4,20 +4,19 @@ package version
 
 import "testing"
 
-func TestFallbackVersion(t *testing.T) {
-	if fallback != "v0.0.1-dev" {
-		t.Fatalf("fallback = %q, want v0.0.1-dev", fallback)
-	}
-	if String() == "" {
-		t.Fatal("String() returned empty version")
-	}
-}
-
-func TestEmptyVersionUsesFallback(t *testing.T) {
-	orig := Version
-	t.Cleanup(func() { Version = orig })
+func TestStringAndCommitFallbacks(t *testing.T) {
+	oldV, oldC := Version, Commit
+	t.Cleanup(func() { Version, Commit = oldV, oldC })
 	Version = ""
-	if got := String(); got != "v0.0.1-dev" {
-		t.Fatalf("String() = %q, want v0.0.1-dev", got)
+	if String() != fallback {
+		t.Fatalf("empty version = %q", String())
+	}
+	Commit = ""
+	if CommitID() != "unknown" {
+		t.Fatalf("empty commit = %q", CommitID())
+	}
+	Commit = "abc"
+	if CommitID() != "abc" {
+		t.Fatalf("commit = %q", CommitID())
 	}
 }
