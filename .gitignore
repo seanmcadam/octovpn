@@ -19,3 +19,6 @@ coverage-summary.md
 /octovpn
 /octovpncfg
 /octovpn-peer
+
+__pycache__/
+*.pyc
