@@ -38,7 +38,8 @@ and 1 every 5 s in quality DOWN. Unsampled paths use the usable rate.
 A path goes lifecycle Down when every Ping in the fully timed-out last
 3 s is lost, at least 3 such Pings were sent, and no Pong arrived in
 the last 3 s. At the quality DOWN rate, 3 consecutive lost Pings take
-the path Down.
+the path Down. Consecutive means send order. A Pong for a later Ping
+does not clear an earlier loss that has not timed out yet.
 
 Pong timeout default is 3 s. In-flight cap default is 64, minimum 3.
 The cap is 64 so a 20/s MAJOR_LOSS path can keep 3 s of Pings in

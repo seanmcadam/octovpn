@@ -5,9 +5,10 @@ Go daemon that routes network traffic over multiple simultaneous paths.
 This repository is a from-scratch rebuild. Development happens on the `dev`
 branch. The Go implementation plan is in [`docs/PLAN.md`](docs/PLAN.md).
 
-M14 is complete and `v0.16.0` is tagged. The next tag is `v0.17.0`.
-Next implementation work is M15 (remote netns harness).
-The netns harness is in [`docs/NETNS.md`](docs/NETNS.md).
+M15 is complete. The next tag is `v0.17.0`. Next implementation work is
+M16 (per-path MTU discovery).
+The netns harness is in [`docs/NETNS.md`](docs/NETNS.md). Run it locally
+with `sudo go test -tags integration ./test/integration -run Netns`.
 The test kit API is in [`docs/TESTKIT.md`](docs/TESTKIT.md).
 The endpoint API is in [`docs/ENDPOINT.md`](docs/ENDPOINT.md).
 The UDP underlay and path API is in [`docs/PATH.md`](docs/PATH.md).

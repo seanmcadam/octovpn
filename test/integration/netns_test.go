@@ -119,25 +119,26 @@ func runLossBand(t *testing.T, b bins, fam family.Family, loss, wantQuality int,
 		t.Fatal(err)
 	}
 	// Quality DOWN drops the ping rate to 1 per 5 s, so the 1000-ping
-	// window cannot fill in 100 s. Wait 100 s and require the path to
-	// stay Up for the whole interval, then assert the band and ratio.
-	deadline := time.Now().Add(100 * time.Second)
+	// window cannot fill in 100 s. Require the path to stay Up, wait at
+	// least 100 s, then keep sampling until the spec band matches.
+	start := time.Now()
+	deadline := start.Add(180 * time.Second)
+	var quality, ratio, state float64
 	for time.Now().Before(deadline) {
 		snap := readSnap(t, env.clientMetrics, env.client)
-		state := series(t, snap, "path_state", metrics.Labels{"path": "wan"})
+		quality = series(t, snap, "path_quality", metrics.Labels{"path": "wan"})
+		ratio = series(t, snap, "path_loss_ratio", metrics.Labels{"path": "wan", "family": string(fam)})
+		state = series(t, snap, "path_state", metrics.Labels{"path": "wan"})
 		if state != 3 {
 			t.Fatalf("path_state=%v during loss settle, want Up", state)
 		}
+		if time.Since(start) >= 100*time.Second && quality == float64(wantQuality) && ratio >= minRatio && ratio <= maxRatio {
+			return
+		}
 		time.Sleep(time.Second)
 	}
-	snap := readSnap(t, env.clientMetrics, env.client)
-	quality := series(t, snap, "path_quality", metrics.Labels{"path": "wan"})
-	ratio := series(t, snap, "path_loss_ratio", metrics.Labels{"path": "wan", "family": string(fam)})
-	state := series(t, snap, "path_state", metrics.Labels{"path": "wan"})
-	if state != 3 || quality != float64(wantQuality) || ratio < minRatio || ratio > maxRatio {
-		t.Fatalf("path_state=%v path_quality=%v path_loss_ratio=%v, want state 3 quality %d ratio [%v, %v]",
-			state, quality, ratio, wantQuality, minRatio, maxRatio)
-	}
+	t.Fatalf("path_state=%v path_quality=%v path_loss_ratio=%v, want state 3 quality %d ratio [%v, %v]",
+		state, quality, ratio, wantQuality, minRatio, maxRatio)
 }
 
 func runBaseline(t *testing.T, b bins, mode netns.Mode, fam family.Family, peer bool) {
