@@ -5,10 +5,10 @@ Go daemon that routes network traffic over multiple simultaneous paths.
 This repository is a from-scratch rebuild. Development happens on the `dev`
 branch. The Go implementation plan is in [`docs/PLAN.md`](docs/PLAN.md).
 
-M16 is complete and `v0.18.0` is tagged. Next implementation work is
-the conformance-harness milestone, which ships as `v0.19.0`.
+C1 is complete. The next tag is `v0.19.0`. Next implementation work is
+M17 (TCP underlay and fallback), which ships as `v0.20.0`.
 `octovpn run --config FILE` reads `/etc/octovpn/config.json` when
-`--config` is omitted.
+`--config` is omitted. The command line is in [`docs/CLI.md`](docs/CLI.md).
 The netns harness is in [`docs/NETNS.md`](docs/NETNS.md). Run it locally
 with `sudo go test -tags integration ./test/integration -run 'Netns|MTU'`.
 Path MTU discovery is in [`docs/MTU.md`](docs/MTU.md).
@@ -52,7 +52,7 @@ sudo setcap 'cap_net_admin+ep' /usr/local/bin/octovpn
 
 The sample systemd unit uses `AmbientCapabilities=CAP_NET_ADMIN`,
 `CapabilityBoundingSet=CAP_NET_ADMIN`, and `NoNewPrivileges=yes`.
-`octovpn check-privileges -config FILE` runs the startup check without
+`octovpn check-privileges --config FILE` runs the startup check without
 starting the daemon. A pre-created TUN (`precreated: true`) can start
 without `CAP_NET_ADMIN` when the device already exists and is accessible:
 

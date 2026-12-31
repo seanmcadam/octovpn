@@ -73,7 +73,7 @@ count is lifecycle-Up paths. Each transition logs `OVPN-W5006` with
 
 ## Daemon and peer
 
-`octovpn run` opens the site runtime from the config. `-metrics FILE`
+`octovpn run` opens the site runtime from the config. `--metrics FILE`
 writes the registry snapshot at ready, on `SIGUSR1`, and at shutdown.
 The snapshot file is replaced atomically: a temp file in the same
 directory is synced and renamed over `FILE`.
