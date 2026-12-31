@@ -10,9 +10,13 @@ tag, and a fresh Unreleased section stays at the top.
 ## v0.19.0 (C1) — 2026-12-31
 
 C1 is complete. This tag records the draft.22 command line, the
-protocol conformance gate, and the draft.22 protocol pin.
+protocol conformance gate, and the draft.23 protocol pin.
 
-- Re-pin the protocol files to octovpn-protocol tag `v1.0.0-draft.22`.
+- Re-pin the protocol files to octovpn-protocol tag `v1.0.0-draft.23`.
+  draft.23 keeps the draft.22 command line and fixes the harness
+  loss-band settle. The conformance workflows call
+  `conformance.yml@v1.0.0-draft.23` with `protocol_ref`
+  `v1.0.0-draft.23`.
 - Adopt the draft.22 command line. `run`, `check-config`, and
   `check-privileges` take `--config FILE` and read
   `/etc/octovpn/config.json` when the flag is omitted. A missing file
@@ -22,9 +26,7 @@ protocol conformance gate, and the draft.22 protocol pin.
   `commit`. Metrics snapshots always include `labels`, using `{}` when a
   series has none.
 - Add the protocol conformance workflow in go-only mode. The interop
-  mode runs and does not gate this release. The draft.22 workflow checks
-  out the caller repository, so this tree provides a `conformance`
-  bootstrap that runs the pinned protocol harness.
+  mode runs and does not gate this release.
 - Raise the coverage baseline to 89.4%.
 - Wait for IPv6 duplicate address detection before binding or dialing a
   UDP path. A socket opened while the address is tentative does not

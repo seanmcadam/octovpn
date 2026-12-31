@@ -1261,8 +1261,8 @@ keep their numbers.
 - Ships as `v0.19.0`. Every later milestone shifts up one minor version.
 - Status: complete. The next tag is `v0.19.0`.
 - Scope: draft.22 CLI, `version --json`, snapshot `labels`, and the
-  protocol go-only conformance workflow. Interop stays non-gating until
-  octorsvpn adopts draft.22.
+  protocol go-only conformance workflow pinned at `v1.0.0-draft.23`.
+  Interop stays non-gating until octorsvpn adopts the draft.22 CLI.
 
 ### M17 TCP underlay and fallback
 
@@ -1631,4 +1631,4 @@ encoding, are listed in
 - C1 is complete. The next tag is `v0.19.0`. Next implementation work
   is M17, which ships as `v0.20.0`. Later milestones keep the one-minor
   shift recorded after M16. The current vendored protocol pin is
-  `v1.0.0-draft.22`.
+  `v1.0.0-draft.23`.
