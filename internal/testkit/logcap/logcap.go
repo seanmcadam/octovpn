@@ -6,6 +6,7 @@ package logcap
 
 import (
 	"bytes"
+	"sync"
 
 	"github.com/seanmcadam/octovpn/internal/log"
 	"github.com/seanmcadam/octovpn/internal/metrics"
@@ -16,7 +17,24 @@ import (
 type Capture struct {
 	Logger   *log.Logger
 	Registry *metrics.Registry
-	buf      bytes.Buffer
+	buf      lockedBuf
+}
+
+type lockedBuf struct {
+	mu  sync.Mutex
+	buf bytes.Buffer
+}
+
+func (b *lockedBuf) Write(p []byte) (int, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.buf.Write(p)
+}
+
+func (b *lockedBuf) String() string {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.buf.String()
 }
 
 // New returns a DEBUG JSON logger with its own registry.
