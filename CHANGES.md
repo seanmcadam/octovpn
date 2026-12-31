@@ -19,6 +19,7 @@ tag, and a fresh Unreleased section stays at the top.
   change logs `OVPN-N5007`.
 - Export the path MTU gauges and probe counters, and run the netns MTU
   checks for dual-stack, IPv4-only, and IPv6-only veth pairs.
+- Raise the coverage baseline to the CI measurement of 89.1%.
 
 ## v0.17.0 (M15) — 2026-12-31
 
