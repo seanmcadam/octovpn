@@ -1,5 +1,5 @@
 {
-  "protocol": "v1.0.0-draft.21",
+  "protocol": "v1.0.0-draft.22",
   "vectors": [
     {
       "name": "enum-n",

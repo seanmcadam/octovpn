@@ -6,7 +6,6 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
-	"flag"
 	"fmt"
 	"io"
 	"os"
@@ -17,6 +16,7 @@ import (
 	"time"
 
 	"github.com/seanmcadam/octovpn/internal/atomicfile"
+	"github.com/seanmcadam/octovpn/internal/cliargs"
 	"github.com/seanmcadam/octovpn/internal/config"
 	"github.com/seanmcadam/octovpn/internal/hello"
 	"github.com/seanmcadam/octovpn/internal/log"
@@ -32,17 +32,21 @@ import (
 const usage = `octovpn routes traffic over multiple simultaneous paths.
 
 Usage:
-  octovpn run [-config FILE] [-metrics FILE] [-log-level LEVEL]
-  octovpn connect [--peer ADDR] [-config FILE] [-log-level LEVEL]
-  octovpn check-config -config FILE
-  octovpn check-privileges -config FILE
-  octovpn debug-dump [-config FILE] [-out FILE] [-log-level LEVEL]
+  octovpn run [--config FILE] [--metrics FILE] [--log-level LEVEL] [--foreground]
+  octovpn connect [--peer ADDR] [--config FILE] [--log-level LEVEL]
+  octovpn check-config [--config FILE]
+  octovpn check-privileges [--config FILE]
+  octovpn debug-dump [--config FILE] [--out FILE] [--log-level LEVEL]
   octovpn version [--json]
-  octovpn help [COMMAND]
+  octovpn help
 
-Log level defaults to INFO. Config log.level fills that default; -log-level
-overrides the config.
+When --config is omitted, run, check-config, and check-privileges read
+/etc/octovpn/config.json. A missing file exits 1 and names the path.
+Single-dash long flags such as -config are accepted in this release and
+print a deprecation warning.
 `
+
+const defaultConfigPath = "/etc/octovpn/config.json"
 
 type cli struct {
 	stdout      io.Writer
@@ -274,27 +278,48 @@ func (c *cli) reload() {
 }
 
 func (c *cli) cmdVersion(args []string) int {
-	fs := flag.NewFlagSet("version", flag.ContinueOnError)
-	fs.SetOutput(c.stderr)
-	jsonOut := fs.Bool("json", false, "print version, commit, and build info as JSON")
-	if err := fs.Parse(args); err != nil {
+	parsed, help, err := cliargs.Parse(args, []cliargs.Flag{{Name: "json", Bool: true}}, c.stderr)
+	if help {
+		fmt.Fprint(c.stdout, usage)
+		return 0
+	}
+	if err != nil {
+		fmt.Fprintf(c.stderr, "octovpn: %v\n", err)
 		return 2
 	}
-	if fs.NArg() != 0 {
-		fmt.Fprintln(c.stderr, "octovpn: version takes no arguments")
-		return 2
-	}
-	if *jsonOut {
+	if parsed.Bools["json"] {
 		enc := json.NewEncoder(c.stdout)
-		enc.SetIndent("", "  ")
 		_ = enc.Encode(map[string]string{
-			"version": version.String(),
-			"commit":  version.Commit,
+			"implementation": "octovpn",
+			"version":        version.String(),
+			"protocol":       msgcode.ProtocolTag,
+			"commit":         version.CommitID(),
 		})
 		return 0
 	}
 	fmt.Fprintln(c.stdout, version.String())
 	return 0
+}
+
+func (c *cli) parseConfigFlags(args []string, extra []cliargs.Flag) (cliargs.Result, int) {
+	flags := append([]cliargs.Flag{{Name: "config"}, {Name: "log-level"}}, extra...)
+	parsed, help, err := cliargs.Parse(args, flags, c.stderr)
+	if help {
+		fmt.Fprint(c.stdout, usage)
+		return parsed, 0
+	}
+	if err != nil {
+		fmt.Fprintf(c.stderr, "octovpn: %v\n", err)
+		return parsed, 2
+	}
+	return parsed, -1
+}
+
+func configPath(parsed cliargs.Result) string {
+	if path := parsed.Values["config"]; path != "" {
+		return path
+	}
+	return defaultConfigPath
 }
 
 func (c *cli) cmdHelp(args []string) int {
@@ -303,21 +328,15 @@ func (c *cli) cmdHelp(args []string) int {
 }
 
 func (c *cli) cmdRun(args []string) int {
-	fs := flag.NewFlagSet("run", flag.ContinueOnError)
-	fs.SetOutput(c.stderr)
-	levelFlag := fs.String("log-level", "", "syslog log level (overrides config)")
-	foreground := fs.Bool("foreground", true, "run in the foreground")
-	configPath := fs.String("config", "", "config file")
-	metricsPath := fs.String("metrics", "", "write the metrics snapshot JSON to FILE")
-	if err := fs.Parse(args); err != nil {
-		return 2
+	parsed, code := c.parseConfigFlags(args, []cliargs.Flag{{Name: "metrics"}, {Name: "foreground", Bool: true}})
+	if code >= 0 {
+		return code
 	}
-	_ = foreground
-	if err := c.loadConfig(*configPath); err != nil {
+	if err := c.loadConfig(configPath(parsed)); err != nil {
 		fmt.Fprintf(c.stderr, "octovpn: %v\n", err)
 		return 1
 	}
-	if err := c.setupLog(*levelFlag); err != nil {
+	if err := c.setupLog(parsed.Values["log-level"]); err != nil {
 		fmt.Fprintf(c.stderr, "octovpn: %v\n", err)
 		return 2
 	}
@@ -329,7 +348,7 @@ func (c *cli) cmdRun(args []string) int {
 		fmt.Fprintf(c.stderr, "octovpn: %v\n", err)
 		return 1
 	}
-	c.metricsPath = *metricsPath
+	c.metricsPath = parsed.Values["metrics"]
 
 	sig := c.sigCh
 	if sig == nil {
@@ -461,19 +480,16 @@ func startWatchdog() func() {
 }
 
 func (c *cli) cmdConnect(args []string) int {
-	fs := flag.NewFlagSet("connect", flag.ContinueOnError)
-	fs.SetOutput(c.stderr)
-	levelFlag := fs.String("log-level", "", "syslog log level (overrides config)")
-	peer := fs.String("peer", "", "peer address")
-	configPath := fs.String("config", "", "config file")
-	if err := fs.Parse(args); err != nil {
-		return 2
+	parsed, code := c.parseConfigFlags(args, []cliargs.Flag{{Name: "peer"}})
+	if code >= 0 {
+		return code
 	}
-	if err := c.loadConfig(*configPath); err != nil {
+	peer := parsed.Values["peer"]
+	if err := c.loadConfig(parsed.Values["config"]); err != nil {
 		fmt.Fprintf(c.stderr, "octovpn: %v\n", err)
 		return 1
 	}
-	if err := c.setupLog(*levelFlag); err != nil {
+	if err := c.setupLog(parsed.Values["log-level"]); err != nil {
 		fmt.Fprintf(c.stderr, "octovpn: %v\n", err)
 		return 2
 	}
@@ -481,8 +497,8 @@ func (c *cli) cmdConnect(args []string) int {
 		return code
 	}
 	reason := "connect is a stub until the path engine lands"
-	if *peer != "" {
-		reason = reason + "; peer=" + *peer
+	if peer != "" {
+		reason = reason + "; peer=" + peer
 	}
 	c.logger.Error(msgcode.StartupAborted, "core", reason, "")
 	fmt.Fprintf(c.stderr, "octovpn: %s %s\n", msgcode.StartupAborted, msgcode.Format(msgcode.StartupAborted, map[string]string{"reason": reason}))
@@ -543,22 +559,15 @@ func (c *cli) reportPreflightFailure(res priv.Result, err error) int {
 }
 
 func (c *cli) cmdCheckPrivileges(args []string) int {
-	fs := flag.NewFlagSet("check-privileges", flag.ContinueOnError)
-	fs.SetOutput(c.stderr)
-	configPath := fs.String("config", "", "config file")
-	levelFlag := fs.String("log-level", "", "syslog log level (overrides config)")
-	if err := fs.Parse(args); err != nil {
-		return 2
+	parsed, code := c.parseConfigFlags(args, nil)
+	if code >= 0 {
+		return code
 	}
-	if *configPath == "" {
-		fmt.Fprintln(c.stderr, "octovpn: check-privileges requires -config FILE")
-		return 2
-	}
-	if err := c.loadConfig(*configPath); err != nil {
+	if err := c.loadConfig(configPath(parsed)); err != nil {
 		fmt.Fprintf(c.stderr, "octovpn: %v\n", err)
 		return 1
 	}
-	if err := c.setupLog(*levelFlag); err != nil {
+	if err := c.setupLog(parsed.Values["log-level"]); err != nil {
 		fmt.Fprintf(c.stderr, "octovpn: %v\n", err)
 		return 2
 	}
@@ -622,17 +631,12 @@ func systemdFix(res priv.Result) string {
 }
 
 func (c *cli) cmdCheckConfig(args []string) int {
-	fs := flag.NewFlagSet("check-config", flag.ContinueOnError)
-	fs.SetOutput(c.stderr)
-	configPath := fs.String("config", "", "config file")
-	if err := fs.Parse(args); err != nil {
-		return 2
+	parsed, code := c.parseConfigFlags(args, nil)
+	if code >= 0 {
+		return code
 	}
-	if *configPath == "" {
-		fmt.Fprintln(c.stderr, "octovpn: check-config requires -config FILE")
-		return 2
-	}
-	_, err := config.Load(*configPath)
+	path := configPath(parsed)
+	_, err := config.Load(path)
 	_ = config.RecordLoad(c.reg, err)
 	if err != nil {
 		fmt.Fprintf(c.stderr, "octovpn: %v\n", err)
@@ -671,19 +675,16 @@ type dumpPreflight struct {
 }
 
 func (c *cli) cmdDebugDump(args []string) int {
-	fs := flag.NewFlagSet("debug-dump", flag.ContinueOnError)
-	fs.SetOutput(c.stderr)
-	levelFlag := fs.String("log-level", "", "syslog log level (overrides config)")
-	outPath := fs.String("out", "", "write the dump to FILE (default stdout)")
-	configPath := fs.String("config", "", "config file")
-	if err := fs.Parse(args); err != nil {
-		return 2
+	parsed, code := c.parseConfigFlags(args, []cliargs.Flag{{Name: "out"}})
+	if code >= 0 {
+		return code
 	}
-	if err := c.loadConfig(*configPath); err != nil {
+	outPath := parsed.Values["out"]
+	if err := c.loadConfig(parsed.Values["config"]); err != nil {
 		fmt.Fprintf(c.stderr, "octovpn: %v\n", err)
 		return 1
 	}
-	if err := c.setupLog(*levelFlag); err != nil {
+	if err := c.setupLog(parsed.Values["log-level"]); err != nil {
 		fmt.Fprintf(c.stderr, "octovpn: %v\n", err)
 		return 2
 	}
@@ -711,7 +712,7 @@ func (c *cli) cmdDebugDump(args []string) int {
 			Degraded:  res.Degraded,
 		},
 	}
-	if *configPath != "" && c.cfg != nil {
+	if parsed.Values["config"] != "" && c.cfg != nil {
 		redacted := redactConfig(c.cfg)
 		raw, err := config.MarshalPretty(redacted)
 		if err != nil {
@@ -727,18 +728,18 @@ func (c *cli) cmdDebugDump(args []string) int {
 		fmt.Fprintf(c.stderr, "octovpn: %v\n", err)
 		return 1
 	}
-	if *outPath == "" {
+	if outPath == "" {
 		if _, err := c.stdout.Write(buf.Bytes()); err != nil {
 			fmt.Fprintf(c.stderr, "octovpn: %v\n", err)
 			return 1
 		}
 		return 0
 	}
-	if err := atomicfile.Write(*outPath, buf.Bytes(), 0o644); err != nil {
+	if err := atomicfile.Write(outPath, buf.Bytes(), 0o644); err != nil {
 		fmt.Fprintf(c.stderr, "octovpn: %v\n", err)
 		return 1
 	}
-	c.logger.Info(msgcode.DaemonReady, "core", "debug-dump", "wrote debug dump", "path", filepath.Clean(*outPath))
+	c.logger.Info(msgcode.DaemonReady, "core", "debug-dump", "wrote debug dump", "path", filepath.Clean(outPath))
 	return 0
 }
 

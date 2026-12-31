@@ -47,7 +47,7 @@ func TestFauxVectors(t *testing.T) {
 	if err := json.Unmarshal(raw, &man); err != nil {
 		t.Fatal(err)
 	}
-	if man.Protocol != "v1.0.0-draft.21" {
+	if man.Protocol != "v1.0.0-draft.22" {
 		t.Fatalf("protocol %q", man.Protocol)
 	}
 	for _, vec := range man.Vectors {

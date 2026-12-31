@@ -1,7 +1,7 @@
 # Path MTU discovery
 
 `internal/path` discovers the send MTU of each UDP path after HelloAck.
-The protocol pin is `v1.0.0-draft.21`. M16 ships as `v0.18.0`.
+The protocol pin is `v1.0.0-draft.22`. M16 ships as `v0.18.0`.
 
 ## Search
 

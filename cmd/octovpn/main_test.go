@@ -91,7 +91,7 @@ func TestConnectStub(t *testing.T) {
 
 func TestCheckConfigRequiresFile(t *testing.T) {
 	var stdout, stderr bytes.Buffer
-	if code := run([]string{"check-config"}, &stdout, &stderr); code != 2 {
+	if code := run([]string{"check-config"}, &stdout, &stderr); code != 1 {
 		t.Fatalf("exit %d, want 2", code)
 	}
 }
@@ -264,7 +264,7 @@ func TestRunNotifyAndShutdown(t *testing.T) {
 
 func TestCheckPrivilegesRequiresFile(t *testing.T) {
 	var stdout, stderr bytes.Buffer
-	if code := run([]string{"check-privileges"}, &stdout, &stderr); code != 2 {
+	if code := run([]string{"check-privileges"}, &stdout, &stderr); code != 1 {
 		t.Fatalf("exit %d, want 2", code)
 	}
 }

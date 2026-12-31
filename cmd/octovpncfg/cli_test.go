@@ -24,7 +24,7 @@ func TestHelpAndUnknownCommand(t *testing.T) {
 	if code := run([]string{"help"}, &stdout, &stderr); code != 0 {
 		t.Fatalf("help exit %d", code)
 	}
-	if !strings.Contains(stdout.String(), "octovpncfg validate FILE") {
+	if !strings.Contains(stdout.String(), "octovpncfg validate --config FILE") {
 		t.Fatalf("help stdout = %q", stdout.String())
 	}
 
@@ -44,7 +44,7 @@ func TestValidateShowFmtErrors(t *testing.T) {
 		t.Fatalf("validate missing file exit %d", code)
 	}
 	stderr.Reset()
-	if code := run([]string{"validate", filepath.Join(t.TempDir(), "missing.json")}, &stdout, &stderr); code != 1 {
+	if code := run([]string{"validate", "--config", filepath.Join(t.TempDir(), "missing.json")}, &stdout, &stderr); code != 1 {
 		t.Fatalf("validate missing path exit %d", code)
 	}
 
@@ -62,7 +62,7 @@ func TestValidateShowFmtErrors(t *testing.T) {
 		t.Fatalf("fmt missing file exit %d", code)
 	}
 	stderr.Reset()
-	if code := run([]string{"fmt", filepath.Join(t.TempDir(), "missing.json")}, &stdout, &stderr); code != 1 {
+	if code := run([]string{"fmt", "--config", filepath.Join(t.TempDir(), "missing.json")}, &stdout, &stderr); code != 1 {
 		t.Fatalf("fmt missing path exit %d", code)
 	}
 
@@ -71,7 +71,7 @@ func TestValidateShowFmtErrors(t *testing.T) {
 		t.Fatal(err)
 	}
 	stderr.Reset()
-	if code := run([]string{"fmt", bad}, &stdout, &stderr); code != 1 {
+	if code := run([]string{"fmt", "--config", bad}, &stdout, &stderr); code != 1 {
 		t.Fatalf("fmt invalid json exit %d", code)
 	}
 }

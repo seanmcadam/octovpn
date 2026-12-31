@@ -53,7 +53,7 @@
       "$ref": "#/$defs/compat"
     },
     "state_dir": {
-      "description": "Directory for persistent state, including node.id. Default /var/lib/octovpn when running at system level (root or under systemd). When running as a non-root user outside systemd, state_dir MUST be set.",
+      "description": "Directory for persistent state, including node.id. Default /var/lib/<implementation id> when running at system level (root or under systemd): /var/lib/octovpn or /var/lib/octorsvpn. When running as a non-root user outside systemd, state_dir MUST be set.",
       "type": "string",
       "minLength": 1
     }
@@ -838,6 +838,7 @@
           "default": false
         },
         "disk_dir": {
+          "description": "History directory. Default /var/lib/<implementation id>/metrics.",
           "type": "string",
           "default": "/var/lib/octovpn/metrics"
         },

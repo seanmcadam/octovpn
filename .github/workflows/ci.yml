@@ -70,7 +70,7 @@ jobs:
       - name: octovpncfg validate fixtures
         run: |
           for f in testdata/config/examples/valid-*.json; do
-            ./octovpncfg validate "$f"
+            ./octovpncfg validate --config "$f"
           done
 
       - name: libcap for preflight setcap check
@@ -307,6 +307,21 @@ jobs:
 
       - name: netns integration
         run: sudo env PATH="$PATH" OCTOVPN_NETNS_REQUIRED=1 go test -tags integration ./test/integration -run 'Netns|MTU' -count=1 -timeout 40m -v
+
+  conformance:
+    uses: seanmcadam/octovpn-protocol/.github/workflows/conformance.yml@v1.0.0-draft.22
+    with:
+      implementation: octovpn
+      candidate_ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      mode: go-only
+
+  conformance-interop:
+    continue-on-error: true
+    uses: seanmcadam/octovpn-protocol/.github/workflows/conformance.yml@v1.0.0-draft.22
+    with:
+      implementation: octovpn
+      candidate_ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      mode: interop
 
       # Config address, prefix, and listener checks run as ipv4 and ipv6
       # subtests. testkit/family records Dual subtests and fails a run

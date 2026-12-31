@@ -23,11 +23,11 @@ func TestInitValidateFmtShow(t *testing.T) {
 	}
 	stdout.Reset()
 	stderr.Reset()
-	if code := run([]string{"validate", path}, &stdout, &stderr); code != 0 {
+	if code := run([]string{"validate", "--config", path}, &stdout, &stderr); code != 0 {
 		t.Fatalf("validate exit %d: %s", code, stderr.String())
 	}
 	stdout.Reset()
-	if code := run([]string{"fmt", path}, &stdout, &stderr); code != 0 {
+	if code := run([]string{"fmt", "--config", path}, &stdout, &stderr); code != 0 {
 		t.Fatalf("fmt exit %d: %s", code, stderr.String())
 	}
 	first := append([]byte(nil), stdout.Bytes()...)
@@ -35,7 +35,7 @@ func TestInitValidateFmtShow(t *testing.T) {
 		t.Fatal(err)
 	}
 	stdout.Reset()
-	if code := run([]string{"fmt", path}, &stdout, &stderr); code != 0 {
+	if code := run([]string{"fmt", "--config", path}, &stdout, &stderr); code != 0 {
 		t.Fatalf("fmt second exit %d: %s", code, stderr.String())
 	}
 	if !bytes.Equal(first, stdout.Bytes()) {
@@ -53,7 +53,7 @@ func TestInitValidateFmtShow(t *testing.T) {
 func TestValidateInvalid(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	path := filepath.Join("..", "..", "testdata", "config", "examples", "invalid-unknown-field.json")
-	if code := run([]string{"validate", path}, &stdout, &stderr); code != 1 {
+	if code := run([]string{"validate", "--config", path}, &stdout, &stderr); code != 1 {
 		t.Fatalf("exit %d, want 1", code)
 	}
 	if !strings.Contains(stderr.String(), "OVPN-E2002") {

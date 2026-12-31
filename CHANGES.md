@@ -7,6 +7,18 @@ tag, and a fresh Unreleased section stays at the top.
 
 ## Unreleased
 
+- Re-pin the protocol files to octovpn-protocol tag `v1.0.0-draft.22`.
+- Adopt the draft.22 command line. `run`, `check-config`, and
+  `check-privileges` take `--config FILE` and read
+  `/etc/octovpn/config.json` when the flag is omitted. A missing file
+  exits 1 with `OVPN-E2001` and names the path. Single-dash long-flag
+  aliases such as `-config` are accepted with a deprecation warning.
+- `version --json` prints `implementation`, `version`, `protocol`, and
+  `commit`. Metrics snapshots always include `labels`, using `{}` when a
+  series has none.
+- Add the protocol conformance workflow in go-only mode. The interop
+  mode runs and does not gate this release.
+
 ## v0.18.0 (M16) — 2026-12-31
 
 M16 is complete. This tag records per-path MTU discovery, the draft.21
