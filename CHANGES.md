@@ -7,6 +7,11 @@ tag, and a fresh Unreleased section stays at the top.
 
 ## Unreleased
 
+## v0.18.0 (M16) — 2026-12-31
+
+M16 is complete. This tag records per-path MTU discovery, the draft.21
+protocol pin, and the netns MTU checks.
+
 - Re-pin the protocol files to octovpn-protocol tag `v1.0.0-draft.21`
   and vendor the MTU discovery vectors.
 - Discover each UDP path send MTU with a binary search from a 1200-byte
@@ -20,6 +25,9 @@ tag, and a fresh Unreleased section stays at the top.
 - Export the path MTU gauges and probe counters, and run the netns MTU
   checks for dual-stack, IPv4-only, and IPv6-only veth pairs.
 - Raise the coverage baseline to the CI measurement of 89.1%.
+- Record M16 completion. The next tag is `v0.18.0`. A conformance-harness
+  milestone follows at `v0.19.0`, and every later milestone shifts up one
+  minor version.
 
 ## v0.17.0 (M15) — 2026-12-31
 

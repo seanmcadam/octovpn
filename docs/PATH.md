@@ -19,8 +19,9 @@ are in M9.
   decoded with `internal/wire` at the socket boundary. Decode failures
   are dropped and counted by catalog code. Scratch buffers come from a
   `sync.Pool`.
-- Initial send PathMTU is `min(config max, link MTU minus IP/UDP overhead)`.
-  Overhead is 28 bytes on IPv4 and 48 bytes on IPv6.
+- `mtu.max` is the underlay IP MTU. The send frame cap is
+  `min(mtu.max, link MTU)` minus 28 bytes on IPv4 plus UDP and 48 bytes
+  on IPv6 plus UDP. Path MTU discovery is in [`docs/MTU.md`](MTU.md).
 
 `path.Open` runs the M8 Hello exchange by default, including the
 `OVPN-W3003` Data-before-Hello gate. After Up, the path runs ping,
