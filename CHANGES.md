@@ -7,6 +7,12 @@ tag, and a fresh Unreleased section stays at the top.
 
 ## Unreleased
 
+## v0.17.0 (M15) — 2026-12-31
+
+M15 is complete. This tag records the remote netns harness, the required
+netns CI job, the quality-DOWN liveness send-order fix, and the re-pin
+to octovpn-protocol `v1.0.0-draft.20`.
+
 - Add `internal/testkit/netns` and `test/integration` behind the
   `integration` build tag. Two namespaces joined by a veth run the M10
   baseline, 80 ms netem delay, 10% and 3% loss bands, and 100% loss
@@ -20,6 +26,8 @@ tag, and a fresh Unreleased section stays at the top.
 - Re-pin the protocol files to octovpn-protocol tag `v1.0.0-draft.20`
   (tag object `8ce3d0f8ee047e527315809128617e46a3643094`, commit
   `e26358879fd79a75aee358dc839dd61745158c29`).
+- Record M15 completion. The next tag is `v0.17.0`. Next implementation
+  work is M16, which ships as `v0.18.0`.
 
 ## v0.16.0 (M14) — 2026-12-30
 

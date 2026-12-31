@@ -3,14 +3,37 @@
 `internal/testkit/netns` creates two namespaces joined by one veth.
 `test/integration` runs behind the `integration` build tag.
 
-The harness needs root plus `ip` and `tc`. A local run skips when any of
-those is missing. CI runs `sudo go test -tags integration ./test/integration -run Netns`
-in a separate job and fails if the prerequisites are missing.
+The harness needs root plus the `ip` and `tc` commands. Install them
+with `iproute2` when they are missing.
+
+## Local run
+
+A local run skips the harness when root, `ip`, or `tc` is missing.
+With those present, run:
+
+```sh
+sudo go test -tags integration ./test/integration -run Netns
+```
+
+Set `OCTOVPN_NETNS_REQUIRED=1` to fail instead of skip when a
+prerequisite is missing.
+
+## CI
+
+Public CI runs a separate required job on Ubuntu. That job installs
+`iproute2`, checks that `ip netns` works, and runs:
+
+```sh
+sudo env PATH="$PATH" OCTOVPN_NETNS_REQUIRED=1 go test -tags integration ./test/integration -run Netns
+```
+
+The job fails if root, `ip`, or `tc` is missing. It does not skip.
+
+## Topology
 
 Variants: dual-stack, IPv4-only, and IPv6-only. The far side is a daemon
-or `octovpn-peer`.
-
-Assertions read the daemon `-metrics` snapshot after `SIGUSR1`.
+or `octovpn-peer`. Assertions read the daemon `-metrics` snapshot after
+`SIGUSR1`.
 
 | Scenario | Check |
 | --- | --- |
