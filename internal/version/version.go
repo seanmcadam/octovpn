@@ -24,3 +24,11 @@ func String() string {
 	}
 	return Version
 }
+
+// CommitID returns the build commit, or "unknown" when the build has no git info.
+func CommitID() string {
+	if Commit == "" {
+		return "unknown"
+	}
+	return Commit
+}

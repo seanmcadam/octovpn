@@ -350,7 +350,7 @@ func TestWriteSelfSigned(t *testing.T) {
 }
 
 func TestSchemaPinMatchesVendoredFile(t *testing.T) {
-	if ProtocolTag != "v1.0.0-draft.21" {
+	if ProtocolTag != "v1.0.0-draft.22" {
 		t.Fatalf("ProtocolTag = %q", ProtocolTag)
 	}
 	if !bytes.Contains(schemaJSON, []byte(`"$schema"`)) {

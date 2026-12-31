@@ -1,7 +1,7 @@
 # Version handshake
 
 `internal/hello`, `internal/nodeid`, and the handshake path in
-`internal/path` implement M8 against protocol tag `v1.0.0-draft.21`.
+`internal/path` implement M8 against protocol tag `v1.0.0-draft.22`.
 Hello offset 12 and HelloAck offset 20 carry the config `site_id`.
 
 ## Shapes

@@ -6,16 +6,19 @@ import (
 	"bytes"
 	"context"
 	"encoding/binary"
+	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
 	"io"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 	"time"
 
 	"github.com/seanmcadam/octovpn/internal/atomicfile"
+	"github.com/seanmcadam/octovpn/internal/cliargs"
 	"github.com/seanmcadam/octovpn/internal/config"
 	"github.com/seanmcadam/octovpn/internal/endpoint"
 	"github.com/seanmcadam/octovpn/internal/log"
@@ -70,6 +73,10 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		return 1
 	}
 
+	if len(args) > 0 && (args[0] == "version" || args[0] == "help" || args[0] == "-h" || args[0] == "--help") {
+		return c.cmdMeta(args, stdout, stderr)
+	}
+	args = rewriteAliases(args, stderr)
 	fs := flag.NewFlagSet("octovpn-peer", flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	mode := fs.String("mode", "", "loop, sink, or generator")
@@ -426,6 +433,51 @@ func readStdio(r io.Reader) ([]byte, error) {
 		return nil, err
 	}
 	return buf, nil
+}
+
+func (c *cli) cmdMeta(args []string, stdout, stderr io.Writer) int {
+	if args[0] == "help" || args[0] == "-h" || args[0] == "--help" {
+		fmt.Fprint(stdout, usage)
+		return 0
+	}
+	parsed, help, err := cliargs.Parse(args[1:], []cliargs.Flag{{Name: "json", Bool: true}}, stderr)
+	if help {
+		fmt.Fprint(stdout, usage)
+		return 0
+	}
+	if err != nil {
+		fmt.Fprintf(stderr, "octovpn-peer: %v\n", err)
+		return 2
+	}
+	if parsed.Bools["json"] {
+		enc := json.NewEncoder(stdout)
+		_ = enc.Encode(map[string]string{
+			"implementation": "octovpn",
+			"version":        version.String(),
+			"protocol":       msgcode.ProtocolTag,
+			"commit":         version.CommitID(),
+		})
+		return 0
+	}
+	fmt.Fprintln(stdout, version.String())
+	return 0
+}
+
+func rewriteAliases(args []string, stderr io.Writer) []string {
+	out := make([]string, len(args))
+	for i, arg := range args {
+		out[i] = arg
+		if arg == "-h" || arg == "-" || !strings.HasPrefix(arg, "-") || strings.HasPrefix(arg, "--") {
+			continue
+		}
+		name := strings.TrimPrefix(arg, "-")
+		if eq := strings.IndexByte(name, '='); eq >= 0 {
+			name = name[:eq]
+		}
+		fmt.Fprintf(stderr, "deprecated flag -%s; use --%s\n", name, name)
+		out[i] = "-" + arg
+	}
+	return out
 }
 
 func writeStdio(w io.Writer, pkt []byte) error {

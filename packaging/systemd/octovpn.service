@@ -6,7 +6,7 @@ Wants=network-online.target
 [Service]
 Type=notify
 User=octovpn
-ExecStart=/usr/local/bin/octovpn run -config /etc/octovpn/octovpn.json
+ExecStart=/usr/local/bin/octovpn run --config /etc/octovpn/config.json
 ExecReload=/bin/kill -HUP $MAINPID
 Restart=on-failure
 WatchdogSec=30

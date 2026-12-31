@@ -4,7 +4,6 @@ package main
 
 import (
 	"encoding/json"
-	"flag"
 	"fmt"
 	"io"
 	"os"
@@ -14,6 +13,7 @@ import (
 	"strings"
 
 	"github.com/seanmcadam/octovpn/internal/atomicfile"
+	"github.com/seanmcadam/octovpn/internal/cliargs"
 	"github.com/seanmcadam/octovpn/internal/config"
 	"github.com/seanmcadam/octovpn/internal/priv"
 )
@@ -21,12 +21,12 @@ import (
 const usage = `octovpncfg maintains and validates octovpn JSON config.
 
 Usage:
-  octovpncfg init [--site-id N]
-  octovpncfg validate FILE
-  octovpncfg fmt FILE
+  octovpncfg init [--site-id N] [--out FILE]
+  octovpncfg validate --config FILE
+  octovpncfg fmt --config FILE
   octovpncfg show FILE
   octovpncfg set FILE KEY VALUE
-  octovpncfg cert -cert FILE -key FILE [-hosts HOST,...]
+  octovpncfg cert --cert FILE --key FILE [--host HOST]...
   octovpncfg check-privileges FILE
   octovpncfg help
 `
@@ -66,26 +66,28 @@ func run(args []string, stdout, stderr io.Writer) int {
 }
 
 func cmdInit(args []string, stdout, stderr io.Writer) int {
-	fs := flag.NewFlagSet("init", flag.ContinueOnError)
-	fs.SetOutput(stderr)
-	siteID := fs.Uint64("site-id", 0, "local site id")
-	if err := fs.Parse(args); err != nil {
+	parsed, help, err := cliargs.Parse(args, []cliargs.Flag{{Name: "site-id"}, {Name: "out"}}, stderr)
+	if help {
+		fmt.Fprint(stdout, usage)
+		return 0
+	}
+	if err != nil {
+		fmt.Fprintf(stderr, "octovpncfg: %v\n", err)
 		return 2
 	}
-	if fs.NArg() != 0 {
-		fmt.Fprintln(stderr, "octovpncfg: init takes no arguments")
-		return 2
-	}
-	id := uint32(*siteID)
-	set := false
-	fs.Visit(func(f *flag.Flag) {
-		if f.Name == "site-id" {
-			set = true
-		}
-	})
+	var siteID uint64
+	set := parsed.Has("site-id")
 	if set {
-		if *siteID == 0 || *siteID > 4294967295 {
-			fmt.Fprintf(stderr, "octovpncfg: site-id %d is missing, 0, or out of range\n", *siteID)
+		siteID, err = strconv.ParseUint(parsed.Values["site-id"], 10, 32)
+		if err != nil {
+			fmt.Fprintf(stderr, "octovpncfg: site-id %q is missing, 0, or out of range\n", parsed.Values["site-id"])
+			return 2
+		}
+	}
+	id := uint32(siteID)
+	if set {
+		if siteID == 0 {
+			fmt.Fprintf(stderr, "octovpncfg: site-id %d is missing, 0, or out of range\n", siteID)
 			return 2
 		}
 	} else {
@@ -96,16 +98,40 @@ func cmdInit(args []string, stdout, stderr io.Writer) int {
 			return 1
 		}
 	}
-	_, _ = stdout.Write(config.MinimalSiteID(id))
+	doc := config.MinimalSiteID(id)
+	if out := parsed.Values["out"]; out != "" {
+		if err := atomicfile.Write(out, doc, 0o644); err != nil {
+			fmt.Fprintf(stderr, "octovpncfg: %v\n", err)
+			return 1
+		}
+		return 0
+	}
+	_, _ = stdout.Write(doc)
 	return 0
 }
 
-func cmdValidate(args []string, stderr io.Writer) int {
-	if len(args) != 1 {
-		fmt.Fprintln(stderr, "octovpncfg: validate requires FILE")
-		return 2
+func configFlag(args []string, stderr io.Writer) (string, int) {
+	parsed, help, err := cliargs.Parse(args, []cliargs.Flag{{Name: "config"}}, stderr)
+	if help {
+		return "", 0
 	}
-	if _, err := config.Load(args[0]); err != nil {
+	if err != nil || parsed.Values["config"] == "" {
+		if err != nil {
+			fmt.Fprintf(stderr, "octovpncfg: %v\n", err)
+		} else {
+			fmt.Fprintln(stderr, "octovpncfg: --config FILE is required")
+		}
+		return "", 2
+	}
+	return parsed.Values["config"], -1
+}
+
+func cmdValidate(args []string, stderr io.Writer) int {
+	path, code := configFlag(args, stderr)
+	if code >= 0 {
+		return code
+	}
+	if _, err := config.Load(path); err != nil {
 		fmt.Fprintf(stderr, "octovpncfg: %v\n", err)
 		return 1
 	}
@@ -113,11 +139,14 @@ func cmdValidate(args []string, stderr io.Writer) int {
 }
 
 func cmdFmt(args []string, stdout, stderr io.Writer) int {
-	if len(args) != 1 {
-		fmt.Fprintln(stderr, "octovpncfg: fmt requires FILE")
-		return 2
+	path, code := configFlag(args, stderr)
+	if code >= 0 {
+		if code == 0 {
+			fmt.Fprint(stdout, usage)
+		}
+		return code
 	}
-	raw, err := os.ReadFile(args[0])
+	raw, err := os.ReadFile(path)
 	if err != nil {
 		fmt.Fprintf(stderr, "octovpncfg: %v\n", err)
 		return 1
@@ -253,42 +282,22 @@ func isExec(path string) bool {
 }
 
 func cmdCert(args []string, stderr io.Writer) int {
-	var certPath, keyPath, hosts string
-	for i := 0; i < len(args); i++ {
-		switch args[i] {
-		case "-cert":
-			if i+1 >= len(args) {
-				fmt.Fprintln(stderr, "octovpncfg: cert requires -cert FILE")
-				return 2
-			}
-			i++
-			certPath = args[i]
-		case "-key":
-			if i+1 >= len(args) {
-				fmt.Fprintln(stderr, "octovpncfg: cert requires -key FILE")
-				return 2
-			}
-			i++
-			keyPath = args[i]
-		case "-hosts":
-			if i+1 >= len(args) {
-				fmt.Fprintln(stderr, "octovpncfg: cert -hosts requires a value")
-				return 2
-			}
-			i++
-			hosts = args[i]
-		default:
-			fmt.Fprintf(stderr, "octovpncfg: unknown cert flag %q\n", args[i])
-			return 2
-		}
+	parsed, help, err := cliargs.Parse(args, []cliargs.Flag{{Name: "cert"}, {Name: "key"}, {Name: "host"}, {Name: "hosts"}}, stderr)
+	if help {
+		return 0
 	}
-	if certPath == "" || keyPath == "" {
-		fmt.Fprintln(stderr, "octovpncfg: cert requires -cert FILE -key FILE")
+	if err != nil {
+		fmt.Fprintf(stderr, "octovpncfg: %v\n", err)
 		return 2
 	}
-	var hostList []string
-	if hosts != "" {
-		hostList = strings.Split(hosts, ",")
+	certPath, keyPath := parsed.Values["cert"], parsed.Values["key"]
+	if certPath == "" || keyPath == "" {
+		fmt.Fprintln(stderr, "octovpncfg: cert requires --cert FILE --key FILE")
+		return 2
+	}
+	hostList := append([]string{}, parsed.Hosts...)
+	if hosts := parsed.Values["hosts"]; hosts != "" {
+		hostList = append(hostList, strings.Split(hosts, ",")...)
 	}
 	if err := config.WriteSelfSigned(certPath, keyPath, hostList); err != nil {
 		fmt.Fprintf(stderr, "octovpncfg: %v\n", err)

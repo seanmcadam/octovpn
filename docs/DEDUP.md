@@ -5,7 +5,7 @@ family-independent. The site loop owns one window per configured remote
 site. The window tracks that peer's current Session. It is not keyed by
 Hello Node ID.
 
-Dedup vectors from protocol tag `v1.0.0-draft.21` live in
+Dedup vectors from protocol tag `v1.0.0-draft.22` live in
 `testdata/dedup/`.
 
 ## Window

@@ -40,7 +40,7 @@ func TestInitSiteID(t *testing.T) {
 	}
 	stdout.Reset()
 	stderr.Reset()
-	if code := run([]string{"validate", path}, &stdout, &stderr); code != 0 {
+	if code := run([]string{"validate", "--config", path}, &stdout, &stderr); code != 0 {
 		t.Fatalf("validate random init: %s", stderr.String())
 	}
 

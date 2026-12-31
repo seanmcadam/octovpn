@@ -1625,7 +1625,7 @@ encoding, are listed in
   octovpn-protocol in parallel. Until those documents exist, Go work uses
   the decisions in this plan and switches to the protocol documents when
   they land.
-- M16 is complete. The next tag is `v0.18.0`. The conformance-harness
-  milestone inserted after M16 ships as `v0.19.0`, and every later
-  milestone shifts up one minor (Sean, 2026-12-31). The current vendored
-  protocol pin is `v1.0.0-draft.21`.
+- C1 conformance is in progress against protocol `v1.0.0-draft.22`.
+  The next tag is `v0.19.0`. Later milestones keep the one-minor shift
+  recorded after M16. The current vendored protocol pin is
+  `v1.0.0-draft.22`.
