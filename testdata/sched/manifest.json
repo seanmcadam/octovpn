@@ -1,5 +1,5 @@
 {
-  "protocol": "v1.0.0-draft.20",
+  "protocol": "v1.0.0-draft.21",
   "vectors": [
     {
       "name": "enum-n",
@@ -497,8 +497,8 @@
     },
     {
       "name": "probing-counts-as-up",
-      "protocol": "v1.0.0-draft.15",
-      "description": "Probing is eligible and counts as Up.",
+      "protocol": "v1.0.0-draft.21",
+      "description": "Probing reports path_state 3 and is not selectable until the first probe search completes.",
       "redundancy": "n",
       "paths": [
         {
@@ -515,7 +515,7 @@
       "expect": {
         "m_extra": 0,
         "selected": [
-          1
+          2
         ],
         "selected_paths": 1,
         "shortfall": 0,

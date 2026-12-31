@@ -1,6 +1,6 @@
 # Message catalog
 
-Generated from `internal/msgcode/messages.json`, vendored from [octovpn-protocol](https://github.com/seanmcadam/octovpn-protocol) tag `v1.0.0-draft.20`. Do not edit by hand; run `go generate ./internal/msgcode`.
+Generated from `internal/msgcode/messages.json`, vendored from [octovpn-protocol](https://github.com/seanmcadam/octovpn-protocol) tag `v1.0.0-draft.21`. Do not edit by hand; run `go generate ./internal/msgcode`.
 
 Codes are append-only. A code never changes number or meaning and is never reused.
 
@@ -65,6 +65,8 @@ Codes are append-only. A code never changes number or meaning and is never reuse
 | `OVPN-W9004` | `fauxtun-invalid-frame` | warning | endpoint | fauxtun invalid frame | endpoint, reason | v1.0.0-draft.11 |
 | `OVPN-W9005` | `fauxtap-invalid-frame` | warning | endpoint | fauxtap invalid frame | endpoint, reason | v1.0.0-draft.11 |
 | `OVPN-W5006` | `site-state-change` | warning | sched | site state change | site, from, to | v1.0.0-draft.19 |
+| `OVPN-N5007` | `path-mtu-changed` | notice | mtu | path MTU changed | path, direction, mtu | v1.0.0-draft.21 |
+| `OVPN-W5008` | `path-mtu-probe-failed` | warning | mtu | path MTU probe failed | path | v1.0.0-draft.21 |
 
 ## `OVPN-N1001`
 
@@ -301,4 +303,12 @@ fauxtap dropped an invalid injected frame. The drop is counted and is not fatal.
 ## `OVPN-W5006`
 
 Site state changed. Context from and to are OK, DEGRADED, or DOWN.
+
+## `OVPN-N5007`
+
+Confirmed path MTU changed. This is the MTUChanged event. Context direction is tx or rx. Context mtu is the new frame size in bytes.
+
+## `OVPN-W5008`
+
+The 1200-byte MTU base could not be confirmed. This is the MTUProbeFailed event. The path stays unselectable and retries the search every 30 s.
 

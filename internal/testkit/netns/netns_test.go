@@ -241,6 +241,38 @@ func TestRunnerErrorsAndNetemFailures(t *testing.T) {
 	}
 }
 
+func TestSetMTUCommands(t *testing.T) {
+	ok := &fakeRunner{}
+	p, err := create(Dual, ok)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ok.cmds = nil
+	if err := p.SetMTU(1280); err != nil {
+		t.Fatal(err)
+	}
+	joined := strings.Join(ok.cmds, "\n")
+	for _, want := range []string{
+		"ip netns exec " + p.ClientNS + " ip link set dev " + p.ClientVeth + " mtu 1280",
+		"ip netns exec " + p.ServerNS + " ip link set dev " + p.ServerVeth + " mtu 1280",
+	} {
+		if !strings.Contains(joined, want) {
+			t.Fatalf("missing %q in\n%s", want, joined)
+		}
+	}
+	fail := &fakeRunner{failAt: 1}
+	p.run = fail
+	if err := p.SetMTU(1280); err == nil {
+		t.Fatal("set mtu hid the client error")
+	}
+	fail = &fakeRunner{failAt: 2}
+	p.run = fail
+	if err := p.SetMTU(1400); err == nil {
+		t.Fatal("set mtu hid the server error")
+	}
+	_ = p.Close()
+}
+
 func TestLiveCreateCleanup(t *testing.T) {
 	if err := Check(); err != nil {
 		if Required() {

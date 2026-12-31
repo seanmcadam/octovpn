@@ -65,6 +65,8 @@ const (
 	FauxtunInvalidFrame         Code = "OVPN-W9004"
 	FauxtapInvalidFrame         Code = "OVPN-W9005"
 	SiteStateChange             Code = "OVPN-W5006"
+	PathMtuChanged              Code = "OVPN-N5007"
+	PathMtuProbeFailed          Code = "OVPN-W5008"
 )
 
 var generated = []Entry{
@@ -716,5 +718,27 @@ var generated = []Entry{
 		IntroducedIn: "v1.0.0-draft.19",
 		DeprecatedIn: "",
 		Description:  "Site state changed. Context from and to are OK, DEGRADED, or DOWN.",
+	},
+	{
+		Code:         PathMtuChanged,
+		Name:         "path-mtu-changed",
+		Severity:     "notice",
+		Subsystem:    "mtu",
+		Message:      "path MTU changed",
+		Context:      []string{"path", "direction", "mtu"},
+		IntroducedIn: "v1.0.0-draft.21",
+		DeprecatedIn: "",
+		Description:  "Confirmed path MTU changed. This is the MTUChanged event. Context direction is tx or rx. Context mtu is the new frame size in bytes.",
+	},
+	{
+		Code:         PathMtuProbeFailed,
+		Name:         "path-mtu-probe-failed",
+		Severity:     "warning",
+		Subsystem:    "mtu",
+		Message:      "path MTU probe failed",
+		Context:      []string{"path"},
+		IntroducedIn: "v1.0.0-draft.21",
+		DeprecatedIn: "",
+		Description:  "The 1200-byte MTU base could not be confirmed. This is the MTUProbeFailed event. The path stays unselectable and retries the search every 30 s.",
 	},
 }

@@ -162,6 +162,14 @@ func (p *Pair) ListenAddr(family string, port int) string {
 	return fmt.Sprintf("%s:%d", p.ServerV4, port)
 }
 
+// SetMTU sets the veth MTU on both ends.
+func (p *Pair) SetMTU(n int) error {
+	if err := p.run.Run("ip", "netns", "exec", p.ClientNS, "ip", "link", "set", "dev", p.ClientVeth, "mtu", fmt.Sprintf("%d", n)); err != nil {
+		return err
+	}
+	return p.run.Run("ip", "netns", "exec", p.ServerNS, "ip", "link", "set", "dev", p.ServerVeth, "mtu", fmt.Sprintf("%d", n))
+}
+
 // Delay adds one-way netem delay on the client veth egress.
 func (p *Pair) Delay(ms int) error {
 	return p.replaceNetem(p.ClientNS, p.ClientVeth, "delay", fmt.Sprintf("%dms", ms))

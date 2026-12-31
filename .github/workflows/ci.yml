@@ -62,6 +62,7 @@ jobs:
           diff -u testdata/sched /tmp/octovpn-protocol/testdata/sched
           diff -u testdata/dedup /tmp/octovpn-protocol/testdata/dedup
           diff -u testdata/quality /tmp/octovpn-protocol/testdata/quality
+          diff -u testdata/mtu /tmp/octovpn-protocol/testdata/mtu
           diff -u registry/metrics.json /tmp/octovpn-protocol/registry/metrics.json
           diff -u internal/hello/compatibility.json /tmp/octovpn-protocol/registry/compatibility.json
           diff -u vectors/faux /tmp/octovpn-protocol/vectors/faux
@@ -305,7 +306,7 @@ jobs:
           sudo ip netns del ovpn-ci-probe
 
       - name: netns integration
-        run: sudo env PATH="$PATH" OCTOVPN_NETNS_REQUIRED=1 go test -tags integration ./test/integration -run Netns -count=1 -timeout 30m -v
+        run: sudo env PATH="$PATH" OCTOVPN_NETNS_REQUIRED=1 go test -tags integration ./test/integration -run 'Netns|MTU' -count=1 -timeout 40m -v
 
       # Config address, prefix, and listener checks run as ipv4 and ipv6
       # subtests. testkit/family records Dual subtests and fails a run

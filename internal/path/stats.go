@@ -17,6 +17,8 @@ const (
 	EventSaturated
 	EventRTT
 	EventQuality
+	EventMTUChanged
+	EventMTUProbeFailed
 )
 
 func (k PathEventKind) String() string {
@@ -33,6 +35,10 @@ func (k PathEventKind) String() string {
 		return "rtt"
 	case EventQuality:
 		return "quality"
+	case EventMTUChanged:
+		return "mtu_changed"
+	case EventMTUProbeFailed:
+		return "mtu_probe_failed"
 	default:
 		return "unknown"
 	}

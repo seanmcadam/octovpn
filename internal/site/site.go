@@ -524,6 +524,8 @@ func sampleOf(lp *livePath) sched.Sample {
 	state := int(st.State)
 	if lp.p.Closed() {
 		state = sched.StateDown
+	} else if state == path.StateUp && !lp.p.Selectable() {
+		state = sched.StateProbing
 	}
 	quality := st.Quality
 	if state != path.StateUp {
@@ -566,7 +568,7 @@ func (s *Site) noteSiteState() {
 	usable := 0
 	for _, lp := range s.paths {
 		st := lp.p.Stats()
-		if lp.p.Closed() || st.State != path.StateUp {
+		if lp.p.Closed() || st.State != path.StateUp || !lp.p.Selectable() {
 			continue
 		}
 		if s.adaptive {

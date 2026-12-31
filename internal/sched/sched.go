@@ -13,8 +13,8 @@ import (
 	"github.com/seanmcadam/octovpn/internal/metrics"
 )
 
-// Path states. Up and Probing are eligible. Probing is not a path_state
-// number; the scheduler accepts it as its own state.
+// Path states. Up is eligible. Probing reports path_state 3 and is not
+// selectable until the first MTU search completes.
 const (
 	StateDown       = 0
 	StateConnecting = 1
@@ -312,7 +312,7 @@ func (s *Scheduler) resetStreak() {
 }
 
 func eligibleState(state int) bool {
-	return state == StateUp || state == StateProbing
+	return state == StateUp
 }
 
 func usableQuality(band int) bool {

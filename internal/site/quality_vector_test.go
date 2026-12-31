@@ -65,7 +65,7 @@ func TestQualityVectors(t *testing.T) {
 	if err := json.Unmarshal(raw, &man); err != nil {
 		t.Fatal(err)
 	}
-	if man.Protocol != "v1.0.0-draft.20" {
+	if man.Protocol != "v1.0.0-draft.21" {
 		t.Fatalf("quality manifest protocol %q", man.Protocol)
 	}
 	if len(man.Vectors) == 0 {
@@ -125,10 +125,10 @@ func runQualityVector(t *testing.T, vec qualityVector, fam string) {
 		}
 		usable := 0
 		for _, p := range vec.Paths {
-			up := p.Lifecycle == "" || p.Lifecycle == "Up" || p.Lifecycle == "Probing"
+			up := p.Lifecycle == "" || p.Lifecycle == "Up"
 			band := path.Classify(up, p.Completed, p.Lost)
 			if adaptive {
-				if path.UsableBand(band) {
+				if up && path.UsableBand(band) {
 					usable++
 				}
 			} else if up {

@@ -59,6 +59,7 @@ type endpoint struct {
 	txDir   string
 	rxDir   string
 	reg     *metrics.Registry
+	mu      sync.Mutex
 }
 
 // New returns a connected pair. Datagrams are copied on Send.
@@ -113,12 +114,15 @@ func (e *endpoint) Send(ctx context.Context, b []byte) error {
 	if err := e.pair.closed(); err != nil {
 		return err
 	}
-	if e.linkMTU > 0 && len(b) > e.linkMTU {
+	e.mu.Lock()
+	linkMTU, dropMTU := e.linkMTU, e.dropMTU
+	e.mu.Unlock()
+	if linkMTU > 0 && len(b) > linkMTU {
 		e.incDrop("too_big")
 		return testkit.ErrMsgTooBig
 	}
 	e.incTx(metricTx)
-	if e.dropMTU > 0 && len(b) > e.dropMTU {
+	if dropMTU > 0 && len(b) > dropMTU {
 		e.incDrop("mtu")
 		return nil
 	}
@@ -145,7 +149,42 @@ func (e *endpoint) Recv(ctx context.Context) ([]byte, error) {
 	}
 }
 
-func (e *endpoint) LinkMTU() int         { return e.linkMTU }
+func (e *endpoint) LinkMTU() int {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	return e.linkMTU
+}
+
+// SetLinkMTU changes the reported link MTU and the local too-big limit.
+func (p *Pair) SetLinkMTU(n int) {
+	if p == nil {
+		return
+	}
+	for _, end := range []testkit.Transport{p.A, p.B} {
+		if e, ok := end.(*endpoint); ok {
+			e.mu.Lock()
+			e.linkMTU = n
+			e.mu.Unlock()
+		}
+	}
+}
+
+// SetDropMTU changes the per-direction silent drop limits. Zero disables a limit.
+func (p *Pair) SetDropMTU(ab, ba int) {
+	if p == nil {
+		return
+	}
+	if e, ok := p.A.(*endpoint); ok {
+		e.mu.Lock()
+		e.dropMTU = ab
+		e.mu.Unlock()
+	}
+	if e, ok := p.B.(*endpoint); ok {
+		e.mu.Lock()
+		e.dropMTU = ba
+		e.mu.Unlock()
+	}
+}
 func (e *endpoint) LocalAddr() net.Addr  { return e.local }
 func (e *endpoint) RemoteAddr() net.Addr { return e.remote }
 func (e *endpoint) Close() error         { return e.pair.Close() }

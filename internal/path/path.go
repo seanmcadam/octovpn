@@ -14,6 +14,7 @@ import (
 	"fmt"
 	"net"
 	"sync"
+	"sync/atomic"
 
 	"time"
 
@@ -106,6 +107,9 @@ type Options struct {
 	PingInterval time.Duration
 	PongTimeout  time.Duration
 	LostLimit    int
+
+	// ProbeInterval is mtu.probe_interval. Zero means 10 minutes.
+	ProbeInterval time.Duration
 }
 
 // Path is one underlay connection with framing at the socket boundary.
@@ -114,8 +118,8 @@ type Path struct {
 	name    string
 	session uint32
 	family  string
-	linkMTU int
-	txMTU   int
+	linkMTU atomic.Int32
+	txMTU   atomic.Int32
 	tr      Transport
 	reg     *metrics.Registry
 	logger  *log.Logger
@@ -129,7 +133,9 @@ type Path struct {
 	once      sync.Once
 	closeSent sync.Once
 
-	hs *handshake
+	hs     *handshake
+	mtu    *mtuEngine
+	maxMTU int
 
 	clock    fakeclock.Clock
 	origin   time.Time
@@ -207,15 +213,14 @@ func Open(opt Options) (*Path, error) {
 	}
 	link := tr.LinkMTU()
 	txMTU := pathMTU(opt.MaxMTU, link, family)
-	st.setMTU(link, txMTU)
+	st.setMTU(link, 0)
 
 	p := &Path{
 		id:      opt.ID,
 		name:    opt.Name,
 		session: opt.Session,
 		family:  family,
-		linkMTU: link,
-		txMTU:   txMTU,
+		maxMTU:  opt.MaxMTU,
 		tr:      tr,
 		reg:     opt.Registry,
 		logger:  opt.Logger,
@@ -225,6 +230,8 @@ func Open(opt Options) (*Path, error) {
 		recvCh:  make(chan *wire.Frame, recvQueue),
 		closed:  make(chan struct{}),
 	}
+	p.linkMTU.Store(int32(link))
+	p.txMTU.Store(int32(txMTU))
 	if !opt.Raw {
 		if err := p.prepareHandshake(opt); err != nil {
 			_ = tr.Close()
@@ -234,6 +241,12 @@ func Open(opt Options) (*Path, error) {
 			_ = tr.Close()
 			return nil, err
 		}
+		if err := p.prepareMTU(opt); err != nil {
+			_ = tr.Close()
+			return nil, err
+		}
+	} else {
+		st.setMTU(link, txMTU)
 	}
 	p.wg.Add(2)
 	go p.readLoop()
@@ -246,6 +259,7 @@ func Open(opt Options) (*Path, error) {
 		p.wg.Add(1)
 		go p.liveLoop()
 	}
+	p.startMTU()
 	return p, nil
 }
 
@@ -259,13 +273,22 @@ func OpenConfig(p config.Path, mtu *config.MTU, opt Options) (*Path, error) {
 	if mtu != nil && mtu.Max != nil {
 		opt.MaxMTU = *mtu.Max
 	}
+	if mtu != nil && mtu.ProbeInterval != "" {
+		if d, err := time.ParseDuration(mtu.ProbeInterval); err == nil {
+			opt.ProbeInterval = d
+		}
+	}
 	return Open(opt)
 }
 
 func pathMTU(max, link int, family string) int {
-	n := link - underlay.Overhead(family)
-	if max > 0 && max < n {
-		n = max
+	overhead := underlay.Overhead(family)
+	n := link - overhead
+	if max > 0 {
+		cap := max - overhead
+		if cap < n {
+			n = cap
+		}
 	}
 	if n < 0 {
 		return 0
@@ -307,10 +330,10 @@ func (p *Path) Session() uint32 { return p.session }
 func (p *Path) Closed() bool { return p.isClosed() }
 
 // LinkMTU is the local interface MTU.
-func (p *Path) LinkMTU() int { return p.linkMTU }
+func (p *Path) LinkMTU() int { return int(p.linkMTU.Load()) }
 
-// TxMTU is the initial send PathMTU: min(config max, link MTU minus IP/UDP overhead).
-func (p *Path) TxMTU() int { return p.txMTU }
+// TxMTU is the send frame cap while probing, then the confirmed send MTU.
+func (p *Path) TxMTU() int { return int(p.txMTU.Load()) }
 
 // State is the handshake lifecycle state. Raw paths stay Up.
 func (p *Path) State() int {
@@ -354,7 +377,7 @@ func (p *Path) Send(ctx context.Context, f *wire.Frame) error {
 	if err != nil {
 		return err
 	}
-	if n > p.txMTU {
+	if n > p.TxMTU() && clone.Type != wire.TypeMTUProbe && clone.Type != wire.TypeMTUProbeAck {
 		p.noteTooBig()
 		return ErrMsgTooBig
 	}
@@ -444,12 +467,15 @@ func (p *Path) writeFrame(ctx context.Context, f *wire.Frame) error {
 	if err != nil {
 		return err
 	}
-	if n > p.txMTU {
+	if n > p.TxMTU() && f.Type != wire.TypeMTUProbe && f.Type != wire.TypeMTUProbeAck {
 		p.noteTooBig()
 		return ErrMsgTooBig
 	}
 	if err := p.tr.Send(ctx, buf[:n]); err != nil {
 		if isTooBig(err) {
+			if p.mtu != nil {
+				p.mtu.noteTooBig()
+			}
 			return ErrMsgTooBig
 		}
 		return err
@@ -516,6 +542,9 @@ func (p *Path) readLoop() {
 			continue
 		}
 		if p.live != nil && p.live.handle(frame) {
+			continue
+		}
+		if p.mtu != nil && p.mtu.handle(frame, len(raw)) {
 			continue
 		}
 		select {
