@@ -24,7 +24,7 @@ Public CI runs a separate required job on Ubuntu. That job installs
 `iproute2`, checks that `ip netns` works, and runs:
 
 ```sh
-sudo env PATH="$PATH" OCTOVPN_NETNS_REQUIRED=1 go test -tags integration ./test/integration -run Netns
+sudo env PATH="$PATH" OCTOVPN_NETNS_REQUIRED=1 go test -tags integration ./test/integration -run 'Netns|MTU'
 ```
 
 The job fails if root, `ip`, or `tc` is missing. It does not skip.
@@ -42,6 +42,9 @@ or `octovpn-peer`. Assertions read the daemon `-metrics` snapshot after
 | Loss DOWN | 10% loss on client veth egress; `path_loss_ratio >= 0.050` and `path_quality` 4 |
 | Loss MAJOR | 3% loss on client veth egress; `path_loss_ratio` in `[0.020, 0.050)` and `path_quality` 3 |
 | Restore | 100% loss on client veth egress, then delete the qdisc; `path_state` Down then Up |
+| MTU 1280 | Veth MTU 1280; IPv4 send MTU 1252 and IPv6 send MTU 1232 |
+| MTU family gap | Same link MTU; IPv6 payload MTU is 20 bytes smaller than IPv4 |
+| MTU drop | Lower the veth MTU mid-run; the new send MTU is detected within one heartbeat or re-probe, or on the first too-big send |
 
 Loss band checks require `path_state` to stay Up, wait at least 100 s,
 and then keep sampling until 180 s for the spec band and ratio. Quality

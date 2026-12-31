@@ -106,7 +106,7 @@ registry items is in octovpn-protocol.
 | Dual stack | Testing runs on IPv4 and IPv6 at every step: underlay, inner traffic, API and web listeners, config, MTU, and ICMP (added 2026-12-29) |
 | Linux privileges | Run without root using file or ambient capabilities; startup preflight exits non-zero with fix instructions when caps are missing (added 2026-12-29) |
 | Run modes | systemd daemon (`Type=notify`) and foreground CLI, one shared code path (added 2026-12-29) |
-| Version | Annotated `v*` tags in SemVer format. M15 is complete; the next tag is `v0.17.0`. Untagged builds fall back to `v0.0.1-dev`. ldflags from `git describe`. Hello/HelloAck is the first exchange on each path |
+| Version | Annotated `v*` tags in SemVer format. M16 is complete; the next tag is `v0.18.0`. Untagged builds fall back to `v0.0.1-dev`. ldflags from `git describe`. Hello/HelloAck is the first exchange on each path |
 | B note | QUIC is a post-1.0 optional underlay (P1) |
 | Logging | `log/slog` with syslog levels set in config, context and source location on every record, stacks at ERR and above (added 2026-12-29) |
 | Branching | Development on `dev`; numbered PR branches; standard merges after Sean's Merge (added 2026-12-29) |
@@ -150,7 +150,7 @@ which the path would read instead of probing.
 | Spec ownership | Normative wire spec, protocol versioning, registries, compatibility table, and conformance vectors live in [octovpn-protocol](https://github.com/seanmcadam/octovpn-protocol), consumed by octovpn as a git submodule pinned to a protocol tag, and by the Rust implementation octorsvpn |
 | Compatibility | Hello carries wire version, protocol release, implementation id, software version, and feature bits; compatibility uses the wire version plus the maintained table of compatible releases; the higher end decides with its backward-looking table and sends the verdict in HelloAck; the lower end accepts it |
 | Branching | All development on `dev`; PR branches `<NNNN>-<slug>` targeting `dev`; standard merges only, after Sean says Merge; old `vpn*` branches kept until M10 (first end-to-end loopback run), then tagged `archive/<branch>` and deleted after Sean confirms |
-| Version numbering | Annotated `vX.Y.Z` tags, no GitHub Releases unless asked; while X=0, Y is the main-track milestone number and Z the iteration; Y+1 and Z=0 when a milestone completes; M15 is complete and the next tag is `v0.17.0`; main track ends at M22, then `v1.0.0`; X and O track work ships as Z bumps in the current Y |
+| Version numbering | Annotated `vX.Y.Z` tags, no GitHub Releases unless asked; while X=0, Y was the main-track milestone number and Z the iteration; Y+1 and Z=0 when a milestone completes; M16 is complete and the next tag is `v0.18.0`; a conformance-harness milestone inserted after M16 ships as `v0.19.0`, and every later milestone shifts up one minor (Sean, 2026-12-31); main track ends at M22, then `v1.0.0`; X and O track work ships as Z bumps in the current Y |
 | Release documentation | Every tag update MUST include the matching documentation updates. Each tag's changes are recorded in an accumulating root `CHANGES.md`, newest first, with an Unreleased section at the top that is moved into a tag section at release. Applies to octovpn and octovpn-protocol |
 | Web UI content | Home page graphs network bandwidth, interface bandwidth, latency, loss; drill-down per local interface, per remote site, per network interface (path) |
 
@@ -837,12 +837,13 @@ follows M22.
 | M14 | Path quality bands, ping rates, and site state | M13 | v0.16.x |
 | M15 | Remote netns harness with netem | M10 | v0.17.x |
 | M16 | Per-path MTU discovery in each direction, validation against config max, re-probe | M9 | v0.18.x |
-| M17 | TCP underlay and fallback | M7, M15 | v0.19.x |
-| M18 | Site and route table, multiple sites | M13 | v0.20.x |
-| M19 | Site MTU = smallest send payload MTU, interface MTU updates with rate limits | M13, M16 | v0.21.x |
-| M20 | Per-path fragmentation and reassembly, joined with dedup | M4, M11, M19 | v0.22.x |
-| M21 | TUN endpoint, TUN MTU from site MTU, ICMP too-big, capability check and pre-created TUN | M15, M18, M19, M3 | v0.23.x |
-| M22 | TAP and userspace proxy endpoints | M21 | v0.24.x |
+| C1 | Conformance harness | M16 | v0.19.x |
+| M17 | TCP underlay and fallback | M7, M15 | v0.20.x |
+| M18 | Site and route table, multiple sites | M13 | v0.21.x |
+| M19 | Site MTU = smallest send payload MTU, interface MTU updates with rate limits | M13, M16 | v0.22.x |
+| M20 | Per-path fragmentation and reassembly, joined with dedup | M4, M11, M19 | v0.23.x |
+| M21 | TUN endpoint, TUN MTU from site MTU, ICMP too-big, capability check and pre-created TUN | M15, M18, M19, M3 | v0.24.x |
+| M22 | TAP and userspace proxy endpoints | M21 | v0.25.x |
 | P1 | QUIC underlay (post-1.0) | M17 | after v1.0.0 |
 | X1 | Protector hook at the underlay boundary | M7 | v0.7.x or later |
 | X2 | Auth plug-in | X1 | v0.7.x or later |
@@ -1252,6 +1253,13 @@ keep their numbers.
   `path_mtu_state{direction}`, `path_mtu_probes_sent_total`,
   `path_mtu_probes_acked_total`, `path_mtu_probes_lost_total`,
   `path_mtu_changes_total{direction}`.
+- Status: complete. The next tag is `v0.18.0`.
+
+### C1 Conformance harness
+
+- Inserted right after M16. Sean's decision, 2026-12-31.
+- Ships as `v0.19.0`. Every later milestone shifts up one minor version.
+- Scope is recorded when that milestone starts.
 
 ### M17 TCP underlay and fallback
 
@@ -1542,7 +1550,7 @@ Go-specific harnesses.
 A test that sleeps and checks nothing does not count. Unit tests run
 under `-race` in CI. Netns tests run in a separate required CI job with
 `sudo`, and locally with
-`sudo go test -tags integration ./test/integration -run Netns`.
+`sudo go test -tags integration ./test/integration -run 'Netns|MTU'`.
 A local run skips when root, `ip`, or `tc` is missing. The CI job fails
 if those are missing. Both CI jobs run IPv4 and IPv6, and the family
 coverage check fails the job if either is missing.
@@ -1562,10 +1570,12 @@ traffic as the spec requires.
   only after Sean says Merge.
 - Versions are annotated `vX.Y.Z` tags. No GitHub Releases unless Sean
   asks.
-- While X=0, Y is the main-track milestone number being worked on and Z
-  the iteration within it. When a milestone completes, Y becomes Y+1 and
-  Z resets to 0. M15 is complete. The next tag is `v0.17.0`.
-  M16 ships as `v0.18.0`.
+- While X=0, Y increases by 1 when a milestone completes and Z resets
+  to 0. Through M16, Y matched the milestone number. M16 is complete.
+  The next tag is `v0.18.0`.
+  A conformance-harness milestone inserted right after M16 ships as
+  `v0.19.0`. Every later milestone shifts up one minor. That decision
+  is Sean's, 2026-12-31. After this release, the next tag is `v0.19.0`.
 - X and O track work does not get its own Y; it ships as Z bumps within
   the current main-track Y.
 - The main track ends at M22. When M22 is complete, the version goes to
@@ -1615,6 +1625,7 @@ encoding, are listed in
   octovpn-protocol in parallel. Until those documents exist, Go work uses
   the decisions in this plan and switches to the protocol documents when
   they land.
-- M16 implements path MTU discovery against protocol `v1.0.0-draft.21`.
-  The next tag is `v0.18.0`. The current vendored protocol pin is
-  `v1.0.0-draft.21`.
+- M16 is complete. The next tag is `v0.18.0`. The conformance-harness
+  milestone inserted after M16 ships as `v0.19.0`, and every later
+  milestone shifts up one minor (Sean, 2026-12-31). The current vendored
+  protocol pin is `v1.0.0-draft.21`.
