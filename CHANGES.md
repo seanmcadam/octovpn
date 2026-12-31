@@ -24,6 +24,8 @@ tag, and a fresh Unreleased section stays at the top.
 - Wait for IPv6 duplicate address detection before binding or dialing a
   UDP path. A socket opened while the address is tentative does not
   recover after detection finishes.
+- Re-read the interface MTU on each `LinkMTU` call so a mid-run link MTU
+  drop starts a new probe search.
 
 ## v0.18.0 (M16) — 2026-12-31
 

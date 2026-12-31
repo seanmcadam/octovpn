@@ -292,7 +292,14 @@ func (u *UDP) peer(ctx context.Context) (*net.UDPAddr, error) {
 }
 
 // LinkMTU is the MTU of the local interface that holds the bound address.
-func (u *UDP) LinkMTU() int { return u.linkMTU }
+func (u *UDP) LinkMTU() int {
+	if u.conn != nil {
+		if mtu := linkMTU(u.conn.LocalAddr()); mtu > 0 {
+			return mtu
+		}
+	}
+	return u.linkMTU
+}
 
 // LocalAddr is the bound local address.
 func (u *UDP) LocalAddr() net.Addr { return u.conn.LocalAddr() }
