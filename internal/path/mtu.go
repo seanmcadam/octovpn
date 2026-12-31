@@ -482,7 +482,6 @@ func (m *mtuEngine) hold() bool {
 			if misses >= 3 {
 				m.runSearch(true)
 				misses = 0
-				nextBeat = m.p.clock.Now().Add(mtuHeartbeatEvery)
 			}
 		}
 		nextBeat = m.p.clock.Now().Add(mtuHeartbeatEvery)
