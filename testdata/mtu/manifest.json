@@ -1,0 +1,265 @@
+{
+  "protocol": "v1.0.0-draft.21",
+  "vectors": [
+    {
+      "name": "search-bounds",
+      "protocol": "v1.0.0-draft.21",
+      "kind": "search",
+      "description": "Binary search stops at the largest confirmed size below a path limit of 1400.",
+      "family": "ipv4",
+      "mtu_max": 1500,
+      "link_mtu": 1500,
+      "max_ok": 1400,
+      "expect": {
+        "upper_bound": 1472,
+        "probes": [
+          1200,
+          1336,
+          1404,
+          1370,
+          1387,
+          1395,
+          1399,
+          1401,
+          1400
+        ],
+        "send_mtu": 1400,
+        "state": "Confirmed",
+        "selectable": true,
+        "event": "MTUChanged"
+      }
+    },
+    {
+      "name": "search-exact-cap",
+      "protocol": "v1.0.0-draft.21",
+      "kind": "search",
+      "description": "When every size through the IPv4 frame cap succeeds, send MTU is 1472.",
+      "family": "ipv4",
+      "mtu_max": 1500,
+      "link_mtu": 1500,
+      "max_ok": 1472,
+      "expect": {
+        "upper_bound": 1472,
+        "probes": [
+          1200,
+          1336,
+          1404,
+          1438,
+          1455,
+          1464,
+          1468,
+          1470,
+          1471,
+          1472
+        ],
+        "send_mtu": 1472,
+        "state": "Confirmed",
+        "selectable": true,
+        "event": "MTUChanged"
+      }
+    },
+    {
+      "name": "search-exact-cap-ipv6",
+      "protocol": "v1.0.0-draft.21",
+      "kind": "search",
+      "description": "When every size through the IPv6 frame cap succeeds, send MTU is 1452.",
+      "family": "ipv6",
+      "mtu_max": 1500,
+      "link_mtu": 1500,
+      "max_ok": 1452,
+      "expect": {
+        "upper_bound": 1452,
+        "probes": [
+          1200,
+          1326,
+          1389,
+          1421,
+          1437,
+          1445,
+          1449,
+          1451,
+          1452
+        ],
+        "send_mtu": 1452,
+        "state": "Confirmed",
+        "selectable": true,
+        "event": "MTUChanged"
+      }
+    },
+    {
+      "name": "search-link-limit-below-cap",
+      "protocol": "v1.0.0-draft.21",
+      "kind": "search",
+      "description": "A veth MTU of 1280 limits the IPv4 search to 1252.",
+      "family": "ipv4",
+      "mtu_max": 1500,
+      "link_mtu": 1280,
+      "max_ok": 2000,
+      "expect": {
+        "upper_bound": 1252,
+        "probes": [
+          1200,
+          1226,
+          1239,
+          1246,
+          1249,
+          1251,
+          1252
+        ],
+        "send_mtu": 1252,
+        "state": "Confirmed",
+        "selectable": true,
+        "event": "MTUChanged"
+      }
+    },
+    {
+      "name": "search-link-limit-below-cap-ipv6",
+      "protocol": "v1.0.0-draft.21",
+      "kind": "search",
+      "description": "A veth MTU of 1280 limits the IPv6 search to 1232, 20 bytes below IPv4.",
+      "family": "ipv6",
+      "mtu_max": 1500,
+      "link_mtu": 1280,
+      "max_ok": 2000,
+      "expect": {
+        "upper_bound": 1232,
+        "probes": [
+          1200,
+          1216,
+          1224,
+          1228,
+          1230,
+          1231,
+          1232
+        ],
+        "send_mtu": 1232,
+        "state": "Confirmed",
+        "selectable": true,
+        "event": "MTUChanged"
+      }
+    },
+    {
+      "name": "search-base-failure",
+      "protocol": "v1.0.0-draft.21",
+      "kind": "base-failure",
+      "description": "Three failed probes of the 1200-byte base leave the path Failed and unselectable.",
+      "family": "ipv4",
+      "mtu_max": 1500,
+      "link_mtu": 1500,
+      "max_ok": 1100,
+      "expect": {
+        "upper_bound": 1472,
+        "probes": [
+          1200
+        ],
+        "send_mtu": null,
+        "state": "Failed",
+        "selectable": false,
+        "event": "MTUProbeFailed",
+        "tries": 3
+      }
+    },
+    {
+      "name": "search-upper-below-base",
+      "protocol": "v1.0.0-draft.21",
+      "kind": "base-failure",
+      "description": "An IPv4 link MTU of 1200 has an upper bound below the 1200-byte base, so the search fails.",
+      "family": "ipv4",
+      "mtu_max": 1500,
+      "link_mtu": 1200,
+      "max_ok": 2000,
+      "expect": {
+        "upper_bound": 1172,
+        "probes": [],
+        "send_mtu": null,
+        "state": "Failed",
+        "selectable": false,
+        "event": "MTUProbeFailed"
+      }
+    },
+    {
+      "name": "heartbeat-revalidation",
+      "protocol": "v1.0.0-draft.21",
+      "kind": "heartbeat",
+      "description": "Three lost heartbeats at the confirmed send MTU, while Pings succeed, re-run the search.",
+      "family": "ipv4",
+      "mtu_max": 1500,
+      "link_mtu": 1500,
+      "initial_max_ok": 1472,
+      "max_ok": 1300,
+      "heartbeat_losses": 3,
+      "pings_succeed": true,
+      "expect": {
+        "initial_send_mtu": 1472,
+        "heartbeat_size": 1472,
+        "revalidate_state": "Revalidating",
+        "probes": [
+          1200,
+          1336,
+          1268,
+          1302,
+          1285,
+          1293,
+          1297,
+          1299,
+          1300,
+          1301
+        ],
+        "send_mtu": 1300,
+        "state": "Confirmed",
+        "quality_unchanged": true
+      }
+    },
+    {
+      "name": "rx-mtu-learning",
+      "protocol": "v1.0.0-draft.21",
+      "kind": "rx",
+      "description": "Receive MTU is the largest Direction 0 probe this side acknowledged. Direction 1 is ignored.",
+      "received": [
+        {
+          "size": 1200,
+          "direction": 0,
+          "acked": true
+        },
+        {
+          "size": 1400,
+          "direction": 0,
+          "acked": true
+        },
+        {
+          "size": 1280,
+          "direction": 0,
+          "acked": true
+        },
+        {
+          "size": 1450,
+          "direction": 1,
+          "acked": false
+        },
+        {
+          "size": 1420,
+          "direction": 0,
+          "acked": false
+        }
+      ],
+      "expect": {
+        "rx_mtu": 1400,
+        "state": "Confirmed",
+        "ignored_direction_1": 1
+      }
+    },
+    {
+      "name": "lost-probes-not-quality",
+      "protocol": "v1.0.0-draft.21",
+      "kind": "quality",
+      "description": "Lost MTU probes do not enter the ping loss window.",
+      "ping_completed": 1000,
+      "ping_lost": 2,
+      "lost_probes": 3,
+      "expect": {
+        "loss_ratio": 0.002,
+        "counted_probe_losses": 0
+      }
+    }
+  ]
+}

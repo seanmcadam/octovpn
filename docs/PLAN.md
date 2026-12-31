@@ -1615,5 +1615,6 @@ encoding, are listed in
   octovpn-protocol in parallel. Until those documents exist, Go work uses
   the decisions in this plan and switches to the protocol documents when
   they land.
-- M15 is complete. The next tag is `v0.17.0`. Next implementation work
-  is M16. The current vendored protocol pin is `v1.0.0-draft.20`.
+- M16 implements path MTU discovery against protocol `v1.0.0-draft.21`.
+  The next tag is `v0.18.0`. The current vendored protocol pin is
+  `v1.0.0-draft.21`.

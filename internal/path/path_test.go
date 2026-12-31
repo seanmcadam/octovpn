@@ -108,8 +108,12 @@ func TestPathUDPLoopbackAndFakeSite(t *testing.T) {
 		metricassert.Equal(t, snap, MetricRxFrames, sl, 1)
 		metricassert.Equal(t, snap, underlay.MetricTxDatagrams, cl, 1)
 		metricassert.Equal(t, snap, underlay.MetricRxDatagrams, sl, 1)
-		metricassert.AtLeast(t, snap, MetricTxMTU, cl, 1)
 		wantMTU := float64(pathMTU(defaultMaxMTU, client.LinkMTU(), string(fam)))
+		waitMetric(t, reg, MetricTxMTU, cl, wantMTU)
+		snap, _, err = metricassert.SnapshotJSON(reg, version.String())
+		if err != nil {
+			t.Fatal(err)
+		}
 		metricassert.Equal(t, snap, MetricTxMTU, cl, wantMTU)
 		metricassert.Equal(t, snap, MetricLinkMTU, cl, float64(client.LinkMTU()))
 	})

@@ -12,7 +12,7 @@ A local run skips the harness when root, `ip`, or `tc` is missing.
 With those present, run:
 
 ```sh
-sudo go test -tags integration ./test/integration -run Netns
+sudo go test -tags integration ./test/integration -run 'Netns|MTU'
 ```
 
 Set `OCTOVPN_NETNS_REQUIRED=1` to fail instead of skip when a

@@ -1,7 +1,7 @@
 {
   "registry": "metrics",
   "append_only": true,
-  "protocol": "v1.0.0-draft.20",
+  "protocol": "v1.0.0-draft.21",
   "notes": "Append-only metric registry shared by octovpn and octorsvpn. A name, once published, never changes type, unit, labels, or meaning and is never reused. Names that the design plan described without a snake_case identifier are listed with proposed names in the description where needed. Implementations MUST export every metric in this registry once the corresponding function exists.",
   "entries": [
     {
@@ -375,7 +375,7 @@
         "path",
         "family"
       ],
-      "description": "Confirmed send path MTU, IP headers excluded, capped by config.",
+      "description": "Confirmed send path MTU in octovpn frame bytes, IP and UDP headers excluded, limited by the search upper bound.",
       "introduced_in": "v1.0.0-draft.1"
     },
     {
@@ -386,7 +386,7 @@
         "path",
         "family"
       ],
-      "description": "Confirmed receive path MTU, IP headers excluded, capped by config.",
+      "description": "Receive path MTU in octovpn frame bytes: the largest MTUProbe this side received from the peer and acknowledged.",
       "introduced_in": "v1.0.0-draft.1"
     },
     {
@@ -419,7 +419,7 @@
         "path",
         "direction"
       ],
-      "description": "MTU probe state per direction. Numeric mapping is TODO.",
+      "description": "MTU probe state per direction. Unknown=0, Probing=1, Confirmed=2, Revalidating=3, Failed=4. Label direction is tx or rx.",
       "introduced_in": "v1.0.0-draft.1"
     },
     {

@@ -463,6 +463,9 @@ func (h *handshake) finish(v hello.Verdict, peer hello.Identity) {
 		if h.p.live != nil {
 			h.p.live.noteUp()
 		}
+		if h.p.mtu != nil {
+			h.p.mtu.kickSearch()
+		}
 		return
 	}
 	code := v.Code

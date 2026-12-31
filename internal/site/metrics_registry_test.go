@@ -93,6 +93,14 @@ func checkSnapshotLabels(t *testing.T, snap metrics.Snapshot, want map[string]me
 		"path_quality_changes_total",
 		"site_state",
 		"path_loss_ratio",
+		"path_tx_mtu_bytes",
+		"path_rx_mtu_bytes",
+		"path_tx_payload_mtu_bytes",
+		"path_rx_payload_mtu_bytes",
+		"path_mtu_state",
+		"path_mtu_probes_sent_total",
+		"path_mtu_probes_acked_total",
+		"path_mtu_changes_total",
 	} {
 		if !seen[name] {
 			t.Errorf("missing emitted series %s", name)

@@ -7,6 +7,20 @@ tag, and a fresh Unreleased section stays at the top.
 
 ## Unreleased
 
+- Re-pin the protocol files to octovpn-protocol tag `v1.0.0-draft.21`
+  and vendor the MTU discovery vectors.
+- Discover each UDP path send MTU with a binary search from a 1200-byte
+  frame up to `min(mtu.max, link MTU)` minus the IPv4 or IPv6 underlay
+  overhead. `mtu.max` is the underlay IP MTU. Receive MTU is the largest
+  peer MTUProbe this side acknowledged.
+- Keep a probing path at `path_state` 3 and exclude it from the scheduler
+  and `site_state` until the first search confirms a send MTU. A failed
+  1200-byte base logs `OVPN-W5008` and retries every 30 s. A confirmed
+  change logs `OVPN-N5007`.
+- Export the path MTU gauges and probe counters, and run the netns MTU
+  checks for dual-stack, IPv4-only, and IPv6-only veth pairs.
+- Raise the coverage baseline to the CI measurement of 89.1%.
+
 ## v0.17.0 (M15) — 2026-12-31
 
 M15 is complete. This tag records the remote netns harness, the required

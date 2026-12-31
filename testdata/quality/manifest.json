@@ -1,5 +1,5 @@
 {
-  "protocol": "v1.0.0-draft.20",
+  "protocol": "v1.0.0-draft.21",
   "vectors": [
     {
       "name": "boundary-0.002",
@@ -1215,7 +1215,7 @@
     },
     {
       "name": "site-state-ok",
-      "protocol": "v1.0.0-draft.19",
+      "protocol": "v1.0.0-draft.21",
       "kind": "site",
       "adaptive": true,
       "want": 2,
@@ -1234,7 +1234,7 @@
         }
       ],
       "expect": {
-        "site_state": "OK"
+        "site_state": "DEGRADED"
       }
     },
     {

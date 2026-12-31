@@ -594,7 +594,7 @@
       "additionalProperties": false,
       "properties": {
         "max": {
-          "description": "Cap on the underlay datagram size a path may use. Each path settles at min(probed MTU, mtu.max).",
+          "description": "Underlay IP MTU, the value an operator gives ip link. Frame cap is this value minus 28 on IPv4 plus UDP and minus 48 on IPv6 plus UDP.",
           "type": "integer",
           "minimum": 576,
           "default": 1500

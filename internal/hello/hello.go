@@ -219,7 +219,7 @@ func unknownRequired(peer, local uint64) bool {
 }
 
 func knownFeatures(Release) uint64 {
-	// draft.20 defines no feature bits.
+	// draft.21 defines no feature bits.
 	return 0
 }
 
