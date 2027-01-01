@@ -31,3 +31,11 @@ func TestSiteHelperBranches(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestSendPacketMissingSelectedPath(t *testing.T) {
+	s, peers := mustRawSite(t, 1, 0)
+	defer closeRaw(s, peers)
+	id := uint32(s.paths[0].p.ID())
+	delete(s.byID, id)
+	s.sendPacket(context.Background(), []byte{0x45, 0x00, 0x00, 0x14})
+}
