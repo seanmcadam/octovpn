@@ -48,6 +48,8 @@ Flags:
   --listen ADDR        path server listen address
   --remote ADDR        path client remote address
   --path-role ROLE     server or client (default: server if --listen, else client)
+  --underlay udp|tcp   path underlay (default udp)
+  --fallback tcp       fall back from UDP to TCP
   --site-id N          local site id sent in Hello
   --peer-site-id N     remote site id
   --state-dir DIR      directory for node.id
@@ -91,6 +93,8 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	listen := fs.String("listen", "", "path server listen address")
 	remote := fs.String("remote", "", "path client remote address")
 	pathRole := fs.String("path-role", "", "server or client")
+	underlayFlag := fs.String("underlay", "udp", "udp or tcp")
+	fallbackFlag := fs.String("fallback", "", "tcp to fall back from UDP")
 	siteID := fs.Uint("site-id", 0, "local site id")
 	peerSiteID := fs.Uint("peer-site-id", 0, "remote site id")
 	stateDir := fs.String("state-dir", "", "directory for node.id")
@@ -188,6 +192,8 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 			listen:     *listen,
 			remote:     *remote,
 			role:       *pathRole,
+			underlay:   *underlayFlag,
+			fallback:   *fallbackFlag,
 			siteID:     uint32(*siteID),
 			peerSiteID: uint32(*peerSiteID),
 			stateDir:   *stateDir,
@@ -281,6 +287,7 @@ type pathPeer struct {
 	packetSize, ratePPS  int
 	count                int
 	listen, remote, role string
+	underlay, fallback   string
 	siteID, peerSiteID   uint32
 	stateDir             string
 }
@@ -318,7 +325,8 @@ func (c *cli) servePath(ctx context.Context, p pathPeer) error {
 			Paths: []config.Path{{
 				Name:     "wan",
 				Role:     role,
-				Underlay: "udp",
+				Underlay: p.underlay,
+				Fallback: p.fallback,
 				Listen:   p.listen,
 				Remote:   p.remote,
 			}},

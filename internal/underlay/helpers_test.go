@@ -101,8 +101,13 @@ func TestNetworkFamilyAndHint(t *testing.T) {
 
 func TestOpenPathRejectsBadConfig(t *testing.T) {
 	family.Dual(t, func(t *testing.T, fam family.Family) {
-		if _, err := OpenPath(config.Path{Name: "wan", Role: "server", Underlay: "tcp", Listen: listenAddr(fam)}, Options{}); err == nil {
-			t.Fatal("tcp underlay accepted")
+		tcp, err := OpenPath(config.Path{Name: "wan", Role: "server", Underlay: "tcp", Listen: listenAddr(fam)}, Options{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		_ = tcp.Close()
+		if _, err := OpenPath(config.Path{Name: "wan", Role: "server", Underlay: "quic", Listen: listenAddr(fam)}, Options{}); err == nil {
+			t.Fatal("quic underlay accepted")
 		}
 		if _, err := OpenPath(config.Path{Name: "wan", Role: "server"}, Options{}); err == nil {
 			t.Fatal("server without listen accepted")

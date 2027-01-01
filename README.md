@@ -5,8 +5,9 @@ Go daemon that routes network traffic over multiple simultaneous paths.
 This repository is a from-scratch rebuild. Development happens on the `dev`
 branch. The Go implementation plan is in [`docs/PLAN.md`](docs/PLAN.md).
 
-C1 is complete. The next tag is `v0.19.0`. Next implementation work is
-M17 (TCP underlay and fallback), which ships as `v0.20.0`.
+C1 is complete. The next tag is `v0.19.0`. M17 (TCP underlay and
+fallback) is implemented and ships as `v0.20.0`. The protocol pin is
+`v1.0.0-draft.25`.
 `octovpn run --config FILE` reads `/etc/octovpn/config.json` when
 `--config` is omitted. The command line is in [`docs/CLI.md`](docs/CLI.md).
 The netns harness is in [`docs/NETNS.md`](docs/NETNS.md). Run it locally
@@ -14,7 +15,7 @@ with `sudo go test -tags integration ./test/integration -run 'Netns|MTU'`.
 Path MTU discovery is in [`docs/MTU.md`](docs/MTU.md).
 The test kit API is in [`docs/TESTKIT.md`](docs/TESTKIT.md).
 The endpoint API is in [`docs/ENDPOINT.md`](docs/ENDPOINT.md).
-The UDP underlay and path API is in [`docs/PATH.md`](docs/PATH.md).
+The UDP and TCP underlay and path API is in [`docs/PATH.md`](docs/PATH.md).
 The handshake API is in [`docs/HELLO.md`](docs/HELLO.md).
 The ping, quality, and limiter API is in [`docs/PING.md`](docs/PING.md).
 The site loop API is in [`docs/SITE.md`](docs/SITE.md).
@@ -28,7 +29,7 @@ repository is also the home of the config schema, API schemas, metrics and
 message registries, logging semantics, and cross-implementation testing
 rules. This tree vendors `registry/messages.json`,
 `schema/config.schema.json`, and the config fixtures from protocol tag
-`v1.0.0-draft.23`, `registry/metrics.json`, and the wire, inner,
+`v1.0.0-draft.25`, `registry/metrics.json`, and the wire, inner,
 scheduler, dedup, quality, MTU, and faux vectors and manifests from that tag.
 The codec API is in [`docs/WIRE.md`](docs/WIRE.md).
 The dedup window is in [`docs/DEDUP.md`](docs/DEDUP.md).

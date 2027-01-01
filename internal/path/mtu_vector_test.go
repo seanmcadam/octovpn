@@ -45,7 +45,7 @@ func TestMTUVectors(t *testing.T) {
 	if err := json.Unmarshal(raw, &man); err != nil {
 		t.Fatal(err)
 	}
-	if man.Protocol != "v1.0.0-draft.23" {
+	if man.Protocol != "v1.0.0-draft.25" {
 		t.Fatalf("mtu manifest protocol %q", man.Protocol)
 	}
 	for _, vec := range man.Vectors {

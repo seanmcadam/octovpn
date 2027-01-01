@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 
 // Package underlay is the L0 socket layer. UDP carries one frame per
-// datagram. TCP length framing lands in M17.
+// datagram. TCP prefixes every frame with a 2-byte big-endian length.
 package underlay
 
 import (
@@ -35,6 +35,11 @@ var (
 	ErrNoPeer = errors.New("underlay: peer not accepted")
 	// ErrRole is returned when a path role is not server or client.
 	ErrRole = errors.New("underlay: path role must be server or client")
+	// ErrFrameInvalid is returned when a TCP length is 0, above the local
+	// frame cap, or the connection ends in the middle of a frame.
+	ErrFrameInvalid = errors.New("underlay: tcp frame invalid")
+	// ErrConnLost is returned when a TCP connection ends between frames.
+	ErrConnLost = errors.New("underlay: tcp connection lost")
 )
 
 const (
@@ -44,11 +49,13 @@ const (
 	defaultLinkMTU = 1500
 )
 
-// Options configure one UDP socket. Path is the metrics label.
+// Options configure one underlay socket. Path is the metrics label.
+// MaxMTU is mtu.max. Zero means 1500. TCP uses it for the local frame cap.
 type Options struct {
 	Path     string
 	Registry *metrics.Registry
 	Logger   *log.Logger
+	MaxMTU   int
 }
 
 // Overhead is the IP plus UDP header size for family.
@@ -59,18 +66,18 @@ func Overhead(family string) int {
 	return ipv4Overhead
 }
 
-// OpenPath opens a UDP socket from a config path. Role server binds
+// OpenPath opens a UDP or TCP socket from a config path. Role server binds
 // Listen and accepts only. Role client dials Remote only.
-func OpenPath(p config.Path, opt Options) (*UDP, error) {
+func OpenPath(p config.Path, opt Options) (Transport, error) {
 	if opt.Path == "" {
 		opt.Path = p.Name
 	}
-	underlay := p.Underlay
-	if underlay == "" {
-		underlay = "udp"
+	kind := p.Underlay
+	if kind == "" {
+		kind = "udp"
 	}
-	if underlay != "udp" {
-		return nil, errors.New("underlay: only udp is implemented")
+	if kind != "udp" && kind != "tcp" {
+		return nil, errors.New("underlay: underlay must be udp or tcp")
 	}
 	switch p.Role {
 	case "server":
@@ -80,6 +87,9 @@ func OpenPath(p config.Path, opt Options) (*UDP, error) {
 		if p.Remote != "" {
 			return nil, errors.New("underlay: server path must not set remote")
 		}
+		if kind == "tcp" {
+			return ListenTCP(p.Listen, opt)
+		}
 		return ListenUDP(p.Listen, opt)
 	case "client":
 		if p.Remote == "" {
@@ -88,8 +98,44 @@ func OpenPath(p config.Path, opt Options) (*UDP, error) {
 		if p.Listen != "" {
 			return nil, errors.New("underlay: client path must not set listen")
 		}
+		if kind == "tcp" {
+			return DialTCP(p.Remote, opt)
+		}
 		return DialUDP(p.Remote, opt)
 	default:
 		return nil, ErrRole
 	}
+}
+
+// FamilyOf reports ipv4 or ipv6 for a UDP or TCP transport.
+func FamilyOf(tr Transport) string {
+	switch t := tr.(type) {
+	case *UDP:
+		return t.Family()
+	case *TCP:
+		return t.Family()
+	default:
+		return ""
+	}
+}
+
+// FrameCap is the TCP and UDP path frame cap:
+// min(mtu.max, link MTU) minus 28 bytes on IPv4 and 48 bytes on IPv6.
+func FrameCap(maxMTU, link int, family string) int {
+	if maxMTU <= 0 {
+		maxMTU = 1500
+	}
+	overhead := Overhead(family)
+	n := link - overhead
+	cap := maxMTU - overhead
+	if cap < n {
+		n = cap
+	}
+	if n < 0 {
+		return 0
+	}
+	if n > 65535 {
+		return 65535
+	}
+	return n
 }

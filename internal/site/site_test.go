@@ -21,6 +21,24 @@ import (
 
 func TestMain(m *testing.M) { family.Main(m) }
 
+func TestLoopbackGeneratorAndLoopTCP(t *testing.T) {
+	family.Dual(t, func(t *testing.T, underlay family.Family) {
+		requireFamily(t, underlay)
+		listen := freeUDP(t, underlay)
+		serverCfg := siteConfig(200, 100, "server", listen, "", "loop", "loop0", "", 0, 0)
+		clientCfg := siteConfig(100, 200, "client", "", listen, "generator", "gen0", "ipv4", 200, 20)
+		serverCfg.Sites[0].Paths[0].Underlay = "tcp"
+		clientCfg.Sites[0].Paths[0].Underlay = "tcp"
+		server, client := openPair(t, serverCfg, clientCfg)
+		defer closePair(server, client)
+		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+		defer cancel()
+		go server.rt.Run(ctx)
+		go client.rt.Run(ctx)
+		waitCounter(t, ctx, client.reg, "gen_received_total", "gen0", 20)
+	})
+}
+
 func TestLoopbackGeneratorAndLoop(t *testing.T) {
 	family.Dual(t, func(t *testing.T, underlay family.Family) {
 		for _, inner := range []family.Family{family.IPv4, family.IPv6} {

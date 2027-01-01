@@ -168,8 +168,13 @@ func TestOpenPathRoles(t *testing.T) {
 			t.Fatal(err)
 		}
 		defer client.Close()
-		if server.Role() != "server" || client.Role() != "client" {
-			t.Fatalf("roles %s %s", server.Role(), client.Role())
+		su, ok := server.(*UDP)
+		if !ok || su.Role() != "server" {
+			t.Fatal("server role")
+		}
+		cu, ok := client.(*UDP)
+		if !ok || cu.Role() != "client" {
+			t.Fatal("client role")
 		}
 	})
 }

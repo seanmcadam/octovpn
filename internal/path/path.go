@@ -80,6 +80,7 @@ type Options struct {
 	Listen    string
 	Remote    string
 	Underlay  string
+	Fallback  string
 	MaxMTU    int
 	Session   uint32
 	Family    string
@@ -137,6 +138,19 @@ type Path struct {
 	mtu    *mtuEngine
 	maxMTU int
 
+	role     string
+	listen   string
+	remote   string
+	fallback bool
+	kind     atomic.Value // string udp or tcp
+	udp      Transport
+	tcp      Transport
+	tcpMu    sync.Mutex
+	switchMu sync.Mutex
+	inCh     chan inbound
+	fb       *fallbackMachine
+	probe    *udpProbe
+
 	clock    fakeclock.Clock
 	origin   time.Time
 	lim      *Limiter
@@ -170,18 +184,18 @@ func Open(opt Options) (*Path, error) {
 	tr := opt.Transport
 	family := opt.Family
 	if tr == nil {
-		u, err := underlay.OpenPath(config.Path{
+		opened, err := underlay.OpenPath(config.Path{
 			Name:     opt.Name,
 			Role:     opt.Role,
 			Underlay: opt.Underlay,
 			Listen:   opt.Listen,
 			Remote:   opt.Remote,
-		}, underlay.Options{Path: opt.Name, Registry: opt.Registry, Logger: opt.Logger})
+		}, underlay.Options{Path: opt.Name, Registry: opt.Registry, Logger: opt.Logger, MaxMTU: opt.MaxMTU})
 		if err != nil {
 			return nil, err
 		}
-		tr = u
-		family = u.Family()
+		tr = opened
+		family = underlay.FamilyOf(opened)
 	}
 	if opt.WrapTransport != nil {
 		wrapped, err := opt.WrapTransport(tr)
@@ -215,20 +229,37 @@ func Open(opt Options) (*Path, error) {
 	txMTU := pathMTU(opt.MaxMTU, link, family)
 	st.setMTU(link, 0)
 
+	kind := opt.Underlay
+	if kind == "" {
+		kind = "udp"
+	}
 	p := &Path{
-		id:      opt.ID,
-		name:    opt.Name,
-		session: opt.Session,
-		family:  family,
-		maxMTU:  opt.MaxMTU,
-		tr:      tr,
-		reg:     opt.Registry,
-		logger:  opt.Logger,
-		stats:   st,
-		pool:    pool,
-		sendCh:  make(chan *wire.Frame, sendQueue),
-		recvCh:  make(chan *wire.Frame, recvQueue),
-		closed:  make(chan struct{}),
+		id:       opt.ID,
+		name:     opt.Name,
+		session:  opt.Session,
+		family:   family,
+		maxMTU:   opt.MaxMTU,
+		tr:       tr,
+		reg:      opt.Registry,
+		logger:   opt.Logger,
+		stats:    st,
+		pool:     pool,
+		sendCh:   make(chan *wire.Frame, sendQueue),
+		recvCh:   make(chan *wire.Frame, recvQueue),
+		closed:   make(chan struct{}),
+		role:     opt.Role,
+		listen:   opt.Listen,
+		remote:   opt.Remote,
+		fallback: opt.Fallback == "tcp" && kind == "udp",
+	}
+	p.kind.Store(kind)
+	if kind == "udp" {
+		p.udp = tr
+	} else {
+		p.tcp = tr
+		if tcp, ok := tr.(*underlay.TCP); ok {
+			tcp.SetFrameCap(txMTU)
+		}
 	}
 	p.linkMTU.Store(int32(link))
 	p.txMTU.Store(int32(txMTU))
@@ -248,6 +279,12 @@ func Open(opt Options) (*Path, error) {
 	} else {
 		st.setMTU(link, txMTU)
 	}
+	if p.fallback {
+		if err := p.startFallback(opt); err != nil {
+			_ = tr.Close()
+			return nil, err
+		}
+	}
 	p.wg.Add(2)
 	go p.readLoop()
 	go p.writeLoop()
@@ -260,6 +297,7 @@ func Open(opt Options) (*Path, error) {
 		go p.liveLoop()
 	}
 	p.startMTU()
+	p.emitUnderlay()
 	return p, nil
 }
 
@@ -270,6 +308,7 @@ func OpenConfig(p config.Path, mtu *config.MTU, opt Options) (*Path, error) {
 	opt.Listen = p.Listen
 	opt.Remote = p.Remote
 	opt.Underlay = p.Underlay
+	opt.Fallback = p.Fallback
 	if mtu != nil && mtu.Max != nil {
 		opt.MaxMTU = *mtu.Max
 	}
@@ -344,10 +383,10 @@ func (p *Path) State() int {
 }
 
 // LocalAddr is the underlay local address.
-func (p *Path) LocalAddr() net.Addr { return p.tr.LocalAddr() }
+func (p *Path) LocalAddr() net.Addr { return p.active().LocalAddr() }
 
 // RemoteAddr is the underlay peer address, or nil before a server accepts.
-func (p *Path) RemoteAddr() net.Addr { return p.tr.RemoteAddr() }
+func (p *Path) RemoteAddr() net.Addr { return p.active().RemoteAddr() }
 
 // Recv returns decoded frames. The site loop, or a test fake site, owns
 // the receive side.
@@ -417,7 +456,7 @@ func (p *Path) Close() error {
 	p.once.Do(func() {
 		p.sendGracefulClose()
 		close(p.closed)
-		err = p.tr.Close()
+		err = p.closeTransports()
 		p.wg.Wait()
 		close(p.recvCh)
 		if p.events != nil {
@@ -471,7 +510,7 @@ func (p *Path) writeFrame(ctx context.Context, f *wire.Frame) error {
 		p.noteTooBig()
 		return ErrMsgTooBig
 	}
-	if err := p.tr.Send(ctx, buf[:n]); err != nil {
+	if err := p.active().Send(ctx, buf[:n]); err != nil {
 		if isTooBig(err) {
 			if p.mtu != nil {
 				p.mtu.noteTooBig()
@@ -519,12 +558,22 @@ func (p *Path) readLoop() {
 		if p.isClosed() {
 			return
 		}
-		raw, err := p.tr.Recv(ctx)
+		raw, src, err := p.recvFrame(ctx)
 		if err != nil {
 			if p.isClosed() || errors.Is(err, context.Canceled) {
 				return
 			}
+			if p.onTCP() && !p.fallback {
+				p.reconnectTCP(err)
+			}
 			continue
+		}
+		if p.fallback && src == "udp" && p.onTCP() {
+			p.handleUDPProbe(raw)
+			continue
+		}
+		if p.fallback && src == "tcp" && !p.onTCP() {
+			p.adoptTCP()
 		}
 		frame, ok := p.decode(raw)
 		if !ok {

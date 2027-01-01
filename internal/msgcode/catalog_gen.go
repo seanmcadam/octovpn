@@ -67,6 +67,8 @@ const (
 	SiteStateChange             Code = "OVPN-W5006"
 	PathMtuChanged              Code = "OVPN-N5007"
 	PathMtuProbeFailed          Code = "OVPN-W5008"
+	TcpFrameInvalid             Code = "OVPN-E4005"
+	UdpReturn                   Code = "OVPN-N4006"
 )
 
 var generated = []Entry{
@@ -740,5 +742,27 @@ var generated = []Entry{
 		IntroducedIn: "v1.0.0-draft.21",
 		DeprecatedIn: "",
 		Description:  "The 1200-byte MTU base could not be confirmed. This is the MTUProbeFailed event. The path stays unselectable and retries the search every 30 s.",
+	},
+	{
+		Code:         TcpFrameInvalid,
+		Name:         "tcp-frame-invalid",
+		Severity:     "error",
+		Subsystem:    "path",
+		Message:      "tcp frame invalid",
+		Context:      []string{"path", "family", "reason"},
+		IntroducedIn: "v1.0.0-draft.24",
+		DeprecatedIn: "",
+		Description:  "TCP length was 0, above the local frame cap, or the connection ended mid-frame. The connection is closed and retried.",
+	},
+	{
+		Code:         UdpReturn,
+		Name:         "udp-return",
+		Severity:     "notice",
+		Subsystem:    "path",
+		Message:      "returned to udp",
+		Context:      []string{"path", "family"},
+		IntroducedIn: "v1.0.0-draft.24",
+		DeprecatedIn: "",
+		Description:  "Path returned from TCP fallback to UDP after UDP stayed Up and in the UP quality band.",
 	},
 }
