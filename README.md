@@ -7,7 +7,7 @@ branch. The Go implementation plan is in [`docs/PLAN.md`](docs/PLAN.md).
 
 M17 is complete. The next tag is `v0.20.0`. Next implementation work is
 M18 (site and route table), which ships as `v0.21.0`. The protocol pin is
-`v1.0.0-draft.27`.
+`v1.0.0-draft.28`.
 `octovpn run --config FILE` reads `/etc/octovpn/config.json` when
 `--config` is omitted. The command line is in [`docs/CLI.md`](docs/CLI.md).
 The netns harness is in [`docs/NETNS.md`](docs/NETNS.md). Run it locally
@@ -30,7 +30,7 @@ repository is also the home of the config schema, API schemas, metrics and
 message registries, logging semantics, and cross-implementation testing
 rules. This tree vendors `registry/messages.json`,
 `schema/config.schema.json`, and the config fixtures from protocol tag
-`v1.0.0-draft.27`, `registry/metrics.json`, and the wire, inner,
+`v1.0.0-draft.28`, `registry/metrics.json`, and the wire, inner,
 scheduler, dedup, quality, MTU, and faux vectors and manifests from that tag.
 The codec API is in [`docs/WIRE.md`](docs/WIRE.md).
 The dedup window is in [`docs/DEDUP.md`](docs/DEDUP.md).

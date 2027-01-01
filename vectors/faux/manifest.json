@@ -1,5 +1,5 @@
 {
-  "protocol": "v1.0.0-draft.27",
+  "protocol": "v1.0.0-draft.28",
   "vectors": [
     {
       "name": "fauxtun-ipv4-roundtrip",

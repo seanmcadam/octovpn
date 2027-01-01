@@ -221,8 +221,9 @@ func (l *liveness) session() {
 	l.mu.Lock()
 	abandoned := l.abandonPendingLocked()
 	l.hist = nil
-	// Reconnect starts a new sample. The 1000-ping window and the
-	// 100-ping minimum both count only pings completed since this Up.
+	// Reconnect starts a new sample. The 1000-ping window, the 100-ping
+	// minimum, and the usable-rate hold all count only pings completed
+	// since this Up.
 	l.window.reset()
 	l.loss = 0
 	l.consec = 0
@@ -296,8 +297,9 @@ func (l *liveness) currentInterval() time.Duration {
 	}
 	l.mu.Lock()
 	band := l.band
+	completed := l.window.completed()
 	l.mu.Unlock()
-	return pingIntervalFor(band)
+	return pingIntervalForSample(band, completed)
 }
 
 func (l *liveness) nextDeadline(now time.Time) time.Duration {
@@ -462,9 +464,14 @@ func (l *liveness) expire(now time.Time) {
 }
 
 func (l *liveness) shouldDownLocked(now time.Time) bool {
-	rate := livenessRate(l.band, 0, l.timeout)
+	// The 1-every-5-s Down rule applies only while that slow rate is in
+	// use. Until the 1000-ping window is full, the path still pings at
+	// 10/s, so lifecycle Down uses the ordinary silence rule.
+	rate := "usable"
 	if l.fixedRate {
 		rate = livenessRate(l.band, l.interval, l.timeout)
+	} else if l.window.completed() >= qualityWindow {
+		rate = livenessRate(l.band, 0, l.timeout)
 	}
 	recs := make([]PingRecord, 0, len(l.hist))
 	origin := l.p.origin

@@ -47,8 +47,8 @@ func TestMinSampleFiveOfNinetyOne(t *testing.T) {
 }
 
 // TestMinSampleHundredthDown checks that the 100th completion applies the
-// normal bands. Five losses in 100 is 5%, so quality becomes DOWN and
-// the ping rate drops to 1 every 5 s.
+// normal bands. Five losses in 100 is 5%, so quality becomes DOWN.
+// The ping rate stays at the usable 10/s until 1000 pings have completed.
 func TestMinSampleHundredthDown(t *testing.T) {
 	family.Dual(t, func(t *testing.T, fam family.Family) {
 		client, _, clock, drop, reg := openMinSamplePair(t, fam)
@@ -68,8 +68,8 @@ func TestMinSampleHundredthDown(t *testing.T) {
 		sentBefore := metricValue(reg, MetricPingsSent, metrics.Labels{"path": "client", "family": string(fam)})
 		advanceClock(t, clock, time.Second)
 		sentAfter := metricValue(reg, MetricPingsSent, metrics.Labels{"path": "client", "family": string(fam)})
-		if sentAfter > sentBefore+1 {
-			t.Fatalf("pings sent %.0f -> %.0f in 1s, want the DOWN rate of 1 every 5 s", sentBefore, sentAfter)
+		if sentAfter < sentBefore+8 {
+			t.Fatalf("pings sent %.0f -> %.0f in 1s, want the usable 10/s rate until the window is full", sentBefore, sentAfter)
 		}
 	})
 }
@@ -180,7 +180,7 @@ func openMinSamplePair(t *testing.T, fam family.Family) (*Path, *Path, *fakecloc
 
 func driveCompleted(t *testing.T, clock *fakeclock.Fake, p *Path, want int) {
 	t.Helper()
-	for i := 0; i < 2000; i++ {
+	for i := 0; i < 8000; i++ {
 		if p.Stats().Completed >= want {
 			return
 		}

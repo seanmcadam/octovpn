@@ -1,7 +1,7 @@
 # Command line
 
 The daemon, peer, and config tool follow protocol `docs/CLI.md` from
-`v1.0.0-draft.27`.
+`v1.0.0-draft.28`.
 
 `octovpn run`, `check-config`, and `check-privileges` take
 `--config FILE`. When the flag is omitted they read

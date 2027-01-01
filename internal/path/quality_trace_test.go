@@ -53,13 +53,16 @@ func TestQualityTraceVectors(t *testing.T) {
 	if err := json.Unmarshal(raw, &man); err != nil {
 		t.Fatal(err)
 	}
-	if man.Protocol != "v1.0.0-draft.27" {
+	if man.Protocol != "v1.0.0-draft.28" {
 		t.Fatalf("quality manifest protocol %q", man.Protocol)
 	}
 	want := map[string]bool{
 		"min-sample-5-of-91":     false,
 		"min-sample-100th-down":  false,
 		"reconnect-reset-window": false,
+		"rate-window-13-of-221":  false,
+		"rate-window-full-major": false,
+		"rate-window-full-down":  false,
 	}
 	family.Dual(t, func(t *testing.T, fam family.Family) {
 		for _, vec := range man.Vectors {
@@ -172,7 +175,7 @@ func qualityPingRate(up bool, completed, band int) string {
 	if !up {
 		return ""
 	}
-	if completed < qualityMinSample {
+	if completed < qualityWindow {
 		return "usable"
 	}
 	switch band {

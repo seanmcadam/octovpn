@@ -52,5 +52,6 @@ Loss band checks wait at least 100 s, then keep sampling until 180 s.
 MAJOR_LOSS requires `path_state` to stay Up. DOWN-band settle may see
 lifecycle Down and reconnect; the pass condition is `path_quality` 4.
 While the path stays Up, DOWN also requires `path_loss_ratio >= 0.050`.
-Quality DOWN lowers the ping rate to 1 per 5 s, so the assertion uses
-the pings completed in that interval.
+Until 1000 pings have completed since the path last came Up, the ping
+rate stays 10/s even if quality is already DOWN. After the window is
+full, quality DOWN lowers the rate to 1 per 5 s.
