@@ -7,6 +7,12 @@ tag, and a fresh Unreleased section stays at the top.
 
 ## Unreleased
 
+- Keep the 1000-ping loss window across a path reconnect. `path_loss_ratio`
+  stays `lost/completed` over the last 1000 completed pings, including
+  pings from before the path came back Up. In-flight pings abandoned when
+  the path leaves Up stay out of the window, and their limiter slots are
+  released.
+
 ## v0.20.0 (M17) — 2027-01-01
 
 M17 is complete. This tag records the TCP underlay, UDP-to-TCP

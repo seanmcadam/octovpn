@@ -12,10 +12,15 @@ follow protocol sections 8.3 and 8.8.
 
 ## Quality
 
-Loss is `lost/completed` over the last 1000 completed pings. In-flight
-pings stay out of the window until a Pong or the Pong timeout. A Pong
-at exactly 3 s is on time. Until 1000 pings complete, classify on the
-pings completed so far. Zero completed pings are unsampled and UP.
+Loss is `lost/completed` over the last 1000 completed pings. The window
+stays across a reconnect, so `path_loss_ratio` is not recomputed from
+only the pings completed since the path came back Up. In-flight pings
+stay out of the window until a Pong or the Pong timeout. A ping still
+in flight when the path leaves Up is dropped without entering the
+window, and its limiter slot is released. A Pong at exactly 3 s is on
+time. Until 1000 pings
+complete, classify on the pings completed so far. Zero completed pings
+are unsampled and UP.
 
 | Band | `path_quality` | Loss ratio | Usable |
 | --- | --- | --- | --- |
