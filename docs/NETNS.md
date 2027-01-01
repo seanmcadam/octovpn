@@ -39,7 +39,7 @@ or `octovpn-peer`. Assertions read the daemon `--metrics` snapshot after
 | --- | --- |
 | Baseline | 10,000 generator packets, 0 lost, snapshot counters match |
 | Delay | `tc netem` 80 ms one way; `path_rtt_seconds` in `[0.060, 0.150]` |
-| Loss DOWN | 10% loss on client veth egress; `path_quality` 4. Lifecycle may go Down. While Up, `path_loss_ratio >= 0.050` |
+| Loss DOWN | 10% loss on client veth egress; `path_quality` 4. Lifecycle may go Down. While Up, `path_loss_ratio >= 0.050`. After the qdisc is deleted, `path_state` returns to Up; if the path went Down, quality is also UP |
 | Loss MAJOR | 3% loss on client veth egress; `path_loss_ratio` in `[0.020, 0.050)` and `path_quality` 3 |
 | Restore | 100% loss on client veth egress, then delete the qdisc; `path_state` Down then Up |
 | MTU 1280 | Veth MTU 1280; IPv4 send MTU 1252 and IPv6 send MTU 1232 |

@@ -23,7 +23,9 @@ tag, and a fresh Unreleased section stays at the top.
   `v1.0.0-draft.27`.
 - DOWN-band netns settle no longer requires lifecycle Up. At 10% loss
   the path may go Down and reconnect; the pass condition is quality
-  DOWN. MAJOR_LOSS still requires the path to stay Up.
+  DOWN. After the qdisc is deleted, the path must return to Up, and a
+  path that went Down must also report quality UP. MAJOR_LOSS still
+  requires the path to stay Up and a full 1000-ping window.
 
 ## v0.20.0 (M17) — 2027-01-01
 

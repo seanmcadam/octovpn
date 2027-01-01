@@ -24,6 +24,7 @@ type dropSeq struct {
 	ordinal int
 	drop    map[int]bool
 	dropN   int
+	every   int
 }
 
 func (d *dropSeq) Send(ctx context.Context, b []byte) error {
@@ -33,7 +34,7 @@ func (d *dropSeq) Send(ctx context.Context, b []byte) error {
 		d.mu.Lock()
 		if d.arm {
 			d.ordinal++
-			if d.drop[d.ordinal] || d.dropN > 0 {
+			if d.drop[d.ordinal] || d.dropN > 0 || (d.every > 0 && d.ordinal%d.every == 0) {
 				if d.dropN > 0 {
 					d.dropN--
 				}
