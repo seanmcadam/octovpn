@@ -65,6 +65,8 @@ reconnects with the M8 backoff.
 `Stats()` and `Events()` are the parent surface. The HTTP API is later.
 
 Quality vectors live in `testdata/quality/`, vendored from protocol
-tag `v1.0.0-draft.27`. The traces `min-sample-5-of-91`,
-`min-sample-100th-down`, and `reconnect-reset-window` cover the
-100-ping minimum sample and the reconnect window reset.
+tag `v1.0.0-draft.28`. The traces `min-sample-5-of-91`,
+`min-sample-100th-down`, `reconnect-reset-window`,
+`rate-window-13-of-221`, `rate-window-full-major`, and
+`rate-window-full-down` cover the 100-ping minimum sample, the
+reconnect window reset, and the 1000-ping rate hold.

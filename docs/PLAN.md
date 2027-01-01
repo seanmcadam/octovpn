@@ -1274,7 +1274,7 @@ keep their numbers.
   blocked falls back, on v4 and v6. Docs and `CHANGES.md` updated before
   tagging.
 - Metrics: `path_underlay_info{kind}`, `path_fallbacks_total`.
-- Status: complete. The protocol pin is `v1.0.0-draft.27`. The next
+- Status: complete. The protocol pin is `v1.0.0-draft.28`. The next
   release tag is `v0.20.0`.
 
 ### M18 Site and route table
@@ -1633,4 +1633,4 @@ encoding, are listed in
 - M17 is complete. The next tag is `v0.20.0`. Next implementation work
   is M18, which ships as `v0.21.0`. Later milestones keep the one-minor
   shift recorded after M16. The current vendored protocol pin is
-  `v1.0.0-draft.27`.
+  `v1.0.0-draft.28`.

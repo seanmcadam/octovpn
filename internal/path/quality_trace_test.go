@@ -53,13 +53,16 @@ func TestQualityTraceVectors(t *testing.T) {
 	if err := json.Unmarshal(raw, &man); err != nil {
 		t.Fatal(err)
 	}
-	if man.Protocol != "v1.0.0-draft.27" {
+	if man.Protocol != "v1.0.0-draft.28" {
 		t.Fatalf("quality manifest protocol %q", man.Protocol)
 	}
 	want := map[string]bool{
 		"min-sample-5-of-91":     false,
 		"min-sample-100th-down":  false,
 		"reconnect-reset-window": false,
+		"rate-window-13-of-221":  false,
+		"rate-window-full-major": false,
+		"rate-window-full-down":  false,
 	}
 	family.Dual(t, func(t *testing.T, fam family.Family) {
 		for _, vec := range man.Vectors {
@@ -162,15 +165,8 @@ func assertQualityTrace(t *testing.T, name string, step int, lifecycle string, w
 	}
 	if expect.PingRate != "" {
 		got := qualityPingRate(up, completed, band)
-		// draft.27 traces still record the old rate change at 100
-		// completions. The scheduler now holds 10/s until the window
-		// is full. Classification fields in those traces still apply.
-		want := expect.PingRate
-		if completed < qualityWindow && want != "usable" && up {
-			want = "usable"
-		}
-		if got != want {
-			t.Fatalf("%s[%d]: ping_rate %s, want %s", name, step, got, want)
+		if got != expect.PingRate {
+			t.Fatalf("%s[%d]: ping_rate %s, want %s", name, step, got, expect.PingRate)
 		}
 	}
 }

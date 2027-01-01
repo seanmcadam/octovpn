@@ -7,6 +7,13 @@ tag, and a fresh Unreleased section stays at the top.
 
 ## Unreleased
 
+- Re-pin the protocol files to octovpn-protocol tag `v1.0.0-draft.28`
+  at commit `d6dc3e1d06b3d7f7220f125855f176504c2f6ef9`. draft.28 keeps
+  the 100-ping classification minimum and holds the ping rate at 10/s
+  until 1000 pings have completed since the path last came Up. Quality
+  unit tests consume `rate-window-13-of-221`, `rate-window-full-major`,
+  and `rate-window-full-down`. Conformance workflows call the draft.28
+  commit with that same protocol ref.
 - Keep the ping rate at the usable 10/s until 1000 pings have completed
   since the path last came Up. The 100-ping minimum still caps
   MAJOR_LOSS and DOWN at DEGRADED. After the window is full, the rate

@@ -4,6 +4,7 @@ package site
 
 import (
 	"context"
+	"sync"
 	"testing"
 	"time"
 
@@ -22,8 +23,16 @@ func TestSendPacketCanceledContext(t *testing.T) {
 		defer closePair(server, client)
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
-		go server.rt.Run(ctx)
-		go client.rt.Run(ctx)
+		var running sync.WaitGroup
+		running.Add(2)
+		go func() {
+			defer running.Done()
+			server.rt.Run(ctx)
+		}()
+		go func() {
+			defer running.Done()
+			client.rt.Run(ctx)
+		}()
 		deadline := time.Now().Add(5 * time.Second)
 		up := false
 		for time.Now().Before(deadline) {
@@ -41,6 +50,10 @@ func TestSendPacketCanceledContext(t *testing.T) {
 		if !up {
 			t.Fatal("client path did not become selectable")
 		}
+		// Stop the runtime before the direct send so this call does not
+		// race the site loop on the scheduler.
+		cancel()
+		running.Wait()
 		canceled, stop := context.WithCancel(context.Background())
 		stop()
 		client.rt.Sites()[0].sendPacket(canceled, []byte{0x45, 0x00, 0x00, 0x14})

@@ -81,7 +81,7 @@ func TestQualityVectors(t *testing.T) {
 	if err := json.Unmarshal(raw, &man); err != nil {
 		t.Fatal(err)
 	}
-	if man.Protocol != "v1.0.0-draft.27" {
+	if man.Protocol != "v1.0.0-draft.28" {
 		t.Fatalf("quality manifest protocol %q", man.Protocol)
 	}
 	if len(man.Vectors) == 0 {
@@ -91,7 +91,7 @@ func TestQualityVectors(t *testing.T) {
 	for _, vec := range man.Vectors {
 		seen[vec.Name] = true
 	}
-	for _, name := range []string{"min-sample-5-of-91", "min-sample-100th-down", "reconnect-reset-window"} {
+	for _, name := range []string{"min-sample-5-of-91", "min-sample-100th-down", "reconnect-reset-window", "rate-window-13-of-221", "rate-window-full-major", "rate-window-full-down"} {
 		if !seen[name] {
 			t.Fatalf("missing quality vector %s", name)
 		}
@@ -280,12 +280,8 @@ func assertQualityTrace(t *testing.T, lifecycle string, samples []int, expect qu
 				got = "usable"
 			}
 		}
-		want := expect.PingRate
-		if up && completed < 1000 && want != "usable" {
-			want = "usable"
-		}
-		if got != want {
-			t.Fatalf("ping_rate %s, want %s", got, want)
+		if got != expect.PingRate {
+			t.Fatalf("ping_rate %s, want %s", got, expect.PingRate)
 		}
 	}
 }

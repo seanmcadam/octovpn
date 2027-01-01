@@ -1,5 +1,5 @@
 {
-  "protocol": "v1.0.0-draft.27",
+  "protocol": "v1.0.0-draft.28",
   "vectors": [
     {
       "name": "boundary-0.002",
@@ -2278,24 +2278,66 @@
     },
     {
       "name": "min-sample-100th-down",
-      "protocol": "v1.0.0-draft.27",
+      "protocol": "v1.0.0-draft.28",
       "kind": "trace",
-      "description": "The 100th completed ping with L >= 0.050 classifies DOWN and uses the 1 per 5 s ping rate.",
+      "description": "The 100th completed ping with L >= 0.050 classifies DOWN, and the ping rate stays usable until 1000 pings have completed.",
       "file": "min-sample-100th-down.trace.json",
       "expect": {
         "band": "DOWN",
         "completed": 100,
         "lost": 5,
         "loss_ratio": 0.05,
-        "ping_rate": "down"
+        "ping_rate": "usable"
       }
     },
     {
       "name": "reconnect-reset-window",
-      "protocol": "v1.0.0-draft.27",
+      "protocol": "v1.0.0-draft.28",
       "kind": "trace",
-      "description": "Lifecycle Down then Up resets the loss window and the 100-ping minimum-sample count.",
+      "description": "Lifecycle Down then Up resets the loss window, the 100-ping minimum-sample count, and the 1000-ping rate count.",
       "file": "reconnect-reset-window.trace.json"
+    },
+    {
+      "name": "rate-window-13-of-221",
+      "protocol": "v1.0.0-draft.28",
+      "kind": "trace",
+      "description": "Thirteen lost of 221 completed pings classifies DOWN, and the ping rate stays usable until the 1000-ping window is full.",
+      "file": "rate-window-13-of-221.trace.json",
+      "expect": {
+        "band": "DOWN",
+        "completed": 221,
+        "lost": 13,
+        "loss_ratio": 0.058823529411764705,
+        "ping_rate": "usable"
+      }
+    },
+    {
+      "name": "rate-window-full-major",
+      "protocol": "v1.0.0-draft.28",
+      "kind": "trace",
+      "description": "A full 1000-ping window at 3% loss classifies MAJOR_LOSS and uses the 20 per second ping rate.",
+      "file": "rate-window-full-major.trace.json",
+      "expect": {
+        "band": "MAJOR_LOSS",
+        "completed": 1000,
+        "lost": 30,
+        "loss_ratio": 0.03,
+        "ping_rate": "major"
+      }
+    },
+    {
+      "name": "rate-window-full-down",
+      "protocol": "v1.0.0-draft.28",
+      "kind": "trace",
+      "description": "A full 1000-ping window at L >= 0.050 classifies DOWN and uses the 1 per 5 s ping rate.",
+      "file": "rate-window-full-down.trace.json",
+      "expect": {
+        "band": "DOWN",
+        "completed": 1000,
+        "lost": 50,
+        "loss_ratio": 0.05,
+        "ping_rate": "down"
+      }
     }
   ]
 }
