@@ -79,14 +79,35 @@ func TestQualityDownIgnoresSeparatedLosses(t *testing.T) {
 		waitState(t, client, StateUp)
 		waitState(t, server, StateUp)
 
+		// Quality DOWN, and its 5 s liveness rule, applies only after 100
+		// completions. Drive a 5% sample first so the later consecutive
+		// losses are judged at the DOWN rate.
+		drop.mu.Lock()
+		drop.arm = true
+		drop.drop = map[int]bool{1: true, 2: true, 3: true, 4: true, 5: true}
+		drop.mu.Unlock()
+		for i := 0; i < 400 && client.Stats().Completed < 100; i++ {
+			advanceClock(t, clock, 50*time.Millisecond)
+		}
+		if client.Stats().Completed < 100 || client.Stats().Quality != QualityDown {
+			t.Fatalf("completed %d quality %d, want 100 completions and DOWN before the liveness check",
+				client.Stats().Completed, client.Stats().Quality)
+		}
+		drop.mu.Lock()
+		drop.drop = map[int]bool{}
+		drop.ordinal = 0
+		drop.drop[1] = true
+		drop.drop[8] = true
+		drop.drop[9] = true
+		drop.mu.Unlock()
+
 		// Ping ordinals 1, 8, and 9 are lost, but 2 through 7 succeed.
 		// Those Pongs arrive before ordinal 1 times out. A detection-order
 		// streak then treats the timeouts of 8 and 9 as consecutive with
 		// ordinal 1 and used to take the path Down.
-		drop.mu.Lock()
-		drop.arm = true
-		drop.mu.Unlock()
-		advanceClock(t, clock, 5*time.Second)
+		for i := 0; i < 60; i++ {
+			advanceClock(t, clock, time.Second)
+		}
 		if client.State() != StateUp {
 			t.Fatalf("separated losses took the path Down, state %d quality %d", client.State(), client.Stats().Quality)
 		}

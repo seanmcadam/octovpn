@@ -7,14 +7,13 @@ tag, and a fresh Unreleased section stays at the top.
 
 ## Unreleased
 
-- Keep the 1000-ping loss window across a path reconnect. `path_loss_ratio`
-  stays `lost/completed` over the last 1000 completed pings, including
-  pings from before the path came back Up. In-flight pings abandoned when
-  the path leaves Up stay out of the window, and their limiter slots are
-  released. If a reconnect keeps a window that classifies as quality
-  DOWN, the path keeps the usable ping rate until 1000 pings have
-  completed since that Up. A first session that reaches quality DOWN
-  still uses the 5 s rate.
+- Reset the 1000-ping loss window when a path reconnects from Down to
+  Up. Until 100 pings have completed since that Up, quality is capped at
+  DEGRADED and the path pings at the usable 10/s rate, so a short sample
+  such as 5/91 is not classified MAJOR_LOSS or DOWN. After 100
+  completions, bands and ping rates follow the existing tables. In-flight
+  pings abandoned when the path leaves Up stay out of the window, and
+  their limiter slots are released.
 
 ## v0.20.0 (M17) — 2027-01-01
 

@@ -61,8 +61,6 @@ type liveness struct {
 	haveRTT   bool
 	loss      float64
 	band      int
-	sinceUp   int
-	preserved bool
 	consec    int
 	interval  time.Duration
 	fixedRate bool
@@ -203,9 +201,7 @@ func (l *liveness) noteUp() {
 
 // abandonPendingLocked drops pings that can no longer complete and
 // returns how many limiter slots the caller must release. Those pings
-// never completed, so they stay out of the loss window. The window
-// itself is kept: the protocol ratio is the last 1000 completed pings,
-// including pings from before a reconnect.
+// never completed, so they stay out of the loss window.
 func (l *liveness) abandonPendingLocked() int {
 	n := len(l.pending)
 	l.pending = make(map[uint32]pendingPing)
@@ -225,10 +221,10 @@ func (l *liveness) session() {
 	l.mu.Lock()
 	abandoned := l.abandonPendingLocked()
 	l.hist = nil
-	l.sinceUp = 0
-	// A reconnect keeps the previous window. The first Up of a path
-	// starts empty, so quality DOWN still uses the 5 s rate.
-	l.preserved = l.window.completed() > 0
+	// Reconnect starts a new sample. The 1000-ping window and the
+	// 100-ping minimum both count only pings completed since this Up.
+	l.window.reset()
+	l.loss = 0
 	l.consec = 0
 	l.haveRTT = false
 	l.srtt = 0
@@ -236,8 +232,6 @@ func (l *liveness) session() {
 	l.mu.Unlock()
 	l.releaseSlots(abandoned)
 	l.publishLoss()
-	// A new Up session starts in the UP band so the ping rate recovers.
-	// The next completed ping reclassifies from the preserved window.
 	l.setQuality(QualityUP)
 	nextPing := l.p.clock.Now()
 	nextRate := l.p.clock.Now().Add(bandwidthWindow)
@@ -302,15 +296,7 @@ func (l *liveness) currentInterval() time.Duration {
 	}
 	l.mu.Lock()
 	band := l.band
-	// A reconnect can keep a window that still classifies as DOWN.
-	// Keep the usable rate until 1000 pings have completed since that
-	// Up so the window can slide. A first session that goes DOWN still
-	// uses the 5 s rate. After 1000 pings, quality DOWN uses 5 s.
-	recovering := l.preserved && l.sinceUp < qualityWindow
 	l.mu.Unlock()
-	if recovering && band == QualityDown {
-		return usablePingInterval
-	}
 	return pingIntervalFor(band)
 }
 
@@ -423,7 +409,6 @@ func (l *liveness) onPong(f *wire.Frame) {
 	l.markPongLocked(pend.sent, now)
 	l.consec = 0
 	l.window.add(false)
-	l.sinceUp++
 	completed, lost := l.window.completed(), l.window.lostCount()
 	l.loss = LossRatio(completed, lost)
 	l.mu.Unlock()
@@ -450,7 +435,6 @@ func (l *liveness) expire(now time.Time) {
 	for _, pend := range lost {
 		l.markLostLocked(pend.sent)
 		l.window.add(true)
-		l.sinceUp++
 		l.consec++
 	}
 	completed, lostN := l.window.completed(), l.window.lostCount()
