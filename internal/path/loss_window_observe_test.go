@@ -122,6 +122,104 @@ func TestLossWindowSurvivesReconnect(t *testing.T) {
 	})
 }
 
+// TestReconnectSlidesPreservedDownWindow checks that a reconnect which
+// keeps a quality-DOWN window still pings at the usable rate. The 5 s
+// DOWN rate cannot replace those samples before UDP fallback is expected
+// to return.
+func TestReconnectSlidesPreservedDownWindow(t *testing.T) {
+	family.Dual(t, func(t *testing.T, fam family.Family) {
+		requireFamily(t, fam)
+		reg := metrics.New()
+		serverUDP, err := underlay.OpenPath(config.Path{Name: "server", Role: "server", Underlay: "udp", Listen: listenAddr(fam)}, underlay.Options{Path: "server", Registry: reg})
+		if err != nil {
+			t.Fatal(err)
+		}
+		clientUDP, err := underlay.OpenPath(config.Path{Name: "client", Role: "client", Underlay: "udp", Remote: serverUDP.LocalAddr().String()}, underlay.Options{Path: "client", Registry: reg})
+		if err != nil {
+			t.Fatal(err)
+		}
+		serverShim, err := impair.Wrap(serverUDP, impair.Config{Seed: 21, Family: string(fam), Dir: "server"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		clientShim, err := impair.Wrap(clientUDP, impair.Config{Seed: 22, Family: string(fam), Dir: "client"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		server, err := Open(Options{
+			Name: "server", ID: 1, Family: string(fam), Registry: reg, Transport: serverShim, Session: 1,
+			SiteID: 1, NodeID: [16]byte{1}, SoftwareVersion: "v0.20.1-test",
+			PongTimeout: 200 * time.Millisecond, LostLimit: 3,
+			HelloTimeout: 200 * time.Millisecond, Reconnect: true,
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer server.Close()
+		client, err := Open(Options{
+			Name: "client", ID: 1, Family: string(fam), Registry: reg, Transport: clientShim, Session: 2,
+			SiteID: 2, NodeID: [16]byte{2}, SoftwareVersion: "v0.20.1-test",
+			PongTimeout: 200 * time.Millisecond, LostLimit: 3,
+			HelloTimeout: 200 * time.Millisecond, Reconnect: true,
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer client.Close()
+		waitState(t, server, StateUp)
+		waitState(t, client, StateUp)
+
+		deadline := time.Now().Add(3 * time.Second)
+		for time.Now().Before(deadline) && client.Stats().Completed < 8 {
+			time.Sleep(20 * time.Millisecond)
+		}
+		if client.Stats().Completed < 8 {
+			t.Fatalf("completed %d before outage, want at least 8", client.Stats().Completed)
+		}
+
+		if err := impair.SetLoss(serverShim, 1); err != nil {
+			t.Fatal(err)
+		}
+		if err := impair.SetLoss(clientShim, 1); err != nil {
+			t.Fatal(err)
+		}
+		waitState(t, client, StateDown)
+		down := client.Stats()
+		if down.Completed < 8 {
+			t.Fatalf("preserved window completed %d after Down, want the pre-outage samples", down.Completed)
+		}
+		if err := impair.SetLoss(serverShim, 0); err != nil {
+			t.Fatal(err)
+		}
+		if err := impair.SetLoss(clientShim, 0); err != nil {
+			t.Fatal(err)
+		}
+		waitState(t, client, StateUp)
+		waitState(t, server, StateUp)
+
+		// session() starts in UP, then the preserved window reclassifies.
+		deadline = time.Now().Add(time.Second)
+		for time.Now().Before(deadline) && client.Stats().Quality != QualityDown {
+			time.Sleep(10 * time.Millisecond)
+		}
+		if client.Stats().Quality != QualityDown {
+			t.Fatalf("quality %d after reconnect, want DOWN from the preserved outage window; loss=%v completed=%d",
+				client.Stats().Quality, client.Stats().LossRatio, client.Stats().Completed)
+		}
+
+		sentAtDown := metricValue(reg, MetricPingsSent, metrics.Labels{"path": "client", "family": string(fam)})
+		time.Sleep(1500 * time.Millisecond)
+		sentLater := metricValue(reg, MetricPingsSent, metrics.Labels{"path": "client", "family": string(fam)})
+		if sentLater < sentAtDown+5 {
+			t.Fatalf("after reconnect sent %.0f -> %.0f in 1.5s, want usable-rate pings so the preserved DOWN window can slide; quality=%d loss=%v completed=%d",
+				sentAtDown, sentLater, client.Stats().Quality, client.Stats().LossRatio, client.Stats().Completed)
+		}
+		if client.Stats().Completed < down.Completed {
+			t.Fatalf("loss window shrank across reconnect: completed %d -> %d", down.Completed, client.Stats().Completed)
+		}
+	})
+}
+
 func metricValue(reg *metrics.Registry, name string, labels metrics.Labels) float64 {
 	snap := reg.Snapshot()
 	for _, s := range snap.Series {

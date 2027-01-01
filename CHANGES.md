@@ -11,8 +11,10 @@ tag, and a fresh Unreleased section stays at the top.
   stays `lost/completed` over the last 1000 completed pings, including
   pings from before the path came back Up. In-flight pings abandoned when
   the path leaves Up stay out of the window, and their limiter slots are
-  released. If the preserved window is already full and still in quality
-  DOWN, the path keeps the usable ping rate until 1000 new pings complete.
+  released. If a reconnect keeps a window that classifies as quality
+  DOWN, the path keeps the usable ping rate until 1000 pings have
+  completed since that Up. A first session that reaches quality DOWN
+  still uses the 5 s rate.
 
 ## v0.20.0 (M17) — 2027-01-01
 

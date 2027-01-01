@@ -62,6 +62,7 @@ type liveness struct {
 	loss      float64
 	band      int
 	sinceUp   int
+	preserved bool
 	consec    int
 	interval  time.Duration
 	fixedRate bool
@@ -225,6 +226,9 @@ func (l *liveness) session() {
 	abandoned := l.abandonPendingLocked()
 	l.hist = nil
 	l.sinceUp = 0
+	// A reconnect keeps the previous window. The first Up of a path
+	// starts empty, so quality DOWN still uses the 5 s rate.
+	l.preserved = l.window.completed() > 0
 	l.consec = 0
 	l.haveRTT = false
 	l.srtt = 0
@@ -298,10 +302,11 @@ func (l *liveness) currentInterval() time.Duration {
 	}
 	l.mu.Lock()
 	band := l.band
-	// A preserved full window can still be DOWN right after reconnect.
-	// Keep the usable rate until 1000 new pings have completed so the
-	// window can slide. After that, quality DOWN uses the 5 s rate.
-	recovering := l.window.completed() == qualityWindow && l.sinceUp < qualityWindow
+	// A reconnect can keep a window that still classifies as DOWN.
+	// Keep the usable rate until 1000 pings have completed since that
+	// Up so the window can slide. A first session that goes DOWN still
+	// uses the 5 s rate. After 1000 pings, quality DOWN uses 5 s.
+	recovering := l.preserved && l.sinceUp < qualityWindow
 	l.mu.Unlock()
 	if recovering && band == QualityDown {
 		return usablePingInterval
