@@ -7,47 +7,49 @@ tag, and a fresh Unreleased section stays at the top.
 
 ## Unreleased
 
-- Re-pin the protocol files to octovpn-protocol tag `v1.0.0-draft.28`
-  at commit `d6dc3e1d06b3d7f7220f125855f176504c2f6ef9`. draft.28 keeps
-  the 100-ping classification minimum and holds the ping rate at 10/s
-  until 1000 pings have completed since the path last came Up. Quality
-  unit tests consume `rate-window-13-of-221`, `rate-window-full-major`,
-  and `rate-window-full-down`. Conformance workflows call the draft.28
-  commit with that same protocol ref.
+## v0.20.1 — 2027-01-01
+
+This tag records the draft.27 and draft.28 loss window and the
+draft.28 protocol pin.
+
+- Reset the loss window when a path reconnects from Down to Up. The
+  ratio then covers only pings completed since that Up. In-flight pings
+  abandoned when the path leaves Up stay out of the window, and their
+  limiter slots are released.
+- Require at least 100 completed pings since the path last came Up
+  before classifying MAJOR_LOSS or DOWN. Below that minimum, a ratio of
+  0.020 or higher is reported as DEGRADED and stays usable. A short
+  sample such as 5/91 is therefore not MAJOR_LOSS or DOWN.
 - Keep the ping rate at the usable 10/s until 1000 pings have completed
-  since the path last came Up. The 100-ping minimum still caps
-  MAJOR_LOSS and DOWN at DEGRADED. After the window is full, the rate
-  follows the band table: 20/s in MAJOR_LOSS and 1 every 5 s in quality
-  DOWN. Reconnect resets the completed count. A short DOWN sample such
-  as 13/221 therefore keeps filling the window instead of freezing at
-  1 ping every 5 s.
+  since the path last came Up, including when the band is already
+  MAJOR_LOSS or DOWN. After the window is full, the rate follows the
+  band table: 20/s in MAJOR_LOSS and 1 every 5 s in quality DOWN.
+  Reconnect resets the completed count, so the usable rate starts again.
+  A short DOWN sample such as 13/221 therefore keeps filling the window.
+- The conformance reading `0.0588` is `1/17` from a short window, for
+  example 13 lost of 221. It is not a double count of one Ping and its
+  Pong. One-way 3% loss on the client egress measures about 3%. The same
+  3% drop on both directions measures about 5.8%, because the Ping and
+  the returning Pong are independent losses.
+- Re-pin the protocol files to octovpn-protocol tag `v1.0.0-draft.28`
+  at commit `d6dc3e1d06b3d7f7220f125855f176504c2f6ef9`. draft.27
+  specifies the 100-ping minimum sample and the reconnect window reset.
+  draft.28 keeps that classification minimum and holds the ping rate at
+  10/s until 1000 pings have completed. Quality unit tests consume
+  `min-sample-5-of-91`, `min-sample-100th-down`,
+  `reconnect-reset-window`, `rate-window-13-of-221`,
+  `rate-window-full-major`, and `rate-window-full-down`. Conformance
+  workflows call the draft.28 commit.
 - Keep sampling the netns MAJOR_LOSS check until the 1000-ping window
   is full. A short sample can enter quality DOWN and later return to
-  MAJOR_LOSS before 1000 pings have been sent.
-- Record that 3% loss on one egress measures about 3% ping loss, and
-  that the same loss on both directions measures about 5.8%. The
-  conformance reading `0.0588` is the two-way figure on a short window.
-  Unit tests drop every 33rd Ping and every 33rd Pong and check both
-  cases.
-- Reset the 1000-ping loss window when a path reconnects from Down to
-  Up. Until 100 pings have completed since that Up, quality is capped at
-  DEGRADED and the path pings at the usable 10/s rate, so a short sample
-  such as 5/91 is not classified MAJOR_LOSS or DOWN. After 100
-  completions, bands follow the existing tables. In-flight
-  pings abandoned when the path leaves Up stay out of the window, and
-  their limiter slots are released.
-- Re-pin the protocol files to octovpn-protocol tag `v1.0.0-draft.27`.
-  draft.27 specifies the 100-ping minimum sample and the reconnect
-  window reset. Quality unit tests consume the draft.27
-  traces `min-sample-5-of-91`, `min-sample-100th-down`, and
-  `reconnect-reset-window`. Conformance workflows call
-  `conformance.yml@v1.0.0-draft.27` with `protocol_ref`
-  `v1.0.0-draft.27`.
-- DOWN-band netns settle no longer requires lifecycle Up. At 10% loss
-  the path may go Down and reconnect; the pass condition is quality
-  DOWN. After the qdisc is deleted, the path must return to Up, and a
-  path that went Down must also report quality UP. MAJOR_LOSS still
-  requires the path to stay Up and a full 1000-ping window.
+  MAJOR_LOSS before 1000 pings have been sent. DOWN-band netns settle
+  no longer requires lifecycle Up. At 10% loss the path may go Down and
+  reconnect; the pass condition is quality DOWN. After the qdisc is
+  deleted, the path must return to Up, and a path that went Down must
+  also report quality UP.
+- Raise the coverage baseline to the CI measurement of 90.0%.
+- Record the loss-window release. The next tag is `v0.20.1`. Next
+  implementation work is M18, which ships as `v0.21.0`.
 
 ## v0.20.0 (M17) — 2027-01-01
 
