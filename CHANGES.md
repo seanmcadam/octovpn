@@ -7,6 +7,11 @@ tag, and a fresh Unreleased section stays at the top.
 
 ## Unreleased
 
+- Record that 3% loss on one egress measures about 3% ping loss, and
+  that the same loss on both directions measures about 5.8%. The
+  conformance reading `0.0588` is the two-way figure on a short window.
+  Unit tests drop every 33rd Ping and every 33rd Pong and check both
+  cases.
 - Reset the 1000-ping loss window when a path reconnects from Down to
   Up. Until 100 pings have completed since that Up, quality is capped at
   DEGRADED and the path pings at the usable 10/s rate, so a short sample
