@@ -1,7 +1,7 @@
 {
   "registry": "metrics",
   "append_only": true,
-  "protocol": "v1.0.0-draft.23",
+  "protocol": "v1.0.0-draft.24",
   "notes": "Append-only metric registry shared by octovpn and octorsvpn. A name, once published, never changes type, unit, labels, or meaning and is never reused. Names that the design plan described without a snake_case identifier are listed with proposed names in the description where needed. Implementations MUST export every metric in this registry once the corresponding function exists.",
   "entries": [
     {
@@ -1424,6 +1424,17 @@
       ],
       "description": "Site state. OK=0, DEGRADED=1, DOWN=2.",
       "introduced_in": "v1.0.0-draft.19"
+    },
+    {
+      "name": "path_udp_returns_total",
+      "type": "counter",
+      "unit": "1",
+      "labels": [
+        "path",
+        "family"
+      ],
+      "description": "Paths that returned from TCP fallback to UDP.",
+      "introduced_in": "v1.0.0-draft.24"
     }
   ]
 }

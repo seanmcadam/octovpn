@@ -9,6 +9,7 @@ import (
 
 	"github.com/seanmcadam/octovpn/internal/metrics"
 	"github.com/seanmcadam/octovpn/internal/msgcode"
+	"github.com/seanmcadam/octovpn/internal/underlay"
 	"github.com/seanmcadam/octovpn/internal/wire"
 )
 
@@ -123,8 +124,37 @@ func (p *Path) startMTU() {
 	if p.mtu == nil {
 		return
 	}
+	if p.onTCP() {
+		p.mtu.confirmTCP()
+	}
 	p.wg.Add(1)
 	go p.mtu.loop()
+}
+
+func (m *mtuEngine) confirmTCP() {
+	cap := pathMTU(m.p.maxMTU, m.p.LinkMTU(), m.p.family)
+	m.p.txMTU.Store(int32(cap))
+	m.p.linkMTU.Store(int32(m.p.LinkMTU()))
+	m.mu.Lock()
+	m.confirmed = true
+	m.txMTU = cap
+	m.rxMTU = cap
+	m.mu.Unlock()
+	m.setTxState(MTUConfirmed)
+	m.setRxState(MTUConfirmed)
+	m.p.stats.setMTU(m.p.LinkMTU(), cap)
+	if m.rxG != nil {
+		m.rxG.Set(float64(cap))
+	}
+	if m.txPay != nil {
+		m.txPay.Set(float64(payloadMTU(cap)))
+	}
+	if m.rxPay != nil {
+		m.rxPay.Set(float64(payloadMTU(cap)))
+	}
+	if tcp, ok := m.p.tcp.(*underlay.TCP); ok {
+		tcp.SetFrameCap(cap)
+	}
 }
 
 // Selectable reports whether the scheduler may use this path.
@@ -157,6 +187,15 @@ func (m *mtuEngine) loop() {
 		if m.p.State() != StateUp {
 			// Do not arm the path clock before Up. Handshake tests wait
 			// for a single clock timer. Hello completion kicks this wait.
+			select {
+			case <-m.p.closed:
+				return
+			case <-m.kick:
+			}
+			continue
+		}
+		if m.p.onTCP() {
+			m.confirmTCP()
 			select {
 			case <-m.p.closed:
 				return
@@ -210,7 +249,7 @@ func (m *mtuEngine) runSearch(revalidate bool) {
 		if m.p.isClosed() || m.p.State() != StateUp {
 			return
 		}
-		if m.p.tr.LinkMTU() != m.p.LinkMTU() {
+		if m.p.active().LinkMTU() != m.p.LinkMTU() {
 			m.runSearch(revalidate)
 			return
 		}
@@ -489,7 +528,7 @@ func (m *mtuEngine) hold() bool {
 }
 
 func (m *mtuEngine) linkChanged() bool {
-	link := m.p.tr.LinkMTU()
+	link := m.p.active().LinkMTU()
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if link == m.linkSeen {
@@ -504,7 +543,7 @@ func (m *mtuEngine) linkChanged() bool {
 }
 
 func (m *mtuEngine) refreshUpper() {
-	link := m.p.tr.LinkMTU()
+	link := m.p.active().LinkMTU()
 	upper := pathMTU(m.p.maxMTU, link, m.p.family)
 	m.mu.Lock()
 	m.upper = upper

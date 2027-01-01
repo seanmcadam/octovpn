@@ -7,6 +7,26 @@ tag, and a fresh Unreleased section stays at the top.
 
 ## Unreleased
 
+- Add a TCP underlay. Each frame is prefixed by a 2-byte big-endian
+  length. A zero length, a length above the local frame cap, or EOF in
+  the middle of a frame closes the connection, logs `OVPN-E4005`, and
+  reconnects.
+- A UDP path with `fallback: tcp` falls back after 3 unanswered UDP
+  Hellos, or after an established path stays Down for 10 s. The path
+  logs `OVPN-W4003` and increments `path_fallbacks_total`. While on TCP
+  it retries UDP every 60 s and returns after UDP is Up and in the UP
+  band for 30 s, logging `OVPN-N4006` and incrementing
+  `path_udp_returns_total`.
+- TCP paths use the same frame cap as UDP, skip MTU probing, and set
+  `TCP_NODELAY`. `path_underlay_info{path,kind}` reports `udp` or `tcp`.
+- `octovpn-peer` accepts `--underlay tcp` and `--fallback tcp`.
+- Re-pin the protocol files to octovpn-protocol tag `v1.0.0-draft.24`.
+  draft.24 specifies the TCP underlay and fallback rules. The conformance
+  workflows call `conformance.yml@v1.0.0-draft.24` with `protocol_ref`
+  `v1.0.0-draft.24`, so the harness TCP scenarios run in go-only mode.
+  draft.24 also removes `art/` from the protocol repository. octovpn
+  keeps its own logo art in `art/`.
+
 ## v0.19.0 (C1) — 2026-12-31
 
 C1 is complete. This tag records the draft.22 command line, the

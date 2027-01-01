@@ -51,6 +51,7 @@ type handshake struct {
 	verdict   hello.Verdict
 	done      chan struct{}
 	downCh    chan struct{}
+	switchCh  chan struct{}
 
 	sent     *metrics.Counter
 	recv     *metrics.Counter
@@ -118,6 +119,7 @@ func (p *Path) prepareHandshake(opt Options) error {
 		reconnect: opt.Reconnect,
 		done:      make(chan struct{}),
 		downCh:    make(chan struct{}),
+		switchCh:  make(chan struct{}, 1),
 		local: hello.Identity{
 			WireVersion:    wire.Version1,
 			MinWireVersion: wire.Version1,
@@ -178,6 +180,17 @@ func (h *handshake) loop() {
 		select {
 		case <-h.p.closed:
 			return
+		case <-h.switchCh:
+			h.mu.Lock()
+			h.attempt = 0
+			h.peer = nil
+			h.acked = false
+			h.pending = nil
+			h.earlyAck = nil
+			h.mu.Unlock()
+			h.setState(StateHello)
+			h.sendHello()
+			continue
 		case <-h.done:
 			h.mu.Lock()
 			up := h.st == StateUp
@@ -188,6 +201,19 @@ func (h *handshake) loop() {
 			select {
 			case <-h.p.closed:
 				return
+			case <-h.switchCh:
+				h.resetDone()
+				h.mu.Lock()
+				h.attempt = 0
+				h.peer = nil
+				h.acked = false
+				h.pending = nil
+				h.earlyAck = nil
+				h.downCh = make(chan struct{})
+				h.mu.Unlock()
+				h.setState(StateHello)
+				h.sendHello()
+				continue
 			case <-h.downCh:
 				h.retryConnect()
 				h.resetDone()
@@ -230,6 +256,9 @@ func (h *handshake) onTimeout() {
 		h.retryc.Inc()
 	}
 	h.sendHello()
+	if h.p.fb != nil {
+		h.p.noteHelloMiss()
+	}
 }
 
 func (h *handshake) retryConnect() {

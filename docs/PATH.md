@@ -1,7 +1,11 @@
-# UDP underlay and path
+# UDP and TCP underlay and path
 
 `internal/underlay` and `internal/path` are the L0 and L1 layers for a
-single path. UDP carries one wire frame per datagram. TCP belongs to M17.
+single path. UDP carries one wire frame per datagram. TCP prefixes every
+frame with a 2-byte big-endian length. A path with `underlay: tcp` uses
+one TCP connection and `TCP_NODELAY`. A UDP path with `fallback: tcp`
+falls back to TCP after 3 unanswered Hellos or 10 s Down, then returns
+to UDP after the UDP path is Up and in the UP band for 30 s.
 The M10 site loop in [`docs/SITE.md`](SITE.md) owns `Recv`. Scheduler
 and multipath belong to M12–M13. Ping, stats, and the in-flight limiter
 are in M9.
@@ -41,9 +45,11 @@ still requires `CAP_NET_BIND_SERVICE` when a path `listen` port is below
 ```go
 package underlay
 
-func OpenPath(p config.Path, opt Options) (*UDP, error)
+func OpenPath(p config.Path, opt Options) (Transport, error)
 func ListenUDP(listen string, opt Options) (*UDP, error)
 func DialUDP(remote string, opt Options) (*UDP, error)
+func ListenTCP(listen string, opt Options) (*TCP, error)
+func DialTCP(remote string, opt Options) (*TCP, error)
 
 package path
 
@@ -68,6 +74,10 @@ func (p *Path) Close() error
 - `path_rx_bytes_total{path,family}`
 - `path_link_mtu_bytes{path,family}`
 - `path_tx_mtu_bytes{path,family}`
+- `path_underlay_info{path,kind}`
+- `path_fallbacks_total{path,family}`
+- `path_udp_returns_total{path,family}`
+- `underlay_reconnects_total{path,family}`
 - `wire_decode_errors_total{reason}`
 - `octovpn_wire_decode_errors_total{reason}` (deprecated, still emitted)
 - `wire_unknown_type_total{type}`
