@@ -20,19 +20,32 @@ type qualityManifest struct {
 }
 
 type qualityVector struct {
-	Name      string        `json:"name"`
-	Kind      string        `json:"kind"`
-	Lifecycle string        `json:"lifecycle"`
-	Completed int           `json:"completed"`
-	Lost      int           `json:"lost"`
-	Samples   []int         `json:"samples"`
-	Adaptive  *bool         `json:"adaptive"`
-	Want      int           `json:"want"`
-	Rate      string        `json:"rate"`
-	NowMs     int           `json:"now_ms"`
-	Paths     []qualityPath `json:"paths"`
-	Pings     []qualityPing `json:"pings"`
-	Expect    qualityExpect `json:"expect"`
+	Name        string              `json:"name"`
+	Kind        string              `json:"kind"`
+	File        string              `json:"file"`
+	Lifecycle   string              `json:"lifecycle"`
+	Completed   int                 `json:"completed"`
+	Lost        int                 `json:"lost"`
+	Samples     []int               `json:"samples"`
+	Adaptive    *bool               `json:"adaptive"`
+	Want        int                 `json:"want"`
+	Rate        string              `json:"rate"`
+	NowMs       int                 `json:"now_ms"`
+	Paths       []qualityPath       `json:"paths"`
+	Pings       []qualityPing       `json:"pings"`
+	Steps       []qualityTraceStep  `json:"steps"`
+	Checkpoints []qualityCheckpoint `json:"checkpoints"`
+	Expect      qualityExpect       `json:"expect"`
+}
+
+type qualityTraceStep struct {
+	Complete  []int  `json:"complete"`
+	Lifecycle string `json:"lifecycle"`
+}
+
+type qualityCheckpoint struct {
+	After  int           `json:"after"`
+	Expect qualityExpect `json:"expect"`
 }
 
 type qualityPath struct {
@@ -50,7 +63,10 @@ type qualityPing struct {
 
 type qualityExpect struct {
 	Band      string   `json:"band"`
+	Completed *int     `json:"completed"`
+	Lost      *int     `json:"lost"`
 	LossRatio *float64 `json:"loss_ratio"`
+	PingRate  string   `json:"ping_rate"`
 	Order     []uint32 `json:"order"`
 	SiteState string   `json:"site_state"`
 	Lifecycle string   `json:"lifecycle"`
@@ -65,11 +81,20 @@ func TestQualityVectors(t *testing.T) {
 	if err := json.Unmarshal(raw, &man); err != nil {
 		t.Fatal(err)
 	}
-	if man.Protocol != "v1.0.0-draft.25" {
+	if man.Protocol != "v1.0.0-draft.27" {
 		t.Fatalf("quality manifest protocol %q", man.Protocol)
 	}
 	if len(man.Vectors) == 0 {
 		t.Fatal("no quality vectors")
+	}
+	seen := map[string]bool{}
+	for _, vec := range man.Vectors {
+		seen[vec.Name] = true
+	}
+	for _, name := range []string{"min-sample-5-of-91", "min-sample-100th-down", "reconnect-reset-window"} {
+		if !seen[name] {
+			t.Fatalf("missing quality vector %s", name)
+		}
 	}
 	family.Dual(t, func(t *testing.T, fam family.Family) {
 		for _, vec := range man.Vectors {
@@ -139,6 +164,8 @@ func runQualityVector(t *testing.T, vec qualityVector, fam string) {
 		if got != vec.Expect.SiteState {
 			t.Fatalf("site_state %s, want %s", got, vec.Expect.SiteState)
 		}
+	case "trace":
+		runQualityTrace(t, vec)
 	case "liveness":
 		pings := make([]path.PingRecord, 0, len(vec.Pings))
 		for _, ping := range vec.Pings {
@@ -163,6 +190,99 @@ func runQualityVector(t *testing.T, vec qualityVector, fam string) {
 		}
 	default:
 		t.Fatalf("unknown kind %q", vec.Kind)
+	}
+}
+
+func runQualityTrace(t *testing.T, vec qualityVector) {
+	t.Helper()
+	if vec.File != "" {
+		raw, err := os.ReadFile(filepath.Join("..", "..", "testdata", "quality", vec.File))
+		if err != nil {
+			t.Fatal(err)
+		}
+		var loaded qualityVector
+		if err := json.Unmarshal(raw, &loaded); err != nil {
+			t.Fatal(err)
+		}
+		if len(vec.Steps) == 0 {
+			vec.Steps = loaded.Steps
+		}
+		if len(vec.Checkpoints) == 0 {
+			vec.Checkpoints = loaded.Checkpoints
+		}
+		if vec.Expect.Band == "" && vec.Expect.PingRate == "" && vec.Expect.Completed == nil {
+			vec.Expect = loaded.Expect
+		}
+	}
+	if len(vec.Checkpoints) > 0 {
+		lifecycle := "Up"
+		samples := []int{}
+		for i, step := range vec.Steps {
+			samples = applyQualityTraceStep(samples, &lifecycle, step)
+			for _, point := range vec.Checkpoints {
+				if point.After != i {
+					continue
+				}
+				assertQualityTrace(t, lifecycle, samples, point.Expect)
+			}
+		}
+		return
+	}
+	lifecycle := "Up"
+	samples := []int{}
+	for _, step := range vec.Steps {
+		samples = applyQualityTraceStep(samples, &lifecycle, step)
+	}
+	assertQualityTrace(t, lifecycle, samples, vec.Expect)
+}
+
+func applyQualityTraceStep(samples []int, lifecycle *string, step qualityTraceStep) []int {
+	if step.Lifecycle != "" {
+		*lifecycle = step.Lifecycle
+		if step.Lifecycle == "Up" {
+			return nil
+		}
+		return samples
+	}
+	return append(samples, step.Complete...)
+}
+
+func assertQualityTrace(t *testing.T, lifecycle string, samples []int, expect qualityExpect) {
+	t.Helper()
+	completed, lost := windowCounts(samples)
+	up := lifecycle == "" || lifecycle == "Up" || lifecycle == "Probing"
+	band := path.Classify(up, completed, lost)
+	if expect.Band != "" && path.BandName(band) != expect.Band {
+		t.Fatalf("band %s, want %s", path.BandName(band), expect.Band)
+	}
+	if expect.Completed != nil && completed != *expect.Completed {
+		t.Fatalf("completed %d, want %d", completed, *expect.Completed)
+	}
+	if expect.Lost != nil && lost != *expect.Lost {
+		t.Fatalf("lost %d, want %d", lost, *expect.Lost)
+	}
+	if expect.LossRatio != nil {
+		got := path.LossRatio(completed, lost)
+		if got != *expect.LossRatio {
+			t.Fatalf("loss_ratio %v, want %v", got, *expect.LossRatio)
+		}
+	}
+	if expect.PingRate != "" {
+		got := ""
+		if up {
+			if completed < 100 {
+				got = "usable"
+			} else if band == path.QualityMajorLoss {
+				got = "major"
+			} else if band == path.QualityDown {
+				got = "down"
+			} else {
+				got = "usable"
+			}
+		}
+		if got != expect.PingRate {
+			t.Fatalf("ping_rate %s, want %s", got, expect.PingRate)
+		}
 	}
 }
 

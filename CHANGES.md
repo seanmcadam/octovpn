@@ -14,6 +14,13 @@ tag, and a fresh Unreleased section stays at the top.
   completions, bands and ping rates follow the existing tables. In-flight
   pings abandoned when the path leaves Up stay out of the window, and
   their limiter slots are released.
+- Re-pin the protocol files to octovpn-protocol tag `v1.0.0-draft.27`.
+  draft.27 specifies the 100-ping minimum sample and the reconnect
+  window reset. Quality unit tests consume the draft.27
+  traces `min-sample-5-of-91`, `min-sample-100th-down`, and
+  `reconnect-reset-window`. Conformance workflows call
+  `conformance.yml@v1.0.0-draft.27` with `protocol_ref`
+  `v1.0.0-draft.27`.
 
 ## v0.20.0 (M17) — 2027-01-01
 
