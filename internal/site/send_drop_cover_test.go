@@ -9,8 +9,10 @@ import (
 	"time"
 
 	"github.com/seanmcadam/octovpn/internal/endpoint"
+	"github.com/seanmcadam/octovpn/internal/metrics"
 	"github.com/seanmcadam/octovpn/internal/path"
 	"github.com/seanmcadam/octovpn/internal/testkit/family"
+	metricassert "github.com/seanmcadam/octovpn/internal/testkit/metrics"
 )
 
 func TestSendPacketCanceledContext(t *testing.T) {
@@ -57,6 +59,58 @@ func TestSendPacketCanceledContext(t *testing.T) {
 		canceled, stop := context.WithCancel(context.Background())
 		stop()
 		client.rt.Sites()[0].sendPacket(canceled, []byte{0x45, 0x00, 0x00, 0x14})
+	})
+}
+
+func TestSendPacketOversizedDrop(t *testing.T) {
+	family.Dual(t, func(t *testing.T, fam family.Family) {
+		requireFamily(t, fam)
+		listen := freeUDP(t, fam)
+		serverCfg := siteConfig(200, 100, "server", listen, "", "loop", "loop0", "", 0, 0)
+		clientCfg := siteConfig(100, 200, "client", "", listen, "sink", "sink0", "", 0, 0)
+		server, client := openPair(t, serverCfg, clientCfg)
+		defer closePair(server, client)
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		var running sync.WaitGroup
+		running.Add(2)
+		go func() {
+			defer running.Done()
+			server.rt.Run(ctx)
+		}()
+		go func() {
+			defer running.Done()
+			client.rt.Run(ctx)
+		}()
+		deadline := time.Now().Add(5 * time.Second)
+		up := false
+		for time.Now().Before(deadline) {
+			up = false
+			for _, p := range client.rt.Paths() {
+				if p.State() == path.StateUp && p.Selectable() {
+					up = true
+				}
+			}
+			if up {
+				break
+			}
+			time.Sleep(10 * time.Millisecond)
+		}
+		if !up {
+			t.Fatal("client path did not become selectable")
+		}
+		cancel()
+		running.Wait()
+		pkt := make([]byte, 4000)
+		pkt[0] = 0x45
+		client.rt.Sites()[0].sendPacket(context.Background(), pkt)
+		got, err := metricassert.Value(client.reg.Snapshot(), MetricDrops, metrics.Labels{"site": "peer", "reason": reasonSend})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got < 1 {
+			t.Fatalf("oversized send drops %v", got)
+		}
 	})
 }
 
