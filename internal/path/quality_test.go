@@ -30,6 +30,11 @@ func TestClassifyBoundaries(t *testing.T) {
 		{1000, 20, true, QualityMajorLoss},
 		{1000, 49, true, QualityMajorLoss},
 		{1000, 50, true, QualityDown},
+		{91, 5, true, QualityDegraded},
+		{99, 5, true, QualityDegraded},
+		{100, 5, true, QualityDown},
+		{91, 3, true, QualityDegraded},
+		{100, 3, true, QualityMajorLoss},
 		{1000, 0, false, QualityDown},
 	}
 	for _, tc := range cases {

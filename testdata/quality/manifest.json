@@ -1,5 +1,5 @@
 {
-  "protocol": "v1.0.0-draft.25",
+  "protocol": "v1.0.0-draft.27",
   "vectors": [
     {
       "name": "boundary-0.002",
@@ -2261,6 +2261,41 @@
       "expect": {
         "lifecycle": "Up"
       }
+    },
+    {
+      "name": "min-sample-5-of-91",
+      "protocol": "v1.0.0-draft.27",
+      "kind": "trace",
+      "description": "Five lost of the first 91 completed pings is L >= 0.050, but the 100-ping minimum sample reports DEGRADED and the usable ping rate.",
+      "file": "min-sample-5-of-91.trace.json",
+      "expect": {
+        "band": "DEGRADED",
+        "completed": 91,
+        "lost": 5,
+        "loss_ratio": 0.054945054945054944,
+        "ping_rate": "usable"
+      }
+    },
+    {
+      "name": "min-sample-100th-down",
+      "protocol": "v1.0.0-draft.27",
+      "kind": "trace",
+      "description": "The 100th completed ping with L >= 0.050 classifies DOWN and uses the 1 per 5 s ping rate.",
+      "file": "min-sample-100th-down.trace.json",
+      "expect": {
+        "band": "DOWN",
+        "completed": 100,
+        "lost": 5,
+        "loss_ratio": 0.05,
+        "ping_rate": "down"
+      }
+    },
+    {
+      "name": "reconnect-reset-window",
+      "protocol": "v1.0.0-draft.27",
+      "kind": "trace",
+      "description": "Lifecycle Down then Up resets the loss window and the 100-ping minimum-sample count.",
+      "file": "reconnect-reset-window.trace.json"
     }
   ]
 }

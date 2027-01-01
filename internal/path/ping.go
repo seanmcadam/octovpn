@@ -192,7 +192,6 @@ func (p *Path) liveLoop() {
 }
 
 func (l *liveness) noteUp() {
-	l.setQuality(QualityUP)
 	select {
 	case l.up <- struct{}{}:
 	default:
@@ -200,10 +199,30 @@ func (l *liveness) noteUp() {
 	l.p.emit(EventUp)
 }
 
+// abandonPendingLocked drops pings that can no longer complete and
+// returns how many limiter slots the caller must release. Those pings
+// never completed, so they stay out of the loss window.
+func (l *liveness) abandonPendingLocked() int {
+	n := len(l.pending)
+	l.pending = make(map[uint32]pendingPing)
+	return n
+}
+
+func (l *liveness) releaseSlots(n int) {
+	for i := 0; i < n; i++ {
+		l.p.lim.Release()
+	}
+	if n > 0 {
+		l.noteInflight()
+	}
+}
+
 func (l *liveness) session() {
 	l.mu.Lock()
-	l.pending = make(map[uint32]pendingPing)
+	abandoned := l.abandonPendingLocked()
 	l.hist = nil
+	// Reconnect starts a new sample. The 1000-ping window and the
+	// 100-ping minimum both count only pings completed since this Up.
 	l.window.reset()
 	l.loss = 0
 	l.consec = 0
@@ -211,17 +230,29 @@ func (l *liveness) session() {
 	l.srtt = 0
 	l.rttvar = 0
 	l.mu.Unlock()
+	l.releaseSlots(abandoned)
+	l.publishLoss()
 	l.setQuality(QualityUP)
 	nextPing := l.p.clock.Now()
 	nextRate := l.p.clock.Now().Add(bandwidthWindow)
 	for {
 		if l.p.isClosed() || l.p.State() != StateUp {
+			l.mu.Lock()
+			abandoned := l.abandonPendingLocked()
+			l.mu.Unlock()
+			l.releaseSlots(abandoned)
+			l.publishLoss()
 			l.setQuality(QualityDown)
 			return
 		}
 		now := l.p.clock.Now()
 		l.expire(now)
 		if l.p.State() != StateUp {
+			l.mu.Lock()
+			abandoned := l.abandonPendingLocked()
+			l.mu.Unlock()
+			l.releaseSlots(abandoned)
+			l.publishLoss()
 			l.setQuality(QualityDown)
 			return
 		}
@@ -248,6 +279,10 @@ func (l *liveness) session() {
 		}
 		select {
 		case <-l.p.closed:
+			l.mu.Lock()
+			abandoned := l.abandonPendingLocked()
+			l.mu.Unlock()
+			l.releaseSlots(abandoned)
 			l.setQuality(QualityDown)
 			return
 		case <-l.p.clock.After(wait):

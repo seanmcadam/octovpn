@@ -93,13 +93,26 @@ func TestFallbackWhenUDPDroppedThenReturn(t *testing.T) {
 		}
 		drop.Store(false)
 		deadline = time.Now().Add(120 * time.Second)
+		returned := false
 		for time.Now().Before(deadline) {
 			if !client.onTCP() && client.State() == StateUp {
+				returned = true
+				break
+			}
+			time.Sleep(100 * time.Millisecond)
+		}
+		if !returned {
+			t.Fatalf("client did not return to UDP, tcp=%v state=%d", client.onTCP(), client.State())
+		}
+		deadline = time.Now().Add(120 * time.Second)
+		for time.Now().Before(deadline) {
+			if client.State() == StateUp && client.Stats().Quality == QualityUP {
 				return
 			}
 			time.Sleep(100 * time.Millisecond)
 		}
-		t.Fatalf("client did not return to UDP, tcp=%v state=%d", client.onTCP(), client.State())
+		st := client.Stats()
+		t.Fatalf("quality %d loss %v completed %d after UDP return, want UP", st.Quality, st.LossRatio, st.Completed)
 	})
 }
 

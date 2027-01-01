@@ -12,10 +12,16 @@ follow protocol sections 8.3 and 8.8.
 
 ## Quality
 
-Loss is `lost/completed` over the last 1000 completed pings. In-flight
-pings stay out of the window until a Pong or the Pong timeout. A Pong
-at exactly 3 s is on time. Until 1000 pings complete, classify on the
-pings completed so far. Zero completed pings are unsampled and UP.
+Loss is `lost/completed` over the last 1000 completed pings. The window
+resets when the path reconnects from Down to Up, so the ratio covers
+only pings completed since that Up. In-flight pings stay out of the
+window until a Pong or the Pong timeout. A ping still in flight when
+the path leaves Up is dropped without entering the window, and its
+limiter slot is released. A Pong at exactly 3 s is on time. Until 1000
+pings complete, classify on the pings completed so far. Until at least
+100 pings have completed since the path last came Up, quality MUST NOT
+be MAJOR_LOSS or DOWN: those ratios are capped at DEGRADED and stay
+usable. Zero completed pings are unsampled and UP.
 
 | Band | `path_quality` | Loss ratio | Usable |
 | --- | --- | --- | --- |
@@ -34,6 +40,9 @@ not Up reports quality DOWN. Band transitions apply immediately.
 
 While Up, the ping rate is 10/s in a usable band, 20/s in MAJOR_LOSS,
 and 1 every 5 s in quality DOWN. Unsampled paths use the usable rate.
+Until 100 pings have completed since the path last came Up, the path
+pings at the usable 10/s rate. After those 100 completions, the rate
+follows the band table, including 1 every 5 s in quality DOWN.
 
 A path goes lifecycle Down when every Ping in the fully timed-out last
 3 s is lost, at least 3 such Pings were sent, and no Pong arrived in
@@ -51,4 +60,7 @@ reconnects with the M8 backoff.
 
 `Stats()` and `Events()` are the parent surface. The HTTP API is later.
 
-Quality vectors live in `testdata/quality/`.
+Quality vectors live in `testdata/quality/`, vendored from protocol
+tag `v1.0.0-draft.27`. The traces `min-sample-5-of-91`,
+`min-sample-100th-down`, and `reconnect-reset-window` cover the
+100-ping minimum sample and the reconnect window reset.

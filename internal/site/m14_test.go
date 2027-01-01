@@ -199,7 +199,9 @@ func TestMajorLossExcludedThenReadmitted(t *testing.T) {
 		opt.InFlightCap = 256
 		server, client, shim := openLossyPairLoss(t, serverCfg, clientCfg, "wan0", opt, 0)
 		defer closePair(server, client)
-		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+		// The 1000-ping window needs more than 20 s at the short 20 ms
+		// interval to slide a 4% sample back under the 2% MAJOR_LOSS edge.
+		ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
 		defer cancel()
 		go server.rt.Run(ctx)
 		go client.rt.Run(ctx)
@@ -279,6 +281,13 @@ func waitPathUsable(t *testing.T, ctx context.Context, h *held, name string) {
 		}
 		select {
 		case <-ctx.Done():
+			for _, p := range h.rt.Paths() {
+				if pathName(p) == name {
+					st := p.Stats()
+					t.Fatalf("path %s was not readmitted state %d quality %d completed %d loss %v inflight %d/%d",
+						name, p.State(), st.Quality, st.Completed, st.LossRatio, st.InFlight, st.InFlightCap)
+				}
+			}
 			t.Fatalf("path %s was not readmitted", name)
 		case <-time.After(10 * time.Millisecond):
 		}

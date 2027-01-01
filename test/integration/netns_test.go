@@ -6,6 +6,7 @@ package integration
 
 import (
 	"encoding/json"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -78,7 +79,7 @@ func TestNetnsLossDown(t *testing.T) {
 	requireNetns(t)
 	b := buildBins(t)
 	family.Dual(t, func(t *testing.T, fam family.Family) {
-		runLossBand(t, b, fam, 10, 4, 0.050, 1.01)
+		runLossBand(t, b, fam, 10, 4, 0.050, 1.01, true)
 	})
 }
 
@@ -86,7 +87,7 @@ func TestNetnsLossMajor(t *testing.T) {
 	requireNetns(t)
 	b := buildBins(t)
 	family.Dual(t, func(t *testing.T, fam family.Family) {
-		runLossBand(t, b, fam, 3, 3, 0.020, 0.050)
+		runLossBand(t, b, fam, 3, 3, 0.020, 0.050, false)
 	})
 }
 
@@ -109,7 +110,7 @@ func TestNetnsLossRestore(t *testing.T) {
 	})
 }
 
-func runLossBand(t *testing.T, b bins, fam family.Family, loss, wantQuality int, minRatio, maxRatio float64) {
+func runLossBand(t *testing.T, b bins, fam family.Family, loss, wantQuality int, minRatio, maxRatio float64, restore bool) {
 	t.Helper()
 	pair := mustPair(t, netns.Dual)
 	env := startPair(t, b, pair, fam, false, 10, 0)
@@ -119,26 +120,117 @@ func runLossBand(t *testing.T, b bins, fam family.Family, loss, wantQuality int,
 		t.Fatal(err)
 	}
 	// Quality DOWN drops the ping rate to 1 per 5 s, so the 1000-ping
-	// window cannot fill in 100 s. Require the path to stay Up, wait at
-	// least 100 s, then keep sampling until the spec band matches.
+	// window cannot fill in 100 s. MAJOR_LOSS keeps the path Up. DOWN-band
+	// settle may see lifecycle Down and reconnect; quality DOWN is then
+	// the pass condition. Wait at least 100 s, then keep sampling until
+	// the spec band matches.
 	start := time.Now()
 	deadline := start.Add(180 * time.Second)
 	var quality, ratio, state float64
+	requireUp := wantQuality != 4
+	sawDown := false
 	for time.Now().Before(deadline) {
 		snap := readSnap(t, env.clientMetrics, env.client)
 		quality = series(t, snap, "path_quality", metrics.Labels{"path": "wan"})
 		ratio = series(t, snap, "path_loss_ratio", metrics.Labels{"path": "wan", "family": string(fam)})
 		state = series(t, snap, "path_state", metrics.Labels{"path": "wan"})
 		if state != 3 {
-			t.Fatalf("path_state=%v during loss settle, want Up", state)
+			sawDown = true
 		}
-		if time.Since(start) >= 100*time.Second && quality == float64(wantQuality) && ratio >= minRatio && ratio <= maxRatio {
+		if requireUp && state != 3 {
+			t.Fatalf("path_state=%v during loss settle, want Up; %s", state, lossSnap(t, snap, fam))
+		}
+		if time.Since(start) >= 100*time.Second && lossBandReady(wantQuality, quality, ratio, state, minRatio, maxRatio) {
+			// MAJOR_LOSS keeps the 20/s ping rate, so the window is full.
+			// Quality DOWN drops to 1 ping per 5 s, so that band cannot
+			// require 1000 completed pings inside the settle window.
+			// A full window reports k/1000. A short window such as 5/91 does not.
+			if wantQuality == 3 {
+				sent := series(t, snap, "path_pings_sent_total", metrics.Labels{"path": "wan", "family": string(fam)})
+				if sent < 1000 {
+					t.Fatalf("path_pings_sent_total=%v after loss settle, want at least 1000 so the ratio is not a short window", sent)
+				}
+				scaled := ratio * 1000
+				nearest := float64(int(scaled + 0.5))
+				if diff := scaled - nearest; diff > 0.02 || diff < -0.02 {
+					t.Fatalf("path_loss_ratio=%v is not a 1000-ping window (sent=%v)", ratio, sent)
+				}
+			}
+			if restore {
+				restoreLossDown(t, pair, env, fam, sawDown)
+			}
 			return
 		}
 		time.Sleep(time.Second)
 	}
-	t.Fatalf("path_state=%v path_quality=%v path_loss_ratio=%v, want state 3 quality %d ratio [%v, %v]",
-		state, quality, ratio, wantQuality, minRatio, maxRatio)
+	snap := readSnap(t, env.clientMetrics, env.client)
+	t.Fatalf("path_state=%v path_quality=%v path_loss_ratio=%v, want quality %d ratio [%v, %v]; %s",
+		state, quality, ratio, wantQuality, minRatio, maxRatio, lossSnap(t, snap, fam))
+}
+
+func restoreLossDown(t *testing.T, pair *netns.Pair, env *session, fam family.Family, sawDown bool) {
+	t.Helper()
+	if err := pair.ClearNetem(); err != nil {
+		t.Fatal(err)
+	}
+	deadline := time.Now().Add(40 * time.Second)
+	var state, quality float64
+	for time.Now().Before(deadline) {
+		snap := readSnap(t, env.clientMetrics, env.client)
+		state = series(t, snap, "path_state", metrics.Labels{"path": "wan"})
+		quality = series(t, snap, "path_quality", metrics.Labels{"path": "wan"})
+		if state == 3 && (!sawDown || quality == 0) {
+			return
+		}
+		time.Sleep(200 * time.Millisecond)
+	}
+	snap := readSnap(t, env.clientMetrics, env.client)
+	t.Fatalf("after restore path_state=%v path_quality=%v saw_down=%v; %s", state, quality, sawDown, lossSnap(t, snap, fam))
+}
+
+func lossSnap(t *testing.T, snap metrics.Snapshot, fam family.Family) string {
+	t.Helper()
+	labels := metrics.Labels{"path": "wan", "family": string(fam)}
+	plain := metrics.Labels{"path": "wan"}
+	return fmt.Sprintf("pings_sent=%v pings_lost=%v loss_ratio=%v quality=%v state=%v inflight=%v reconnects=%v fallbacks=%v",
+		seriesOrNeg(snap, "path_pings_sent_total", labels),
+		seriesOrNeg(snap, "path_pings_lost_total", labels),
+		seriesOrNeg(snap, "path_loss_ratio", labels),
+		seriesOrNeg(snap, "path_quality", plain),
+		seriesOrNeg(snap, "path_state", plain),
+		seriesOrNeg(snap, "path_inflight", plain),
+		seriesOrNeg(snap, "underlay_reconnects_total", labels),
+		seriesOrNeg(snap, "path_fallbacks_total", labels),
+	)
+}
+
+func seriesOrNeg(snap metrics.Snapshot, name string, labels metrics.Labels) float64 {
+	for _, s := range snap.Series {
+		if s.Name != name {
+			continue
+		}
+		ok := true
+		for k, v := range labels {
+			if s.Labels[k] != v {
+				ok = false
+				break
+			}
+		}
+		if ok {
+			return s.Value
+		}
+	}
+	return -1
+}
+
+func lossBandReady(wantQuality int, quality, ratio, state, minRatio, maxRatio float64) bool {
+	if quality != float64(wantQuality) {
+		return false
+	}
+	if wantQuality == 4 && state != 3 {
+		return true
+	}
+	return ratio >= minRatio && ratio <= maxRatio
 }
 
 func runBaseline(t *testing.T, b bins, mode netns.Mode, fam family.Family, peer bool) {

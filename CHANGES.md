@@ -7,6 +7,26 @@ tag, and a fresh Unreleased section stays at the top.
 
 ## Unreleased
 
+- Reset the 1000-ping loss window when a path reconnects from Down to
+  Up. Until 100 pings have completed since that Up, quality is capped at
+  DEGRADED and the path pings at the usable 10/s rate, so a short sample
+  such as 5/91 is not classified MAJOR_LOSS or DOWN. After 100
+  completions, bands and ping rates follow the existing tables. In-flight
+  pings abandoned when the path leaves Up stay out of the window, and
+  their limiter slots are released.
+- Re-pin the protocol files to octovpn-protocol tag `v1.0.0-draft.27`.
+  draft.27 specifies the 100-ping minimum sample and the reconnect
+  window reset. Quality unit tests consume the draft.27
+  traces `min-sample-5-of-91`, `min-sample-100th-down`, and
+  `reconnect-reset-window`. Conformance workflows call
+  `conformance.yml@v1.0.0-draft.27` with `protocol_ref`
+  `v1.0.0-draft.27`.
+- DOWN-band netns settle no longer requires lifecycle Up. At 10% loss
+  the path may go Down and reconnect; the pass condition is quality
+  DOWN. After the qdisc is deleted, the path must return to Up, and a
+  path that went Down must also report quality UP. MAJOR_LOSS still
+  requires the path to stay Up and a full 1000-ping window.
+
 ## v0.20.0 (M17) — 2027-01-01
 
 M17 is complete. This tag records the TCP underlay, UDP-to-TCP
