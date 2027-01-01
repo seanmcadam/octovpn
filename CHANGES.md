@@ -26,6 +26,7 @@ tag, and a fresh Unreleased section stays at the top.
   `v1.0.0-draft.24`, so the harness TCP scenarios run in go-only mode.
   draft.24 also removes `art/` from the protocol repository. octovpn
   keeps its own logo art in `art/`.
+- Raise the coverage baseline to the CI measurement of 89.9%.
 
 ## v0.19.0 (C1) — 2026-12-31
 
