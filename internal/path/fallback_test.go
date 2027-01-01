@@ -12,7 +12,10 @@ import (
 func TestFallbackMachineHelloMissesAndReturn(t *testing.T) {
 	clk := fakeclock.New(time.Unix(0, 0).UTC())
 	m := &fallbackMachine{}
-	if m.noteHelloMiss() || m.noteHelloMiss() {
+	if m.noteHelloMiss() {
+		t.Fatal("fallback before 3 misses")
+	}
+	if m.noteHelloMiss() {
 		t.Fatal("fallback before 3 misses")
 	}
 	if !m.noteHelloMiss() {
