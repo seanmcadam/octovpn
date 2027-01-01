@@ -14,7 +14,10 @@ follow protocol sections 8.3 and 8.8.
 
 Loss is `lost/completed` over the last 1000 completed pings. The window
 resets when the path reconnects from Down to Up, so the ratio covers
-only pings completed since that Up. In-flight pings stay out of the
+only pings completed since that Up. A short-window reading such as
+`0.0588` is `1/17`, for example 13 lost of 221. That figure is the
+loss ratio of the pings completed so far. It is not a double count of
+one Ping and its Pong. In-flight pings stay out of the
 window until a Pong or the Pong timeout. A ping still in flight when
 the path leaves Up is dropped without entering the window, and its
 limiter slot is released. A Pong at exactly 3 s is on time. Until 1000

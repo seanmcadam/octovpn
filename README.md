@@ -5,7 +5,7 @@ Go daemon that routes network traffic over multiple simultaneous paths.
 This repository is a from-scratch rebuild. Development happens on the `dev`
 branch. The Go implementation plan is in [`docs/PLAN.md`](docs/PLAN.md).
 
-M17 is complete. The next tag is `v0.20.0`. Next implementation work is
+M17 is complete. The next tag is `v0.20.1`. Next implementation work is
 M18 (site and route table), which ships as `v0.21.0`. The protocol pin is
 `v1.0.0-draft.28`.
 `octovpn run --config FILE` reads `/etc/octovpn/config.json` when
