@@ -119,11 +119,11 @@ func runLossBand(t *testing.T, b bins, fam family.Family, loss, wantQuality int,
 	if err := pair.Loss(float64(loss)); err != nil {
 		t.Fatal(err)
 	}
-	// Quality DOWN drops the ping rate to 1 per 5 s, so the 1000-ping
-	// window cannot fill in 100 s. MAJOR_LOSS keeps the path Up. DOWN-band
-	// settle may see lifecycle Down and reconnect; quality DOWN is then
-	// the pass condition. Wait at least 100 s, then keep sampling until
-	// the spec band matches.
+	// Until 1000 pings have completed, the path keeps pinging at 10/s,
+	// so a short DOWN sample can still fill the window. MAJOR_LOSS keeps
+	// the path Up. DOWN-band settle may see lifecycle Down and reconnect;
+	// quality DOWN is then the pass condition. Wait at least 100 s, then
+	// keep sampling until the spec band matches.
 	start := time.Now()
 	deadline := start.Add(180 * time.Second)
 	var quality, ratio, state float64
@@ -141,12 +141,9 @@ func runLossBand(t *testing.T, b bins, fam family.Family, loss, wantQuality int,
 			t.Fatalf("path_state=%v during loss settle, want Up; %s", state, lossSnap(t, snap, fam))
 		}
 		if time.Since(start) >= 100*time.Second && lossBandReady(wantQuality, quality, ratio, state, minRatio, maxRatio) {
-			// MAJOR_LOSS keeps the 20/s ping rate, so the window fills.
-			// A short sample can enter quality DOWN and ping at 1 per 5 s,
-			// then return to MAJOR_LOSS before 1000 pings have been sent.
-			// Keep sampling until the window is full or the deadline expires.
-			// Quality DOWN drops to 1 ping per 5 s, so that band cannot
-			// require 1000 completed pings inside the settle window.
+			// The path pings at 10/s until 1000 completions, so the window
+			// can fill inside the settle time even if quality was DOWN on
+			// a short sample. Keep sampling until the window is full.
 			// A full window reports k/1000. A short window such as 5/91 does not.
 			if wantQuality == 3 {
 				sent := series(t, snap, "path_pings_sent_total", metrics.Labels{"path": "wan", "family": string(fam)})

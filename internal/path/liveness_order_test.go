@@ -80,21 +80,21 @@ func TestQualityDownIgnoresSeparatedLosses(t *testing.T) {
 		waitState(t, client, StateUp)
 		waitState(t, server, StateUp)
 
-		// Quality DOWN, and its 5 s liveness rule, applies only after 100
-		// completions. Drive a 5% sample first so the later consecutive
-		// losses are judged at the DOWN rate.
+		// The 5 s liveness rule applies only after the 1000-ping window is
+		// full and quality is DOWN. Fill that window at 10% loss first.
 		drop.mu.Lock()
 		drop.arm = true
-		drop.drop = map[int]bool{1: true, 2: true, 3: true, 4: true, 5: true}
+		drop.every = 10
 		drop.mu.Unlock()
-		for i := 0; i < 400 && client.Stats().Completed < 100; i++ {
+		for i := 0; i < 8000 && client.Stats().Completed < 1000; i++ {
 			advanceClock(t, clock, 50*time.Millisecond)
 		}
-		if client.Stats().Completed < 100 || client.Stats().Quality != QualityDown {
-			t.Fatalf("completed %d quality %d, want 100 completions and DOWN before the liveness check",
+		if client.Stats().Completed < 1000 || client.Stats().Quality != QualityDown {
+			t.Fatalf("completed %d quality %d, want a full DOWN window before the liveness check",
 				client.Stats().Completed, client.Stats().Quality)
 		}
 		drop.mu.Lock()
+		drop.every = 0
 		drop.drop = map[int]bool{}
 		drop.ordinal = 0
 		drop.drop[1] = true

@@ -128,3 +128,14 @@ func pingIntervalFor(band int) time.Duration {
 		return usablePingInterval
 	}
 }
+
+// pingIntervalForSample is the send interval while the path is Up.
+// Until 1000 pings have completed since the path last came Up, the rate
+// stays at the usable 10/s even when the band is MAJOR_LOSS or DOWN.
+// After that window is full, the rate follows the band table.
+func pingIntervalForSample(band, completed int) time.Duration {
+	if completed < qualityWindow {
+		return usablePingInterval
+	}
+	return pingIntervalFor(band)
+}

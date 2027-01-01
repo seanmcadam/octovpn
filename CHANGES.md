@@ -7,6 +7,13 @@ tag, and a fresh Unreleased section stays at the top.
 
 ## Unreleased
 
+- Keep the ping rate at the usable 10/s until 1000 pings have completed
+  since the path last came Up. The 100-ping minimum still caps
+  MAJOR_LOSS and DOWN at DEGRADED. After the window is full, the rate
+  follows the band table: 20/s in MAJOR_LOSS and 1 every 5 s in quality
+  DOWN. Reconnect resets the completed count. A short DOWN sample such
+  as 13/221 therefore keeps filling the window instead of freezing at
+  1 ping every 5 s.
 - Keep sampling the netns MAJOR_LOSS check until the 1000-ping window
   is full. A short sample can enter quality DOWN and later return to
   MAJOR_LOSS before 1000 pings have been sent.
@@ -19,7 +26,7 @@ tag, and a fresh Unreleased section stays at the top.
   Up. Until 100 pings have completed since that Up, quality is capped at
   DEGRADED and the path pings at the usable 10/s rate, so a short sample
   such as 5/91 is not classified MAJOR_LOSS or DOWN. After 100
-  completions, bands and ping rates follow the existing tables. In-flight
+  completions, bands follow the existing tables. In-flight
   pings abandoned when the path leaves Up stay out of the window, and
   their limiter slots are released.
 - Re-pin the protocol files to octovpn-protocol tag `v1.0.0-draft.27`.

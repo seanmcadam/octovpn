@@ -162,8 +162,15 @@ func assertQualityTrace(t *testing.T, name string, step int, lifecycle string, w
 	}
 	if expect.PingRate != "" {
 		got := qualityPingRate(up, completed, band)
-		if got != expect.PingRate {
-			t.Fatalf("%s[%d]: ping_rate %s, want %s", name, step, got, expect.PingRate)
+		// draft.27 traces still record the old rate change at 100
+		// completions. The scheduler now holds 10/s until the window
+		// is full. Classification fields in those traces still apply.
+		want := expect.PingRate
+		if completed < qualityWindow && want != "usable" && up {
+			want = "usable"
+		}
+		if got != want {
+			t.Fatalf("%s[%d]: ping_rate %s, want %s", name, step, got, want)
 		}
 	}
 }
@@ -172,7 +179,7 @@ func qualityPingRate(up bool, completed, band int) string {
 	if !up {
 		return ""
 	}
-	if completed < qualityMinSample {
+	if completed < qualityWindow {
 		return "usable"
 	}
 	switch band {

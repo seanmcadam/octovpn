@@ -40,13 +40,17 @@ not Up reports quality DOWN. Band transitions apply immediately.
 
 While Up, the ping rate is 10/s in a usable band, 20/s in MAJOR_LOSS,
 and 1 every 5 s in quality DOWN. Unsampled paths use the usable rate.
-Until 100 pings have completed since the path last came Up, the path
-pings at the usable 10/s rate. After those 100 completions, the rate
-follows the band table, including 1 every 5 s in quality DOWN.
+Until 1000 pings have completed since the path last came Up, the path
+pings at the usable 10/s rate, including when the band is already
+MAJOR_LOSS or DOWN. After that window is full, the rate follows the
+band table. Reconnect resets the completed count, so the usable rate
+starts again.
 
 A path goes lifecycle Down when every Ping in the fully timed-out last
 3 s is lost, at least 3 such Pings were sent, and no Pong arrived in
-the last 3 s. At the quality DOWN rate, 3 consecutive lost Pings take
+the last 3 s. While the path is still pinging at 10/s or 20/s, that
+silence rule applies even if quality is already DOWN. After the window
+is full and the rate is 1 Ping every 5 s, 3 consecutive lost Pings take
 the path Down. Consecutive means send order. A Pong for a later Ping
 does not clear an earlier loss that has not timed out yet.
 

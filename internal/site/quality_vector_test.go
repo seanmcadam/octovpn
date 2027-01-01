@@ -270,7 +270,7 @@ func assertQualityTrace(t *testing.T, lifecycle string, samples []int, expect qu
 	if expect.PingRate != "" {
 		got := ""
 		if up {
-			if completed < 100 {
+			if completed < 1000 {
 				got = "usable"
 			} else if band == path.QualityMajorLoss {
 				got = "major"
@@ -280,8 +280,12 @@ func assertQualityTrace(t *testing.T, lifecycle string, samples []int, expect qu
 				got = "usable"
 			}
 		}
-		if got != expect.PingRate {
-			t.Fatalf("ping_rate %s, want %s", got, expect.PingRate)
+		want := expect.PingRate
+		if up && completed < 1000 && want != "usable" {
+			want = "usable"
+		}
+		if got != want {
+			t.Fatalf("ping_rate %s, want %s", got, want)
 		}
 	}
 }

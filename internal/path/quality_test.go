@@ -54,6 +54,12 @@ func TestClassifyBoundaries(t *testing.T) {
 	if pingIntervalFor(QualityMajorLoss) != majorPingInterval || pingIntervalFor(QualityDown) != downPingInterval || pingIntervalFor(QualityUP) != usablePingInterval {
 		t.Fatal("ping intervals")
 	}
+	if pingIntervalForSample(QualityDown, 999) != usablePingInterval || pingIntervalForSample(QualityMajorLoss, 221) != usablePingInterval {
+		t.Fatal("short window must keep the usable ping rate")
+	}
+	if pingIntervalForSample(QualityDown, 1000) != downPingInterval || pingIntervalForSample(QualityMajorLoss, 1000) != majorPingInterval {
+		t.Fatal("full window follows the band ping rate")
+	}
 	if LossRatio(0, 0) != 0 || LossRatio(1000, 2) != 0.002 {
 		t.Fatalf("loss ratio %v %v", LossRatio(0, 0), LossRatio(1000, 2))
 	}
