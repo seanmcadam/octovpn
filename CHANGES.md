@@ -7,6 +7,11 @@ tag, and a fresh Unreleased section stays at the top.
 
 ## Unreleased
 
+## v0.20.0 (M17) — 2027-01-01
+
+M17 is complete. This tag records the TCP underlay, UDP-to-TCP
+fallback, and the draft.25 protocol pin.
+
 - Add a TCP underlay. Each frame is prefixed by a 2-byte big-endian
   length. A zero length, a length above the local frame cap, or EOF in
   the middle of a frame closes the connection, logs `OVPN-E4005`, and
@@ -28,6 +33,8 @@ tag, and a fresh Unreleased section stays at the top.
   go-only mode. draft.24 also removes `art/` from the protocol
   repository. octovpn keeps its own logo art in `art/`.
 - Raise the coverage baseline to the CI measurement of 89.9%.
+- Record M17 completion. The next tag is `v0.20.0`. Next implementation
+  work is M18, which ships as `v0.21.0`.
 
 ## v0.19.0 (C1) — 2026-12-31
 

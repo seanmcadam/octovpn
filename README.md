@@ -5,13 +5,14 @@ Go daemon that routes network traffic over multiple simultaneous paths.
 This repository is a from-scratch rebuild. Development happens on the `dev`
 branch. The Go implementation plan is in [`docs/PLAN.md`](docs/PLAN.md).
 
-C1 is complete. The next tag is `v0.19.0`. M17 (TCP underlay and
-fallback) is implemented and ships as `v0.20.0`. The protocol pin is
+M17 is complete. The next tag is `v0.20.0`. Next implementation work is
+M18 (site and route table), which ships as `v0.21.0`. The protocol pin is
 `v1.0.0-draft.25`.
 `octovpn run --config FILE` reads `/etc/octovpn/config.json` when
 `--config` is omitted. The command line is in [`docs/CLI.md`](docs/CLI.md).
 The netns harness is in [`docs/NETNS.md`](docs/NETNS.md). Run it locally
 with `sudo go test -tags integration ./test/integration -run 'Netns|MTU'`.
+That run includes the TCP path and the UDP-block fallback checks.
 Path MTU discovery is in [`docs/MTU.md`](docs/MTU.md).
 The test kit API is in [`docs/TESTKIT.md`](docs/TESTKIT.md).
 The endpoint API is in [`docs/ENDPOINT.md`](docs/ENDPOINT.md).

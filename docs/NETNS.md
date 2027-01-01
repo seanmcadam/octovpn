@@ -45,6 +45,8 @@ or `octovpn-peer`. Assertions read the daemon `--metrics` snapshot after
 | MTU 1280 | Veth MTU 1280; IPv4 send MTU 1252 and IPv6 send MTU 1232 |
 | MTU family gap | Same link MTU; IPv6 payload MTU is 20 bytes smaller than IPv4 |
 | MTU drop | Lower the veth MTU mid-run; the new send MTU is detected within one heartbeat or re-probe, or on the first too-big send |
+| TCP path | `underlay: tcp` handshake and data on IPv4 and IPv6 |
+| UDP blocked fallback | Drop UDP with nftables; the path falls back to TCP, then returns to UDP after UDP is unblocked |
 
 Loss band checks require `path_state` to stay Up, wait at least 100 s,
 and then keep sampling until 180 s for the spec band and ratio. Quality

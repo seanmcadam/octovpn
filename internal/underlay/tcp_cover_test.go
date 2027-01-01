@@ -211,6 +211,22 @@ func TestIPv6TentativeAndLinkMTUHelpers(t *testing.T) {
 	}
 }
 
+func TestTCPAcceptListenerError(t *testing.T) {
+	server, err := ListenTCP("127.0.0.1:0", Options{Path: "wan"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := server.ln.Close(); err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+	defer cancel()
+	if _, err := server.Recv(ctx); err == nil {
+		t.Fatal("expected accept error")
+	}
+	_ = server.Close()
+}
+
 func TestTCPAcceptCloseUnblocks(t *testing.T) {
 	server, err := ListenTCP("127.0.0.1:0", Options{Path: "wan"})
 	if err != nil {
