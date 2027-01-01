@@ -18,8 +18,8 @@ for a usage error.
 `octovpn version --json` prints `implementation`, `version`,
 `protocol`, and `commit`.
 
-`octovpn-peer` uses the flag form, including `--metrics FILE` and
-`--state-dir DIR`.
+`octovpn-peer` uses the flag form, including `--metrics FILE`,
+`--state-dir DIR`, `--underlay udp|tcp`, and `--fallback tcp`.
 
 `octovpncfg init [--site-id N] [--out FILE]`,
 `octovpncfg validate --config FILE`, `octovpncfg fmt --config FILE`,
