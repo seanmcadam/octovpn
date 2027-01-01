@@ -119,20 +119,23 @@ func runLossBand(t *testing.T, b bins, fam family.Family, loss, wantQuality int,
 		t.Fatal(err)
 	}
 	// Quality DOWN drops the ping rate to 1 per 5 s, so the 1000-ping
-	// window cannot fill in 100 s. Require the path to stay Up, wait at
-	// least 100 s, then keep sampling until the spec band matches.
+	// window cannot fill in 100 s. MAJOR_LOSS keeps the path Up. DOWN-band
+	// settle may see lifecycle Down and reconnect; quality DOWN is then
+	// the pass condition. Wait at least 100 s, then keep sampling until
+	// the spec band matches.
 	start := time.Now()
 	deadline := start.Add(180 * time.Second)
 	var quality, ratio, state float64
+	requireUp := wantQuality != 4
 	for time.Now().Before(deadline) {
 		snap := readSnap(t, env.clientMetrics, env.client)
 		quality = series(t, snap, "path_quality", metrics.Labels{"path": "wan"})
 		ratio = series(t, snap, "path_loss_ratio", metrics.Labels{"path": "wan", "family": string(fam)})
 		state = series(t, snap, "path_state", metrics.Labels{"path": "wan"})
-		if state != 3 {
+		if requireUp && state != 3 {
 			t.Fatalf("path_state=%v during loss settle, want Up", state)
 		}
-		if time.Since(start) >= 100*time.Second && quality == float64(wantQuality) && ratio >= minRatio && ratio <= maxRatio {
+		if time.Since(start) >= 100*time.Second && lossBandReady(wantQuality, quality, ratio, state, minRatio, maxRatio) {
 			// MAJOR_LOSS keeps the 20/s ping rate, so the window is full.
 			// Quality DOWN drops to 1 ping per 5 s, so that band cannot
 			// require 1000 completed pings inside the settle window.
@@ -154,6 +157,16 @@ func runLossBand(t *testing.T, b bins, fam family.Family, loss, wantQuality int,
 	}
 	t.Fatalf("path_state=%v path_quality=%v path_loss_ratio=%v, want state 3 quality %d ratio [%v, %v]",
 		state, quality, ratio, wantQuality, minRatio, maxRatio)
+}
+
+func lossBandReady(wantQuality int, quality, ratio, state, minRatio, maxRatio float64) bool {
+	if quality != float64(wantQuality) {
+		return false
+	}
+	if wantQuality == 4 && state != 3 {
+		return true
+	}
+	return ratio >= minRatio && ratio <= maxRatio
 }
 
 func runBaseline(t *testing.T, b bins, mode netns.Mode, fam family.Family, peer bool) {

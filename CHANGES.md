@@ -21,6 +21,9 @@ tag, and a fresh Unreleased section stays at the top.
   `reconnect-reset-window`. Conformance workflows call
   `conformance.yml@v1.0.0-draft.27` with `protocol_ref`
   `v1.0.0-draft.27`.
+- DOWN-band netns settle no longer requires lifecycle Up. At 10% loss
+  the path may go Down and reconnect; the pass condition is quality
+  DOWN. MAJOR_LOSS still requires the path to stay Up.
 
 ## v0.20.0 (M17) — 2027-01-01
 

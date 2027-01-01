@@ -39,7 +39,7 @@ or `octovpn-peer`. Assertions read the daemon `--metrics` snapshot after
 | --- | --- |
 | Baseline | 10,000 generator packets, 0 lost, snapshot counters match |
 | Delay | `tc netem` 80 ms one way; `path_rtt_seconds` in `[0.060, 0.150]` |
-| Loss DOWN | 10% loss on client veth egress; `path_loss_ratio >= 0.050` and `path_quality` 4 |
+| Loss DOWN | 10% loss on client veth egress; `path_quality` 4. Lifecycle may go Down. While Up, `path_loss_ratio >= 0.050` |
 | Loss MAJOR | 3% loss on client veth egress; `path_loss_ratio` in `[0.020, 0.050)` and `path_quality` 3 |
 | Restore | 100% loss on client veth egress, then delete the qdisc; `path_state` Down then Up |
 | MTU 1280 | Veth MTU 1280; IPv4 send MTU 1252 and IPv6 send MTU 1232 |
@@ -48,7 +48,9 @@ or `octovpn-peer`. Assertions read the daemon `--metrics` snapshot after
 | TCP path | `underlay: tcp` handshake and data on IPv4 and IPv6 |
 | UDP blocked fallback | Drop UDP with nftables; the path falls back to TCP, then returns to UDP after UDP is unblocked |
 
-Loss band checks require `path_state` to stay Up, wait at least 100 s,
-and then keep sampling until 180 s for the spec band and ratio. Quality
-DOWN lowers the ping rate to 1 per 5 s, so the assertion uses the pings
-completed in that interval.
+Loss band checks wait at least 100 s, then keep sampling until 180 s.
+MAJOR_LOSS requires `path_state` to stay Up. DOWN-band settle may see
+lifecycle Down and reconnect; the pass condition is `path_quality` 4.
+While the path stays Up, DOWN also requires `path_loss_ratio >= 0.050`.
+Quality DOWN lowers the ping rate to 1 per 5 s, so the assertion uses
+the pings completed in that interval.
