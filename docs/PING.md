@@ -18,9 +18,8 @@ only the pings completed since the path came back Up. In-flight pings
 stay out of the window until a Pong or the Pong timeout. A ping still
 in flight when the path leaves Up is dropped without entering the
 window, and its limiter slot is released. A Pong at exactly 3 s is on
-time. Until 1000 pings
-complete, classify on the pings completed so far. Zero completed pings
-are unsampled and UP.
+time. Until 1000 pings complete, classify on the pings completed so far.
+Zero completed pings are unsampled and UP.
 
 | Band | `path_quality` | Loss ratio | Usable |
 | --- | --- | --- | --- |
@@ -39,6 +38,14 @@ not Up reports quality DOWN. Band transitions apply immediately.
 
 While Up, the ping rate is 10/s in a usable band, 20/s in MAJOR_LOSS,
 and 1 every 5 s in quality DOWN. Unsampled paths use the usable rate.
+After a reconnect the loss window is kept. If that window is already
+full and still in quality DOWN, the path keeps the usable 10/s rate
+until 1000 new pings complete, so the window can slide. After those
+pings, quality DOWN uses the 5 s rate.
+After a reconnect the loss window is kept. If that window is already
+full and still in quality DOWN, the path keeps the usable 10/s rate
+until 1000 new pings complete, so the window can slide. After those
+pings, quality DOWN uses the 5 s rate.
 
 A path goes lifecycle Down when every Ping in the fully timed-out last
 3 s is lost, at least 3 such Pings were sent, and no Pong arrived in
