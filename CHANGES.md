@@ -7,6 +7,9 @@ tag, and a fresh Unreleased section stays at the top.
 
 ## Unreleased
 
+- Keep sampling the netns MAJOR_LOSS check until the 1000-ping window
+  is full. A short sample can enter quality DOWN and later return to
+  MAJOR_LOSS before 1000 pings have been sent.
 - Record that 3% loss on one egress measures about 3% ping loss, and
   that the same loss on both directions measures about 5.8%. The
   conformance reading `0.0588` is the two-way figure on a short window.

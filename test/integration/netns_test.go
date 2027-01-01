@@ -141,19 +141,21 @@ func runLossBand(t *testing.T, b bins, fam family.Family, loss, wantQuality int,
 			t.Fatalf("path_state=%v during loss settle, want Up; %s", state, lossSnap(t, snap, fam))
 		}
 		if time.Since(start) >= 100*time.Second && lossBandReady(wantQuality, quality, ratio, state, minRatio, maxRatio) {
-			// MAJOR_LOSS keeps the 20/s ping rate, so the window is full.
+			// MAJOR_LOSS keeps the 20/s ping rate, so the window fills.
+			// A short sample can enter quality DOWN and ping at 1 per 5 s,
+			// then return to MAJOR_LOSS before 1000 pings have been sent.
+			// Keep sampling until the window is full or the deadline expires.
 			// Quality DOWN drops to 1 ping per 5 s, so that band cannot
 			// require 1000 completed pings inside the settle window.
 			// A full window reports k/1000. A short window such as 5/91 does not.
 			if wantQuality == 3 {
 				sent := series(t, snap, "path_pings_sent_total", metrics.Labels{"path": "wan", "family": string(fam)})
-				if sent < 1000 {
-					t.Fatalf("path_pings_sent_total=%v after loss settle, want at least 1000 so the ratio is not a short window", sent)
-				}
 				scaled := ratio * 1000
 				nearest := float64(int(scaled + 0.5))
-				if diff := scaled - nearest; diff > 0.02 || diff < -0.02 {
-					t.Fatalf("path_loss_ratio=%v is not a 1000-ping window (sent=%v)", ratio, sent)
+				diff := scaled - nearest
+				if sent < 1000 || diff > 0.02 || diff < -0.02 {
+					time.Sleep(time.Second)
+					continue
 				}
 			}
 			if restore {
