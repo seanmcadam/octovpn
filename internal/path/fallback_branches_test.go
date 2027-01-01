@@ -11,7 +11,6 @@ import (
 	"github.com/seanmcadam/octovpn/internal/metrics"
 	"github.com/seanmcadam/octovpn/internal/testkit/fakeclock"
 	"github.com/seanmcadam/octovpn/internal/testkit/family"
-	"github.com/seanmcadam/octovpn/internal/underlay"
 	"github.com/seanmcadam/octovpn/internal/wire"
 )
 
@@ -128,13 +127,15 @@ func TestFallbackHelpersAndFakeClockLoop(t *testing.T) {
 		t.Fatal("ensureTCP without remote")
 	}
 
-	server.reconnectTCP(underlay.ErrFrameInvalid)
-	client.reconnectTCP(errors.New("lost"))
-
+	idle := &Path{fallback: true, inCh: make(chan inbound), closed: make(chan struct{})}
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	if _, _, err := client.recvFrame(ctx); err == nil {
+	if _, _, err := idle.recvFrame(ctx); err == nil {
 		t.Fatal("canceled recv")
+	}
+	close(idle.closed)
+	if _, _, err := idle.recvFrame(context.Background()); err == nil {
+		t.Fatal("closed recv")
 	}
 }
 
