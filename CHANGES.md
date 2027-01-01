@@ -20,12 +20,13 @@ tag, and a fresh Unreleased section stays at the top.
 - TCP paths use the same frame cap as UDP, skip MTU probing, and set
   `TCP_NODELAY`. `path_underlay_info{path,kind}` reports `udp` or `tcp`.
 - `octovpn-peer` accepts `--underlay tcp` and `--fallback tcp`.
-- Re-pin the protocol files to octovpn-protocol tag `v1.0.0-draft.24`.
-  draft.24 specifies the TCP underlay and fallback rules. The conformance
-  workflows call `conformance.yml@v1.0.0-draft.24` with `protocol_ref`
-  `v1.0.0-draft.24`, so the harness TCP scenarios run in go-only mode.
-  draft.24 also removes `art/` from the protocol repository. octovpn
-  keeps its own logo art in `art/`.
+- Re-pin the protocol files to octovpn-protocol tag `v1.0.0-draft.25`.
+  draft.24 specifies the TCP underlay and fallback rules. draft.25 fixes
+  the harness UDP-block rule to `meta l4proto udp drop`. The conformance
+  workflows call `conformance.yml@v1.0.0-draft.25` with `protocol_ref`
+  `v1.0.0-draft.25`, so the harness TCP and UDP-block scenarios run in
+  go-only mode. draft.24 also removes `art/` from the protocol
+  repository. octovpn keeps its own logo art in `art/`.
 - Raise the coverage baseline to the CI measurement of 89.9%.
 
 ## v0.19.0 (C1) — 2026-12-31

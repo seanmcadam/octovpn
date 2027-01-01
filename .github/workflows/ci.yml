@@ -309,11 +309,11 @@ jobs:
         run: sudo env PATH="$PATH" OCTOVPN_NETNS_REQUIRED=1 go test -tags integration ./test/integration -run 'Netns|MTU' -count=1 -timeout 40m -v
 
   conformance:
-    uses: seanmcadam/octovpn-protocol/.github/workflows/conformance.yml@v1.0.0-draft.24
+    uses: seanmcadam/octovpn-protocol/.github/workflows/conformance.yml@v1.0.0-draft.25
     with:
       implementation: octovpn
       candidate_ref: ${{ github.event.pull_request.head.sha || github.sha }}
-      protocol_ref: v1.0.0-draft.24
+      protocol_ref: v1.0.0-draft.25
       mode: go-only
 
       # Config address, prefix, and listener checks run as ipv4 and ipv6

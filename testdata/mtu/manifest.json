@@ -1,5 +1,5 @@
 {
-  "protocol": "v1.0.0-draft.24",
+  "protocol": "v1.0.0-draft.25",
   "vectors": [
     {
       "name": "search-bounds",

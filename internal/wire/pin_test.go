@@ -17,7 +17,7 @@ func wireDir(t *testing.T) string {
 }
 
 func TestProtocolTagPin(t *testing.T) {
-	if msgcode.ProtocolTag != "v1.0.0-draft.24" {
+	if msgcode.ProtocolTag != "v1.0.0-draft.25" {
 		t.Fatalf("ProtocolTag = %q", msgcode.ProtocolTag)
 	}
 	raw, err := os.ReadFile(filepath.Join(wireDir(t), "manifest.json"))
