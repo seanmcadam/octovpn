@@ -164,7 +164,10 @@ func (p *Path) active() Transport {
 	if p.udp != nil {
 		return p.udp
 	}
-	return p.tr
+	p.switchMu.Lock()
+	tr := p.tr
+	p.switchMu.Unlock()
+	return tr
 }
 
 func (p *Path) emitUnderlay() {
@@ -191,10 +194,13 @@ func (p *Path) emitUnderlay() {
 func (p *Path) closeTransports() error {
 	var err error
 	seen := map[Transport]bool{}
+	p.switchMu.Lock()
+	current := p.tr
+	p.switchMu.Unlock()
 	p.tcpMu.Lock()
 	tcp := p.tcp
 	p.tcpMu.Unlock()
-	for _, tr := range []Transport{p.tr, p.udp, tcp} {
+	for _, tr := range []Transport{current, p.udp, tcp} {
 		if tr == nil || seen[tr] {
 			continue
 		}
@@ -278,7 +284,10 @@ func (p *Path) readLane(kind string, tr Transport) {
 
 func (p *Path) recvFrame(ctx context.Context) ([]byte, string, error) {
 	if !p.fallback {
-		raw, err := p.tr.Recv(ctx)
+		p.switchMu.Lock()
+		tr := p.tr
+		p.switchMu.Unlock()
+		raw, err := tr.Recv(ctx)
 		kind, _ := p.kind.Load().(string)
 		return raw, kind, err
 	}
